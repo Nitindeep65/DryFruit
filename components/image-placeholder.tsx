@@ -1,3 +1,6 @@
+"use client";
+import { useState, useEffect } from "react";
+
 interface ImagePlaceholderProps {
   category: string;
   size?: "sm" | "md" | "lg" | "xl";
@@ -40,15 +43,22 @@ const sizeConfig = {
 
 export function ImagePlaceholder({ category, size = "md", className = "" }: ImagePlaceholderProps) {
   const config = categoryConfig[category] || categoryConfig.nuts;
-  
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setLoaded(true), 60);
+    return () => clearTimeout(t);
+  }, []);
+
+  if (!loaded) {
+    return (
+      <div className={`w-full h-full bg-muted animate-pulse rounded-lg ${className}`} />
+    );
+  }
+
   return (
-    <div 
-      className={`
-        w-full h-full 
-        bg-linear-to-br ${config.gradient}
-        flex items-center justify-center
-        ${className}
-      `}
+    <div
+      className={`w-full h-full bg-linear-to-br ${config.gradient} flex items-center justify-center ${className}`}
     >
       <span className={`${sizeConfig[size]} drop-shadow-lg filter`}>
         {config.emoji}
@@ -59,13 +69,27 @@ export function ImagePlaceholder({ category, size = "md", className = "" }: Imag
 
 export function ProductImagePlaceholder({ category }: { category: string }) {
   const config = categoryConfig[category] || categoryConfig.nuts;
-  
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setLoaded(true), 80);
+    return () => clearTimeout(t);
+  }, []);
+
+  if (!loaded) {
+    return (
+      <div className="absolute inset-0 bg-muted">
+        {/* shimmer sweep */}
+        <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-linear-to-r from-transparent via-white/40 to-transparent" />
+      </div>
+    );
+  }
+
   return (
     <div className={`absolute inset-0 bg-linear-to-br ${config.gradient}`}>
       <div className="absolute inset-0 flex items-center justify-center">
         <span className="text-6xl drop-shadow-md">{config.emoji}</span>
       </div>
-      {/* Decorative circles */}
       <div className="absolute top-4 right-4 w-20 h-20 rounded-full bg-white/20" />
       <div className="absolute bottom-8 left-8 w-12 h-12 rounded-full bg-white/10" />
     </div>

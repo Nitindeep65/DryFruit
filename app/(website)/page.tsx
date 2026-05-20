@@ -83,76 +83,240 @@ export default function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
       />
-      {/* Hero Section - Fully Responsive */}
-      <section className="relative min-h-[500px] sm:min-h-[600px] lg:min-h-[700px] overflow-hidden">
-        {/* Background Image */}
-        <div className="absolute inset-0">
-          <Image 
-            src="/hero/hero.jpg" 
-            alt="Kashmir Valley" 
-            fill 
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden bg-walnut sm:bg-transparent">
+
+        {/* ── Mobile layout (< sm) — stacked: image top, content below ── */}
+        <div className="sm:hidden flex flex-col">
+          {/* Image block */}
+          <div className="relative w-full" style={{ height: "52vmax" }}>
+            <Image
+              src="/hero/hero.jpg"
+              alt="Premium dry fruits from Kashmir"
+              fill
+              className="object-cover object-center"
+              priority
+              sizes="100vw"
+            />
+            {/* subtle bottom fade so image blends into dark content below */}
+            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-walnut to-transparent" />
+          </div>
+
+          {/* Content block — dark walnut background */}
+          <div className="bg-walnut px-5 pt-5 pb-8 space-y-5">
+            {/* Badges */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="flex items-center gap-1.5 bg-terracotta text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-md">
+                <Sparkles className="h-3 w-3" /> FSSAI Certified
+              </span>
+              <span className="flex items-center gap-1 bg-white/12 text-white text-[11px] font-medium px-2.5 py-1 rounded-full border border-white/20">
+                <Star className="h-3 w-3 text-amber-400 fill-amber-400" /> 4.8 · 50K+ orders
+              </span>
+            </div>
+
+            {/* Headline */}
+            <div>
+              <h1 className="text-[2.1rem] font-extrabold leading-[1.08] tracking-tight text-white">
+                Premium Dry Fruits
+                <span className="block text-terracotta">From Kashmir</span>
+              </h1>
+              <p className="mt-3 text-sm text-white/70 leading-relaxed">
+                Lab-tested almonds, walnuts, dates &amp; more — direct from Kashmiri farms with honest pricing.
+              </p>
+            </div>
+
+            {/* CTAs */}
+            <div className="flex gap-3">
+              <Link href="/shop" className="flex-1">
+                <Button className="w-full bg-terracotta hover:bg-terracotta/90 text-white h-12 text-sm font-bold rounded-xl shadow-lg gap-2">
+                  Shop Now <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <Link href="/gifting">
+                <Button variant="outline" className="h-12 px-5 text-sm font-semibold rounded-xl border-2 border-white/30 bg-transparent text-white hover:bg-white/10">
+                  Gifting
+                </Button>
+              </Link>
+            </div>
+
+            {/* Trust strip */}
+            <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" style={{ scrollbarWidth: "none" }}>
+              {trustBadges.map((badge) => (
+                <div
+                  key={badge.label}
+                  className="shrink-0 flex items-center gap-1.5 bg-white/8 border border-white/15 rounded-xl px-3 py-2"
+                >
+                  <badge.icon className="h-3.5 w-3.5 text-terracotta shrink-0" />
+                  <div>
+                    <p className="text-[11px] font-semibold text-white leading-none">{badge.label}</p>
+                    <p className="text-[10px] text-white/50 mt-0.5">{badge.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Social proof */}
+            <div className="flex items-center gap-3">
+              <div className="flex -space-x-2">
+                {["RS","PP","AK","SG"].map((init) => (
+                  <div key={init} className="h-7 w-7 rounded-full bg-gradient-to-br from-terracotta to-earth border-2 border-walnut flex items-center justify-center">
+                    <span className="text-[9px] font-bold text-white">{init}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-white/60">
+                <span className="text-white font-semibold">2,400+</span> orders this week
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Background image for tablet/desktop only */}
+        <div className="absolute inset-0 hidden sm:block">
+          <Image
+            src="/hero/hero.jpg"
+            alt="Premium dry fruits from Kashmir"
+            fill
             className="object-cover object-center"
             priority
             sizes="100vw"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/60 to-black/30 sm:from-black/70 sm:via-black/50 sm:to-transparent" />
+          {/* Tablet: left-heavy */}
+          <div className="absolute inset-0 hidden sm:block lg:hidden bg-gradient-to-r from-black/80 via-black/55 to-black/20" />
+          {/* Desktop: left panel solid, right fades out */}
+          <div className="absolute inset-0 hidden lg:block bg-gradient-to-r from-black/85 via-black/60 to-transparent" />
         </div>
 
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 h-full flex items-center py-16 sm:py-20 lg:py-24">
-          <div className="grid lg:grid-cols-2 gap-8 lg:gap-16 items-center w-full">
-            <div className="space-y-4 sm:space-y-6 lg:space-y-8">
-              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold leading-[1.1] tracking-tight text-white drop-shadow-lg">
-                Premium Dry Fruits
-                <span className="block text-terracotta mt-1 sm:mt-2">
-                  From Kashmir
-                </span>
-              </h1>
-              
-              <p className="text-base sm:text-lg lg:text-xl text-white/90 max-w-xl leading-relaxed drop-shadow-md">
-                Lab-tested premium almonds, walnuts, dates &amp; more. Direct from Kashmiri farms to your doorstep with honest pricing.
-              </p>
-              
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-                <Link href="/shop" className="w-full sm:w-auto">
-                  <Button size="lg" className="w-full bg-terracotta hover:bg-terracotta/90 text-white px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg shadow-xl hover:shadow-2xl transition-all">
-                    Shop Now
-                    <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5" />
-                  </Button>
-                </Link>
-                <Link href="/why-us" className="w-full sm:w-auto">
-                  <Button size="lg" variant="outline" className="w-full px-6 sm:px-8 py-5 sm:py-6 text-base sm:text-lg border-2 border-white/50 bg-white/10 backdrop-blur text-white hover:bg-white/20">
-                    <Play className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
-                    Our Story
-                  </Button>
-                </Link>
+        {/* ── Tablet + Desktop layout (≥ sm) ──────────────────────────────── */}
+        <div className="hidden sm:flex relative z-10 min-h-[600px] lg:min-h-[720px] items-center">
+          <div className="container mx-auto px-6 lg:px-8 py-20 lg:py-28">
+            <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+
+              {/* Left column */}
+              <div className="space-y-6 lg:space-y-8">
+                {/* Badges row */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="flex items-center gap-1.5 bg-terracotta text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-md">
+                    <Sparkles className="h-3.5 w-3.5" /> FSSAI Certified
+                  </span>
+                  <span className="flex items-center gap-1.5 bg-white/15 backdrop-blur border border-white/25 text-white text-xs font-medium px-3 py-1.5 rounded-full">
+                    <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" /> 4.8 · 50,000+ happy customers
+                  </span>
+                </div>
+
+                {/* Headline */}
+                <div>
+                  <h1 className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-extrabold leading-[1.05] tracking-tight text-white drop-shadow-lg">
+                    Premium Dry Fruits
+                    <span className="block text-terracotta mt-1">From Kashmir</span>
+                  </h1>
+                  <p className="mt-4 lg:mt-5 text-base lg:text-lg text-white/85 max-w-lg leading-relaxed">
+                    Lab-tested almonds, walnuts, dates &amp; more. Direct from Kashmiri farms to your doorstep — honest pricing, no middlemen.
+                  </p>
+                </div>
+
+                {/* CTAs */}
+                <div className="flex flex-wrap gap-3">
+                  <Link href="/shop">
+                    <Button size="lg" className="bg-terracotta hover:bg-terracotta/90 text-white px-8 h-13 text-base font-bold rounded-xl shadow-xl hover:shadow-2xl transition-all gap-2">
+                      Shop Now <ArrowRight className="h-5 w-5" />
+                    </Button>
+                  </Link>
+                  <Link href="/why-us">
+                    <Button size="lg" variant="outline" className="px-7 h-13 text-base font-semibold rounded-xl border-2 border-white/40 bg-white/10 backdrop-blur text-white hover:bg-white/20 gap-2">
+                      <Play className="h-4 w-4" /> Our Story
+                    </Button>
+                  </Link>
+                </div>
+
+                {/* Trust badges */}
+                <div className="flex flex-wrap gap-2.5">
+                  {trustBadges.map((badge) => (
+                    <div key={badge.label} className="flex items-center gap-2 bg-white/12 backdrop-blur border border-white/20 rounded-xl px-3.5 py-2 hover:bg-white/18 transition-colors">
+                      <badge.icon className="h-4 w-4 text-terracotta flex-shrink-0" />
+                      <div>
+                        <p className="text-xs font-semibold text-white leading-none">{badge.label}</p>
+                        <p className="text-[10px] text-white/55 mt-0.5">{badge.description}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Social proof */}
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="flex -space-x-2.5">
+                    {["RS","PP","AK","SG","VK"].map((init) => (
+                      <div key={init} className="h-8 w-8 rounded-full bg-gradient-to-br from-terracotta to-earth border-2 border-white flex items-center justify-center shadow-sm">
+                        <span className="text-[10px] font-bold text-white">{init}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <p className="text-sm text-white/80">
+                      <span className="text-white font-semibold">2,400+</span> orders placed this week
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 sm:gap-3 pt-2 sm:pt-4">
-                {trustBadges.map((badge) => (
-                  <div key={badge.label} className="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-white/20 backdrop-blur rounded-full shadow-sm border border-white/30">
-                    <badge.icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white" />
-                    <span className="text-xs sm:text-sm font-medium text-white">{badge.label}</span>
+              {/* Right column — visual card (desktop only) */}
+              <div className="hidden lg:flex justify-center items-center">
+                <div className="relative w-[380px] xl:w-[420px]">
+                  {/* Spinning ring */}
+                  <div
+                    className="absolute inset-0 rounded-full border-2 border-dashed border-white/15 animate-spin"
+                    style={{ animationDuration: "30s" }}
+                  />
+                  {/* Central orb */}
+                  <div className="relative aspect-square rounded-full bg-gradient-to-br from-white/10 via-terracotta/15 to-gold/10 backdrop-blur-sm border border-white/15 flex items-center justify-center shadow-2xl">
+                    <span className="text-[110px] xl:text-[130px] select-none drop-shadow-2xl">🥜</span>
                   </div>
-                ))}
+
+                  {/* Floating stat cards */}
+                  <div className="absolute -bottom-5 -left-6 bg-white rounded-2xl shadow-2xl px-4 py-3 border border-earth/10">
+                    <p className="text-2xl font-extrabold text-terracotta leading-none">50K+</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Happy Customers</p>
+                  </div>
+                  <div className="absolute -top-5 -right-6 bg-white rounded-2xl shadow-2xl px-4 py-3 border border-earth/10">
+                    <p className="text-2xl font-extrabold text-sage leading-none">4.8 ★</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Avg. Rating</p>
+                  </div>
+                  <div className="absolute top-1/2 -right-10 -translate-y-1/2 bg-white rounded-2xl shadow-2xl px-3 py-2.5 border border-earth/10">
+                    <p className="text-sm font-bold text-walnut leading-none">Lab Tested</p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">Every batch</p>
+                  </div>
+
+                  {/* Product chips orbiting */}
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/90 backdrop-blur rounded-full px-3 py-1.5 shadow-lg border border-earth/10">
+                    <span className="text-sm">🍇</span>
+                    <span className="text-xs font-semibold text-walnut">Medjool Dates</span>
+                  </div>
+                  <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-white/90 backdrop-blur rounded-full px-3 py-1.5 shadow-lg border border-earth/10">
+                    <span className="text-sm">🎁</span>
+                    <span className="text-xs font-semibold text-walnut">Gift Boxes</span>
+                  </div>
+                </div>
               </div>
+
             </div>
-            
-            {/* Visual - Hidden on mobile/tablet, shown on desktop */}
-            <div className="hidden lg:block relative">
-              <div className="relative w-full max-w-md xl:max-w-lg mx-auto aspect-square">
-                <div className="absolute inset-0 rounded-full border-2 border-dashed border-earth/20 animate-spin" style={{ animationDuration: '30s' }} />
-                <div className="absolute inset-6 sm:inset-8 rounded-full bg-gradient-to-br from-earth/20 via-terracotta/10 to-gold/20 flex items-center justify-center shadow-2xl">
-                  <span className="text-7xl xl:text-9xl">🥜</span>
+          </div>
+        </div>
+
+        {/* ── Bottom strip — visible on all sizes ─────────────────────────── */}
+        <div className="relative z-10 border-t border-white/10 bg-black/30 backdrop-blur-sm">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between gap-4 py-3 overflow-x-auto scrollbar-hide">
+              {[
+                { emoji: "🚚", text: "Free shipping on ₹499+" },
+                { emoji: "🔬", text: "Lab tested every batch" },
+                { emoji: "🌿", text: "No preservatives" },
+                { emoji: "📦", text: "Delivered in 3–5 days" },
+              ].map((item) => (
+                <div key={item.text} className="flex-shrink-0 flex items-center gap-2 text-white/80">
+                  <span className="text-base">{item.emoji}</span>
+                  <span className="text-xs sm:text-sm font-medium whitespace-nowrap">{item.text}</span>
                 </div>
-                <div className="absolute -bottom-2 sm:-bottom-4 left-0 bg-white rounded-2xl shadow-xl p-3 sm:p-4">
-                  <p className="text-xl sm:text-2xl font-bold text-terracotta">50K+</p>
-                  <p className="text-xs sm:text-sm text-muted-foreground">Happy Customers</p>
-                </div>
-                <div className="absolute -top-2 sm:-top-4 right-0 bg-white rounded-2xl shadow-xl p-3 sm:p-4">
-                  <p className="text-xl sm:text-2xl font-bold text-sage">4.8★</p>
-                  <p className="text-xs sm:text-sm text-muted-foreground">Rating</p>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
         </div>

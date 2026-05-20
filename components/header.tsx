@@ -164,7 +164,7 @@ export function Header() {
                 >
                   {isGoogleUser && user.photoURL ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" />
+                    <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" loading="lazy" decoding="async" />
                   ) : (
                     <span className="text-sm font-bold text-walnut">
                       {(user.displayName?.[0] ?? user.phoneNumber?.[3] ?? "U").toUpperCase()}
@@ -179,7 +179,7 @@ export function Header() {
                         <div className="h-11 w-11 rounded-full border-2 border-terracotta/30 overflow-hidden flex items-center justify-center bg-terracotta/10 shrink-0">
                           {isGoogleUser && user.photoURL ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" />
+                            <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" loading="lazy" decoding="async" />
                           ) : (
                             <span className="text-base font-bold text-terracotta">
                               {(user.displayName?.[0] ?? user.phoneNumber?.[3] ?? "U").toUpperCase()}
@@ -345,7 +345,7 @@ export function Header() {
                           <div className="h-10 w-10 rounded-full border-2 border-terracotta/30 overflow-hidden flex items-center justify-center bg-terracotta/10 shrink-0">
                             {isGoogleUser && user.photoURL ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" />
+                              <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" loading="lazy" decoding="async" />
                             ) : (
                               <span className="text-sm font-bold text-terracotta">
                                 {(user.displayName?.[0] ?? user.phoneNumber?.[3] ?? "U").toUpperCase()}
