@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getProductBySlug, products } from "@/lib/data";
+import ProductPageClient from "./product-client";
+
+interface Props {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateStaticParams() {
+  return products.map((p) => ({ slug: p.slug }));
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const product = getProductBySlug(slug);
+
+  if (!product) {
+    return { title: "Product Not Found" };
+  }
+
+  const defaultVariant = product.variants[0];
+  const title = `${product.name} – Buy Online | DryFruit`;
+  const description = `${product.shortDescription}. ${product.origin} origin. FSSAI certified. Starting ₹${defaultVariant.price} for ${defaultVariant.weight}${defaultVariant.weightUnit}. Free shipping on ₹499+.`;
+
+  return {
+    title,
+    description,
+    keywords: [
+      product.name.toLowerCase(),
+      `buy ${product.name.toLowerCase()} online`,
+      `${product.origin.toLowerCase()} ${product.category}`,
+      ...product.tags,
+      "dry fruits india",
+      "FSSAI certified",
+    ],
+    alternates: {
+      canonical: `https://www.dryfruit.in/product/${slug}`,
+    },
+    openGraph: {
+      title,
+      description,
+      url: `https://www.dryfruit.in/product/${slug}`,
+      type: "website",
+      images: [
+        {
+          url: product.images[0] ?? "/og-image.jpg",
+          width: 800,
+          height: 800,
+          alt: product.name,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [product.images[0] ?? "/og-image.jpg"],
+    },
+  };
+}
+
+export default async function ProductPage({ params }: Props) {
+  const { slug } = await params;
+  const product = getProductBySlug(slug);
+
+  if (!product) notFound();
+
+  // Product JSON-LD schema
+  const productSchema = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description,
+    image: product.images,
+    brand: {
+      "@type": "Brand",
+      name: "DryFruit",
+    },
+    sku: product.variants[0].sku,
+    offers: product.variants.map((v) => ({
+      "@type": "Offer",
+      sku: v.sku,
+      price: v.price,
+      priceCurrency: "INR",
+      availability: v.inStock
+        ? "https://schema.org/InStock"
+        : "https://schema.org/OutOfStock",
+      url: `https://www.dryfruit.in/product/${product.slug}`,
+      seller: { "@type": "Organization", name: "DryFruit" },
+    })),
+    aggregateRating: {
+      "@type": "AggregateRating",
+      ratingValue: product.rating,
+      reviewCount: product.reviewCount,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    additionalProperty: product.certifications.map((cert) => ({
+      "@type": "PropertyValue",
+      name: "Certification",
+      value: cert,
+    })),
+  };
+
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+      />
+      <ProductPageClient slug={slug} />
+    </>
+  );
+}

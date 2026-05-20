@@ -1,0 +1,742 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { ProductCard } from "@/components/product-card";
+import { products, categories, goals, Category, Goal } from "@/lib/data";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  SlidersHorizontal,
+  X,
+  Grid3X3,
+  List,
+  ArrowRight,
+  Package,
+  Heart,
+  TrendingUp,
+  ShoppingBag,
+  Filter,
+  RotateCcw,
+  Search,
+  Star,
+  Truck,
+  Shield,
+  Zap,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  MapPin,
+} from "lucide-react";
+
+// ─── constants ────────────────────────────────────────────────────────────────
+
+const priceRanges = [
+  { id: "under-200", label: "Under ₹200", min: 0, max: 200 },
+  { id: "200-500", label: "₹200 – ₹500", min: 200, max: 500 },
+  { id: "500-1000", label: "₹500 – ₹1000", min: 500, max: 1000 },
+  { id: "over-1000", label: "Over ₹1000", min: 1000, max: Infinity },
+];
+
+const sortOptions = [
+  { id: "featured", label: "Featured" },
+  { id: "price-asc", label: "Price: Low to High" },
+  { id: "price-desc", label: "Price: High to Low" },
+  { id: "rating", label: "Top Rated" },
+  { id: "newest", label: "New Arrivals" },
+];
+
+const categoryMeta: Record<string, { emoji: string; color: string; bg: string }> = {
+  nuts:          { emoji: "🥜", color: "text-amber-700",  bg: "bg-amber-50 border-amber-200" },
+  "dried-fruits":{ emoji: "🍇", color: "text-purple-700", bg: "bg-purple-50 border-purple-200" },
+  seeds:         { emoji: "🌱", color: "text-green-700",  bg: "bg-green-50 border-green-200" },
+  mixes:         { emoji: "🥣", color: "text-orange-700", bg: "bg-orange-50 border-orange-200" },
+  "nut-butters": { emoji: "🫙", color: "text-yellow-700", bg: "bg-yellow-50 border-yellow-200" },
+  "gift-boxes":  { emoji: "🎁", color: "text-rose-700",   bg: "bg-rose-50 border-rose-200" },
+};
+
+const goalMeta: Record<string, { emoji: string }> = {
+  fitness:           { emoji: "💪" },
+  "heart-health":    { emoji: "❤️" },
+  energy:            { emoji: "⚡" },
+  "weight-management":{ emoji: "⚖️" },
+  kids:              { emoji: "👶" },
+  budget:            { emoji: "💰" },
+  "brain-health":    { emoji: "🧠" },
+};
+
+// ─── sidebar filter panel ─────────────────────────────────────────────────────
+
+interface FilterPanelProps {
+  selectedCategories: Category[];
+  selectedGoals: Goal[];
+  selectedPriceRanges: string[];
+  toggleCategory: (c: Category) => void;
+  toggleGoal: (g: Goal) => void;
+  togglePriceRange: (r: string) => void;
+  clearFilters: () => void;
+  hasActiveFilters: boolean;
+}
+
+function FilterPanel({
+  selectedCategories,
+  selectedGoals,
+  selectedPriceRanges,
+  toggleCategory,
+  toggleGoal,
+  togglePriceRange,
+  clearFilters,
+  hasActiveFilters,
+}: FilterPanelProps) {
+  const [catOpen, setCatOpen] = useState(true);
+  const [goalOpen, setGoalOpen] = useState(true);
+  const [priceOpen, setPriceOpen] = useState(true);
+
+  return (
+    <div className="space-y-1">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-5">
+        <h3 className="font-bold text-base text-walnut flex items-center gap-2">
+          <Filter className="h-4 w-4 text-terracotta" />
+          Filters
+        </h3>
+        {hasActiveFilters && (
+          <button
+            onClick={clearFilters}
+            className="flex items-center gap-1 text-xs text-terracotta hover:text-terracotta/80 font-semibold transition-colors"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Clear all
+          </button>
+        )}
+      </div>
+
+      {/* Categories */}
+      <div className="rounded-xl border border-earth/12 overflow-hidden">
+        <button
+          onClick={() => setCatOpen((v) => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 bg-cream/60 hover:bg-cream transition-colors"
+        >
+          <span className="text-sm font-semibold text-walnut flex items-center gap-2">
+            <Package className="h-3.5 w-3.5 text-terracotta" />
+            Category
+            {selectedCategories.length > 0 && (
+              <span className="h-4 w-4 rounded-full bg-terracotta text-white text-[10px] flex items-center justify-center font-bold">
+                {selectedCategories.length}
+              </span>
+            )}
+          </span>
+          {catOpen ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+        </button>
+        {catOpen && (
+          <div className="px-4 py-3 space-y-1 bg-white">
+            {categories.map((cat) => {
+              const meta = categoryMeta[cat.id];
+              const checked = selectedCategories.includes(cat.id as Category);
+              return (
+                <label
+                  key={cat.id}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                    checked ? `${meta.bg} border` : "hover:bg-cream/60"
+                  }`}
+                >
+                  <Checkbox
+                    id={`cat-${cat.id}`}
+                    checked={checked}
+                    onCheckedChange={() => toggleCategory(cat.id as Category)}
+                    className="shrink-0"
+                  />
+                  <span className="text-base leading-none">{meta.emoji}</span>
+                  <span className={`text-sm font-medium ${checked ? meta.color : "text-walnut/80"}`}>
+                    {cat.name}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Goals */}
+      <div className="rounded-xl border border-earth/12 overflow-hidden">
+        <button
+          onClick={() => setGoalOpen((v) => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 bg-cream/60 hover:bg-cream transition-colors"
+        >
+          <span className="text-sm font-semibold text-walnut flex items-center gap-2">
+            <Heart className="h-3.5 w-3.5 text-terracotta" />
+            Health Goal
+            {selectedGoals.length > 0 && (
+              <span className="h-4 w-4 rounded-full bg-terracotta text-white text-[10px] flex items-center justify-center font-bold">
+                {selectedGoals.length}
+              </span>
+            )}
+          </span>
+          {goalOpen ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+        </button>
+        {goalOpen && (
+          <div className="px-4 py-3 space-y-1 bg-white">
+            {goals.map((goal) => {
+              const meta = goalMeta[goal.id] ?? { emoji: "✨" };
+              const checked = selectedGoals.includes(goal.id as Goal);
+              return (
+                <label
+                  key={goal.id}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                    checked ? "bg-sage/10 border border-sage/30" : "hover:bg-cream/60"
+                  }`}
+                >
+                  <Checkbox
+                    id={`goal-${goal.id}`}
+                    checked={checked}
+                    onCheckedChange={() => toggleGoal(goal.id as Goal)}
+                    className="shrink-0"
+                  />
+                  <span className="text-base leading-none">{meta.emoji}</span>
+                  <span className={`text-sm font-medium ${checked ? "text-sage" : "text-walnut/80"}`}>
+                    {goal.name}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Price */}
+      <div className="rounded-xl border border-earth/12 overflow-hidden">
+        <button
+          onClick={() => setPriceOpen((v) => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 bg-cream/60 hover:bg-cream transition-colors"
+        >
+          <span className="text-sm font-semibold text-walnut flex items-center gap-2">
+            <TrendingUp className="h-3.5 w-3.5 text-terracotta" />
+            Price Range
+            {selectedPriceRanges.length > 0 && (
+              <span className="h-4 w-4 rounded-full bg-terracotta text-white text-[10px] flex items-center justify-center font-bold">
+                {selectedPriceRanges.length}
+              </span>
+            )}
+          </span>
+          {priceOpen ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+        </button>
+        {priceOpen && (
+          <div className="px-4 py-3 space-y-1 bg-white">
+            {priceRanges.map((range) => {
+              const checked = selectedPriceRanges.includes(range.id);
+              return (
+                <label
+                  key={range.id}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                    checked ? "bg-terracotta/8 border border-terracotta/25" : "hover:bg-cream/60"
+                  }`}
+                >
+                  <Checkbox
+                    id={`price-${range.id}`}
+                    checked={checked}
+                    onCheckedChange={() => togglePriceRange(range.id)}
+                    className="shrink-0"
+                  />
+                  <span className={`text-sm font-medium ${checked ? "text-terracotta" : "text-walnut/80"}`}>
+                    {range.label}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Trust mini-block */}
+      <div className="mt-4 rounded-xl bg-gradient-to-br from-walnut/5 to-earth/5 border border-earth/12 p-4 space-y-2.5">
+        {[
+          { icon: Shield, text: "Lab tested every batch" },
+          { icon: Truck, text: "Free shipping on ₹499+" },
+          { icon: Zap,    text: "Same-day dispatch" },
+        ].map(({ icon: Icon, text }) => (
+          <div key={text} className="flex items-center gap-2.5 text-xs text-walnut/60">
+            <Icon className="h-3.5 w-3.5 text-terracotta shrink-0" />
+            {text}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── list-mode product row ────────────────────────────────────────────────────
+
+import { useCart } from "@/lib/store";
+import { Toast, useToast } from "@/components/toast";
+import { ProductImagePlaceholder } from "@/components/image-placeholder";
+import type { Product } from "@/lib/data";
+
+function ProductRow({ product }: { product: Product }) {
+  const { addItem } = useCart();
+  const { toast, showToast, hideToast } = useToast();
+  const [adding, setAdding] = useState(false);
+
+  const variant = product.variants[0];
+  const discount = variant.compareAtPrice
+    ? Math.round((1 - variant.price / variant.compareAtPrice) * 100)
+    : 0;
+  const pricePer100g = Math.round((variant.price / variant.weight) * 100);
+
+  const handleAdd = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setAdding(true);
+    addItem(product, variant, 1);
+    showToast(`${product.name} added to cart!`);
+    setTimeout(() => setAdding(false), 600);
+  };
+
+  return (
+    <>
+      <Link
+        href={`/product/${product.slug}`}
+        className="group flex gap-4 sm:gap-6 bg-white rounded-2xl border border-earth/10 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden p-3 sm:p-4"
+      >
+        {/* Image */}
+        <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden shrink-0">
+          <ProductImagePlaceholder category={product.category} />
+          {discount > 0 && (
+            <span className="absolute top-1.5 left-1.5 bg-terracotta text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+              -{discount}%
+            </span>
+          )}
+        </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+          <div>
+            {/* Badges row */}
+            <div className="flex flex-wrap gap-1.5 mb-1.5">
+              {product.origin?.toLowerCase().includes("kashmir") && (
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                  🏔️ Kashmir
+                </span>
+              )}
+              {product.isBestseller && (
+                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                  🔥 Bestseller
+                </span>
+              )}
+              {product.isNew && (
+                <span className="text-[10px] font-bold text-sage bg-sage/10 border border-sage/30 px-2 py-0.5 rounded-full">
+                  ✨ New
+                </span>
+              )}
+            </div>
+
+            <h3 className="font-bold text-walnut text-sm sm:text-base group-hover:text-terracotta transition-colors line-clamp-1 mb-0.5">
+              {product.name}
+            </h3>
+            <p className="text-xs sm:text-sm text-muted-foreground line-clamp-1 mb-2">
+              {product.shortDescription}
+            </p>
+
+            {/* Meta row */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                <span className="text-[11px] font-bold text-amber-700">{product.rating}</span>
+                <span className="text-[10px] text-muted-foreground">({product.reviewCount})</span>
+              </div>
+              <span className="flex items-center gap-1 text-[11px] text-earth font-medium">
+                <MapPin className="h-3 w-3" />{product.origin}
+              </span>
+              {product.certifications.includes("FSSAI") && (
+                <span className="text-[10px] text-muted-foreground">✓ FSSAI</span>
+              )}
+            </div>
+          </div>
+
+          {/* Price + CTA */}
+          <div className="flex items-end justify-between mt-3">
+            <div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-lg sm:text-xl font-black text-walnut">₹{variant.price}</span>
+                {variant.compareAtPrice && (
+                  <span className="text-xs text-muted-foreground line-through">₹{variant.compareAtPrice}</span>
+                )}
+              </div>
+              <span className="text-[11px] text-earth font-medium">₹{pricePer100g}/100g</span>
+            </div>
+            <button
+              onClick={handleAdd}
+              className="flex items-center gap-1.5 bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl shadow-sm hover:shadow-md transition-all"
+            >
+              {adding ? <Check className="h-4 w-4" /> : <><ShoppingBag className="h-3.5 w-3.5" /> Add</>}
+            </button>
+          </div>
+        </div>
+      </Link>
+
+      <Toast message={toast.message} type={toast.type} isVisible={toast.isVisible} onClose={hideToast} />
+    </>
+  );
+}
+
+// ─── main shop client ─────────────────────────────────────────────────────────
+
+export default function ShopClient() {
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams.get("category") as Category | null;
+  const initialGoal = searchParams.get("goal") as Goal | null;
+
+  const [selectedCategories, setSelectedCategories] = useState<Category[]>(
+    initialCategory ? [initialCategory] : []
+  );
+  const [selectedGoals, setSelectedGoals] = useState<Goal[]>(
+    initialGoal ? [initialGoal] : []
+  );
+  const [selectedPriceRanges, setSelectedPriceRanges] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [sortBy, setSortBy] = useState("featured");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOpen, setSortOpen] = useState(false);
+
+  const filteredProducts = useMemo(() => {
+    let result = products.filter((p) => {
+      if (selectedCategories.length > 0 && !selectedCategories.includes(p.category)) return false;
+      if (selectedGoals.length > 0 && !selectedGoals.some((g) => p.goals.includes(g))) return false;
+      if (selectedPriceRanges.length > 0) {
+        const price = p.variants[0].price;
+        const match = selectedPriceRanges.some((rid) => {
+          const r = priceRanges.find((x) => x.id === rid);
+          return r ? price >= r.min && price < r.max : false;
+        });
+        if (!match) return false;
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        if (
+          !p.name.toLowerCase().includes(q) &&
+          !p.shortDescription.toLowerCase().includes(q) &&
+          !p.tags.some((t) => t.includes(q)) &&
+          !p.origin.toLowerCase().includes(q)
+        )
+          return false;
+      }
+      return true;
+    });
+
+    switch (sortBy) {
+      case "price-asc":  result = [...result].sort((a, b) => a.variants[0].price - b.variants[0].price); break;
+      case "price-desc": result = [...result].sort((a, b) => b.variants[0].price - a.variants[0].price); break;
+      case "rating":     result = [...result].sort((a, b) => b.rating - a.rating); break;
+      case "newest":     result = [...result].sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0)); break;
+    }
+    return result;
+  }, [selectedCategories, selectedGoals, selectedPriceRanges, sortBy, searchQuery]);
+
+  const toggleCategory = (c: Category) =>
+    setSelectedCategories((p) => p.includes(c) ? p.filter((x) => x !== c) : [...p, c]);
+  const toggleGoal = (g: Goal) =>
+    setSelectedGoals((p) => p.includes(g) ? p.filter((x) => x !== g) : [...p, g]);
+  const togglePriceRange = (r: string) =>
+    setSelectedPriceRanges((p) => p.includes(r) ? p.filter((x) => x !== r) : [...p, r]);
+  const clearFilters = () => {
+    setSelectedCategories([]);
+    setSelectedGoals([]);
+    setSelectedPriceRanges([]);
+    setSearchQuery("");
+  };
+
+  const hasActiveFilters =
+    selectedCategories.length > 0 ||
+    selectedGoals.length > 0 ||
+    selectedPriceRanges.length > 0 ||
+    searchQuery.trim().length > 0;
+
+  const activeFilterCount =
+    selectedCategories.length + selectedGoals.length + selectedPriceRanges.length;
+
+  const currentSort = sortOptions.find((s) => s.id === sortBy)!;
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F5]">
+
+      {/* ── Hero banner ─────────────────────────────────────────────────────── */}
+      <div className="bg-walnut relative overflow-hidden">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute -top-20 -right-20 w-80 h-80 bg-terracotta/15 rounded-full blur-3xl" />
+          <div className="absolute -bottom-10 left-1/3 w-60 h-60 bg-gold/10 rounded-full blur-3xl" />
+        </div>
+
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 relative z-10">
+          {/* Breadcrumb */}
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-cream/50 mb-5">
+            <Link href="/" className="hover:text-cream/80 transition-colors">Home</Link>
+            <span>/</span>
+            <span className="text-cream/80">Shop</span>
+          </nav>
+
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white mb-2 leading-tight">
+                All Products
+              </h1>
+              <p className="text-cream/60 text-sm sm:text-base">
+                {filteredProducts.length} premium dry fruits · Direct from farms · Lab tested
+              </p>
+            </div>
+
+            {/* Category quick-links */}
+            <div className="flex flex-wrap gap-2">
+              {categories.map((cat) => {
+                const meta = categoryMeta[cat.id];
+                const active = selectedCategories.includes(cat.id as Category);
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => toggleCategory(cat.id as Category)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                      active
+                        ? "bg-terracotta border-terracotta text-white shadow-md"
+                        : "bg-white/10 border-white/20 text-cream/80 hover:bg-white/20"
+                    }`}
+                  >
+                    <span>{meta.emoji}</span>
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Search bar */}
+          <div className="mt-6 relative max-w-xl">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-cream/40 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search almonds, walnuts, dates…"
+              className="w-full pl-11 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-cream/40 focus:outline-none focus:border-terracotta/60 focus:bg-white/15 transition-all text-sm"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-cream/40 hover:text-cream/80"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Body ────────────────────────────────────────────────────────────── */}
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex gap-8">
+
+          {/* Desktop sidebar */}
+          <aside className="hidden lg:block w-64 xl:w-72 shrink-0">
+            <div className="sticky top-24 bg-white rounded-2xl p-5 shadow-sm border border-earth/10">
+              <FilterPanel
+                selectedCategories={selectedCategories}
+                selectedGoals={selectedGoals}
+                selectedPriceRanges={selectedPriceRanges}
+                toggleCategory={toggleCategory}
+                toggleGoal={toggleGoal}
+                togglePriceRange={togglePriceRange}
+                clearFilters={clearFilters}
+                hasActiveFilters={hasActiveFilters}
+              />
+            </div>
+          </aside>
+
+          {/* Main */}
+          <div className="flex-1 min-w-0">
+
+            {/* Toolbar */}
+            <div className="flex flex-wrap items-center gap-3 mb-6">
+
+              {/* Mobile filter sheet */}
+              <Sheet>
+                <SheetTrigger className="lg:hidden flex items-center gap-2 px-4 py-2.5 rounded-xl border border-earth/20 bg-white hover:bg-cream/50 transition-colors text-sm font-medium shadow-sm">
+                  <SlidersHorizontal className="h-4 w-4 text-terracotta" />
+                  Filters
+                  {activeFilterCount > 0 && (
+                    <span className="h-5 w-5 rounded-full bg-terracotta text-white text-[10px] font-bold flex items-center justify-center">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </SheetTrigger>
+                <SheetContent side="left" className="w-80 bg-white p-0">
+                  <SheetHeader className="px-5 pt-5 pb-4 border-b border-earth/10">
+                    <SheetTitle className="text-walnut">Filters</SheetTitle>
+                  </SheetHeader>
+                  <div className="p-5 overflow-y-auto h-full pb-20">
+                    <FilterPanel
+                      selectedCategories={selectedCategories}
+                      selectedGoals={selectedGoals}
+                      selectedPriceRanges={selectedPriceRanges}
+                      toggleCategory={toggleCategory}
+                      toggleGoal={toggleGoal}
+                      togglePriceRange={togglePriceRange}
+                      clearFilters={clearFilters}
+                      hasActiveFilters={hasActiveFilters}
+                    />
+                  </div>
+                </SheetContent>
+              </Sheet>
+
+              {/* Active filter chips */}
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                {selectedCategories.map((cat) => {
+                  const meta = categoryMeta[cat];
+                  const label = categories.find((c) => c.id === cat)?.name;
+                  return (
+                    <span key={cat} className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border ${meta.bg} ${meta.color}`}>
+                      {meta.emoji} {label}
+                      <button onClick={() => toggleCategory(cat)} aria-label={`Remove ${label}`}>
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  );
+                })}
+                {selectedGoals.map((g) => {
+                  const label = goals.find((x) => x.id === g)?.name;
+                  const meta = goalMeta[g] ?? { emoji: "✨" };
+                  return (
+                    <span key={g} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border bg-sage/10 border-sage/30 text-sage">
+                      {meta.emoji} {label}
+                      <button onClick={() => toggleGoal(g)} aria-label={`Remove ${label}`}>
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  );
+                })}
+                {selectedPriceRanges.map((r) => {
+                  const label = priceRanges.find((x) => x.id === r)?.label;
+                  return (
+                    <span key={r} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border bg-terracotta/8 border-terracotta/25 text-terracotta">
+                      {label}
+                      <button onClick={() => togglePriceRange(r)} aria-label={`Remove ${label}`}>
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  );
+                })}
+                {searchQuery && (
+                  <span className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border bg-earth/8 border-earth/25 text-earth">
+                    "{searchQuery}"
+                    <button onClick={() => setSearchQuery("")} aria-label="Clear search">
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                )}
+              </div>
+
+              {/* Right controls */}
+              <div className="flex items-center gap-2 ml-auto shrink-0">
+                {/* Sort dropdown */}
+                <div className="relative">
+                  <button
+                    onClick={() => setSortOpen((v) => !v)}
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-earth/20 bg-white hover:bg-cream/50 transition-colors text-sm font-medium shadow-sm"
+                  >
+                    <span className="text-muted-foreground text-xs hidden sm:inline">Sort:</span>
+                    <span className="text-walnut">{currentSort.label}</span>
+                    <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${sortOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  {sortOpen && (
+                    <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl border border-earth/15 shadow-xl z-20 overflow-hidden">
+                      {sortOptions.map((opt) => (
+                        <button
+                          key={opt.id}
+                          onClick={() => { setSortBy(opt.id); setSortOpen(false); }}
+                          className={`w-full flex items-center justify-between px-4 py-2.5 text-sm transition-colors ${
+                            sortBy === opt.id
+                              ? "bg-terracotta/8 text-terracotta font-semibold"
+                              : "text-walnut/80 hover:bg-cream/60"
+                          }`}
+                        >
+                          {opt.label}
+                          {sortBy === opt.id && <Check className="h-3.5 w-3.5" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* View toggle */}
+                <div className="flex items-center bg-white border border-earth/20 rounded-xl overflow-hidden shadow-sm">
+                  <button
+                    onClick={() => setViewMode("grid")}
+                    aria-label="Grid view"
+                    className={`p-2.5 transition-colors ${viewMode === "grid" ? "bg-walnut text-white" : "text-muted-foreground hover:bg-cream/50"}`}
+                  >
+                    <Grid3X3 className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => setViewMode("list")}
+                    aria-label="List view"
+                    className={`p-2.5 transition-colors ${viewMode === "list" ? "bg-walnut text-white" : "text-muted-foreground hover:bg-cream/50"}`}
+                  >
+                    <List className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Result count */}
+            <p className="text-xs text-muted-foreground mb-4">
+              Showing <span className="font-semibold text-walnut">{filteredProducts.length}</span> of{" "}
+              <span className="font-semibold text-walnut">{products.length}</span> products
+            </p>
+
+            {/* Products */}
+            {filteredProducts.length > 0 ? (
+              viewMode === "grid" ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                  {filteredProducts.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {filteredProducts.map((product) => (
+                    <ProductRow key={product.id} product={product} />
+                  ))}
+                </div>
+              )
+            ) : (
+              /* Empty state */
+              <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="h-20 w-20 rounded-full bg-muted flex items-center justify-center mb-5 text-4xl">
+                  🔍
+                </div>
+                <h3 className="text-xl font-bold text-walnut mb-2">No products found</h3>
+                <p className="text-muted-foreground text-sm mb-6 max-w-xs">
+                  Try adjusting your filters or search term to find what you're looking for.
+                </p>
+                <button
+                  onClick={clearFilters}
+                  className="flex items-center gap-2 bg-terracotta hover:bg-terracotta/90 text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-md transition-all"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Clear all filters
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
