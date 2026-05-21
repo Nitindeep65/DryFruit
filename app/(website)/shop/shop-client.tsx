@@ -4,7 +4,8 @@ import { useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
-import { products, categories, goals, Category, Goal } from "@/lib/data";
+import { categories, goals, Category, Goal } from "@/lib/data";
+import { useProductStore } from "@/lib/store";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Sheet,
@@ -408,6 +409,8 @@ export default function ShopClient() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortOpen, setSortOpen] = useState(false);
 
+  const { products } = useProductStore();
+
   const filteredProducts = useMemo(() => {
     let result = products.filter((p) => {
       if (selectedCategories.length > 0 && !selectedCategories.includes(p.category)) return false;
@@ -469,7 +472,7 @@ export default function ShopClient() {
   // Count products per category for the sidebar badges
   const countByCategory = useMemo(() =>
     Object.fromEntries(categories.map(c => [c.id, products.filter(p => p.category === c.id).length])),
-    []
+    [products]
   );
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -82,8 +83,8 @@ export function Header() {
 
           {/* ── Logo ──────────────────────────────────────────── */}
           <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="h-9 w-9 rounded-xl bg-terracotta flex items-center justify-center shadow-md group-hover:shadow-terracotta/40 group-hover:scale-105 transition-all duration-200">
-              <span className="text-white text-base">🥜</span>
+            <div className="h-9 w-9 rounded-xl overflow-hidden shadow-md group-hover:shadow-terracotta/40 group-hover:scale-105 transition-all duration-200">
+              <Image src="/logo.png" alt="ValleyNuts" width={36} height={36} className="w-full h-full object-cover" />
             </div>
             <span className="text-xl font-bold text-walnut tracking-tight">
               ValleyNuts<span className="text-terracotta">.</span>
@@ -284,8 +285,8 @@ export function Header() {
                   {/* Mobile Header */}
                   <div className="flex items-center justify-between px-4 py-4 bg-white border-b border-black/8">
                     <Link href="/" className="flex items-center gap-2.5" onClick={() => setIsMobileMenuOpen(false)}>
-                      <div className="h-8 w-8 rounded-xl bg-terracotta flex items-center justify-center">
-                        <span className="text-white text-sm">🥜</span>
+                      <div className="h-8 w-8 rounded-xl overflow-hidden">
+                        <Image src="/logo.png" alt="ValleyNuts" width={32} height={32} className="w-full h-full object-cover" />
                       </div>
                       <span className="text-lg font-bold text-walnut">ValleyNuts<span className="text-terracotta">.</span></span>
                     </Link>

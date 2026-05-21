@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Heart, ShoppingBag, Star, Eye, Check, MapPin, Zap } from "lucide-react";
 import { Product } from "@/lib/data";
 import { useCart } from "@/lib/store";
@@ -43,7 +44,18 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
       >
         {/* ── Image ─────────────────────────────────────────────────────── */}
         <div className="relative aspect-square overflow-hidden">
-          <ProductImagePlaceholder category={product.category} />
+          {product.images?.[0] ? (
+            <Image
+              src={product.images[0]}
+              alt={product.name}
+              fill
+              className="object-cover group-hover:scale-105 transition-transform duration-500"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            />
+          ) : (
+            <ProductImagePlaceholder category={product.category} />
+          )}
 
           {/* Top-left badges */}
           <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">

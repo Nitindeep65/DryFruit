@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 import { Camera, Globe, MessageCircle, Video, Mail, Phone, Shield, Truck, Award, Leaf, ArrowRight } from "lucide-react";
 
@@ -93,8 +94,8 @@ export function Footer() {
           {/* Brand column — spans 2 on mobile, 1 on sm, 2 on lg */}
           <div className="col-span-2 sm:col-span-1 lg:col-span-2 space-y-5">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-terracotta flex items-center justify-center shadow-md shrink-0">
-                <span className="text-base">🥜</span>
+              <div className="h-9 w-9 rounded-xl overflow-hidden shadow-md shrink-0">
+                <Image src="/logo.png" alt="ValleyNuts" width={36} height={36} className="w-full h-full object-cover" />
               </div>
               <span className="text-lg font-bold text-white tracking-tight">
                 ValleyNuts<span className="text-terracotta">.</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { 
@@ -68,8 +69,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return (
       <div className="min-h-screen bg-muted/30 flex items-center justify-center">
         <div className="text-center space-y-4">
-          <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-terracotta to-earth flex items-center justify-center mx-auto shadow-xl animate-pulse">
-            <span className="text-3xl">🥜</span>
+          <div className="h-16 w-16 rounded-2xl overflow-hidden mx-auto shadow-xl animate-pulse">
+            <Image src="/logo.png" alt="ValleyNuts" width={64} height={64} className="w-full h-full object-cover" />
           </div>
           <div className="animate-spin h-8 w-8 border-4 border-terracotta border-t-transparent rounded-full mx-auto" />
         </div>
@@ -108,8 +109,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Logo */}
         <div className="p-5 border-b border-cream/10">
           <Link href="/admin" className="flex items-center gap-3 group">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-terracotta to-earth flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-200">
-              <span className="text-xl">🥜</span>
+            <div className="h-10 w-10 rounded-xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform duration-200">
+              <Image src="/logo.png" alt="ValleyNuts" width={40} height={40} className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="font-bold text-base text-white tracking-tight">ValleyNuts</h1>
@@ -198,8 +199,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile Header */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-walnut text-cream z-50 flex items-center justify-between px-4 border-b border-cream/10 shadow-lg">
         <Link href="/admin" className="flex items-center gap-2">
-          <div className="h-7 w-7 rounded-lg bg-terracotta flex items-center justify-center">
-            <span className="text-sm">🥜</span>
+          <div className="h-7 w-7 rounded-lg overflow-hidden">
+            <Image src="/logo.png" alt="ValleyNuts" width={28} height={28} className="w-full h-full object-cover" />
           </div>
           <span className="font-bold text-sm text-white">ValleyNuts Admin</span>
         </Link>

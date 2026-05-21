@@ -25,13 +25,6 @@ export const metadata: Metadata = {
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
-const stats = [
-  { value: "50,000+", label: "Happy Customers", icon: "😊" },
-  { value: "6",       label: "Sourcing Countries", icon: "🌍" },
-  { value: "100%",    label: "Lab Tested Batches", icon: "🔬" },
-  { value: "4.8★",   label: "Average Rating", icon: "⭐" },
-];
-
 const timeline = [
   {
     year: "2018",
@@ -144,31 +137,60 @@ export default function WhyUsPage() {
   return (
     <div className="flex flex-col">
 
-      {/* ── Hero — text only, clean ───────────────────────────────────── */}
-      <section className="bg-walnut text-white py-20 sm:py-28">
-        <div className="container mx-auto px-4 sm:px-6">
-          <div className="max-w-4xl">
-            <p className="text-terracotta text-sm font-semibold tracking-widest uppercase mb-4">
-              Est. 2020 · Our Story
-            </p>
-            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold leading-[1.05] tracking-tight mb-6">
+      {/* ── Hero ─────────────────────────────────────────────────────────── */}
+      <section className="bg-walnut text-white py-20 sm:py-28 relative overflow-hidden">
+        {/* Ambient blobs */}
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="absolute -top-24 right-0 w-[480px] h-[480px] bg-terracotta/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-gold/8 rounded-full blur-3xl" />
+        </div>
+
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <div className="max-w-5xl">
+            {/* Eyebrow */}
+            <div className="flex items-center gap-3 mb-7">
+              <div className="flex items-center gap-1.5">
+                <span className="h-px w-6 bg-terracotta/70" />
+                <span className="h-px w-3 bg-terracotta/35" />
+              </div>
+              <span className="text-terracotta/80 text-xs font-bold tracking-[0.2em] uppercase">Est. 2020 · Our Story</span>
+            </div>
+
+            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-extrabold leading-[1.03] tracking-tight mb-7">
               From Kashmir&apos;s<br />
               Valleys to Your<br />
               <span className="text-terracotta">Kitchen.</span>
             </h1>
-            <p className="text-lg sm:text-xl text-white/60 leading-relaxed max-w-2xl mb-10">
+
+            <p className="text-base sm:text-lg lg:text-xl text-white/55 leading-relaxed max-w-2xl mb-10">
               ValleyNuts started with a single walnut cracked open on a mountain road.
               Today we connect 50,000+ families with the finest lab-tested dry fruits,
               directly from the farms that grow them.
             </p>
+
+            {/* Inline stats */}
+            <div className="flex flex-wrap gap-8 mb-10 pb-10 border-b border-white/10">
+              {[
+                { value: "50K+", label: "Families served" },
+                { value: "2018", label: "Kashmir sourcing since" },
+                { value: "100%", label: "Lab tested" },
+                { value: "Zero", label: "Middlemen" },
+              ].map((s) => (
+                <div key={s.label}>
+                  <p className="text-2xl sm:text-3xl font-black text-terracotta leading-none">{s.value}</p>
+                  <p className="text-white/40 text-xs mt-1 tracking-wide">{s.label}</p>
+                </div>
+              ))}
+            </div>
+
             <div className="flex flex-wrap gap-3">
               <Link href="/shop">
-                <Button className="bg-terracotta hover:bg-terracotta/90 h-12 px-8 text-base font-semibold rounded-full gap-2">
+                <Button className="bg-terracotta hover:bg-terracotta/90 h-12 px-8 text-sm font-semibold rounded-xl gap-2 shadow-lg shadow-terracotta/20">
                   Shop Now <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="#story">
-                <Button variant="outline" className="h-12 px-8 text-base font-semibold rounded-full border-white/20 text-white hover:bg-white/10">
+                <Button variant="outline" className="h-12 px-8 text-sm font-semibold rounded-xl border-white/20 bg-white/5 text-white hover:bg-white/10">
                   Read Our Story
                 </Button>
               </Link>
@@ -177,42 +199,44 @@ export default function WhyUsPage() {
         </div>
       </section>
 
-      {/* ── Video — standalone, contained ────────────────────────────────── */}
-      <section className="bg-walnut pb-16 sm:pb-20">
-        <div className="container mx-auto px-4 sm:px-6">
+      {/* ── Video ─────────────────────────────────────────────────────────── */}
+      <section className="bg-walnut pb-16 sm:pb-20 lg:pb-24">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+
           {/* Label row */}
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-3">
-              <div className="h-px w-8 bg-terracotta" />
-              <p className="text-terracotta text-xs font-semibold tracking-widest uppercase">Behind The Brand</p>
+              <div className="h-px w-8 bg-terracotta/60" />
+              <p className="text-terracotta/80 text-xs font-bold tracking-[0.18em] uppercase">Behind The Brand</p>
             </div>
-            <p className="text-white/30 text-xs hidden sm:block">A look inside our farms, labs &amp; team</p>
+            <p className="text-white/25 text-xs hidden sm:block tracking-wide">
+              A look inside our farms, labs &amp; team
+            </p>
           </div>
 
-          {/* Video container */}
-          <div className="w-full aspect-video shadow-2xl ring-1 ring-white/10 rounded-2xl overflow-hidden">
+          {/* Video card */}
+          <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-2xl ring-1 ring-white/10 group">
             <VideoPlayer src="/video.mp4" className="w-full h-full" />
+
+            {/* Overlay text — visible before play */}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none flex flex-col justify-end p-6 sm:p-8 lg:p-10">
+              <p className="text-white/50 text-xs font-semibold tracking-widest uppercase mb-2">Harvested from</p>
+              <p className="text-white text-2xl sm:text-3xl lg:text-4xl font-bold italic leading-snug">
+                from the valleys of Kashmir
+              </p>
+            </div>
           </div>
 
-          {/* Caption */}
-          <p className="text-white/30 text-xs mt-4 text-right tracking-wide">
-            📍 Kashmir Valley · Pune Quality Lab · Our team
-          </p>
-        </div>
-      </section>
-
-      {/* ── Stats bar ────────────────────────────────────────────────────── */}
-      <section className="bg-terracotta">
-        <div className="container mx-auto px-4 sm:px-6 py-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {stats.map(s => (
-              <div key={s.label} className="text-center text-white">
-                <div className="text-2xl mb-1">{s.icon}</div>
-                <p className="text-2xl sm:text-3xl font-bold">{s.value}</p>
-                <p className="text-sm text-white/70">{s.label}</p>
-              </div>
-            ))}
+          {/* Caption strip */}
+          <div className="flex items-center justify-between mt-4">
+            <div className="flex items-center gap-4">
+              {["📍 Kashmir Valley", "🔬 Pune Quality Lab", "🤝 Our Farmers"].map((tag) => (
+                <span key={tag} className="text-white/25 text-[11px] hidden sm:block">{tag}</span>
+              ))}
+            </div>
+            <p className="text-white/20 text-[11px] tracking-wide">© ValleyNuts · All rights reserved</p>
           </div>
+
         </div>
       </section>
 

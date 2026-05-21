@@ -2,7 +2,49 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { Product, ProductVariant } from "./data";
+import { Product, ProductVariant, products as seedProducts } from "./data";
+
+// ─── Product Store ────────────────────────────────────────────────────────────
+
+interface ProductStore {
+  products: Product[];
+  addProduct: (product: Product) => void;
+  updateProduct: (id: string, updates: Partial<Product>) => void;
+  deleteProduct: (id: string) => void;
+  deleteProducts: (ids: string[]) => void;
+  resetToSeed: () => void;
+}
+
+export const useProductStore = create<ProductStore>()(
+  persist(
+    (set) => ({
+      products: seedProducts,
+
+      addProduct: (product) =>
+        set((state) => ({ products: [product, ...state.products] })),
+
+      updateProduct: (id, updates) =>
+        set((state) => ({
+          products: state.products.map((p) =>
+            p.id === id ? { ...p, ...updates } : p
+          ),
+        })),
+
+      deleteProduct: (id) =>
+        set((state) => ({
+          products: state.products.filter((p) => p.id !== id),
+        })),
+
+      deleteProducts: (ids) =>
+        set((state) => ({
+          products: state.products.filter((p) => !ids.includes(p.id)),
+        })),
+
+      resetToSeed: () => set({ products: seedProducts }),
+    }),
+    { name: "valleynuts-products" }
+  )
+);
 
 export interface CartItem {
   product: Product;
