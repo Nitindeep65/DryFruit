@@ -10,15 +10,15 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Our Story – DryFruit | From Kashmir Valleys to Your Kitchen",
+  title: "Our Story – ValleyNuts | From Kashmir Valleys to Your Kitchen",
   description:
-    "The story behind DryFruit — a passion for honest food, transparent sourcing, and bringing the finest nuts and dried fruits from Kashmir, California & beyond directly to your table.",
-  alternates: { canonical: "https://www.dryfruit.in/why-us" },
+    "The story behind ValleyNuts — a passion for honest food, transparent sourcing, and bringing the finest nuts and dried fruits from Kashmir, California & beyond directly to your table.",
+  alternates: { canonical: "https://www.valleynuts.shop/why-us" },
   openGraph: {
-    title: "Our Story | DryFruit",
+    title: "Our Story | ValleyNuts",
     description:
-      "From a Kashmir road trip to 50,000+ happy customers — the story of DryFruit.",
-    url: "https://www.dryfruit.in/why-us",
+      "From a Kashmir road trip to 50,000+ happy customers — the story of ValleyNuts.",
+    url: "https://www.valleynuts.shop/why-us",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
 };
@@ -42,8 +42,8 @@ const timeline = [
   {
     year: "2020",
     emoji: "🌱",
-    title: "DryFruit Is Born",
-    body: "After two years building farm partnerships and getting FSSAI certification, DryFruit launched online with just three SKUs — Kashmiri Walnuts, California Almonds, and Whole Cashews. The first 100 orders were packed by hand in Arjun's apartment. Every single customer got a handwritten thank-you note.",
+    title: "ValleyNuts Is Born",
+    body: "After two years building farm partnerships and getting FSSAI certification, ValleyNuts launched online with just three SKUs — Kashmiri Walnuts, California Almonds, and Whole Cashews. The first 100 orders were packed by hand in Arjun's apartment. Every single customer got a handwritten thank-you note.",
   },
   {
     year: "2021",
@@ -61,7 +61,7 @@ const timeline = [
     year: "2024",
     emoji: "🚀",
     title: "50,000 Families & Counting",
-    body: "DryFruit crossed 50,000 orders. We opened a dedicated quality lab in Pune, launched our gifting line, and began working on nutritional research partnerships with two Indian universities. The handwritten notes stopped — but the obsession with quality never did.",
+    body: "ValleyNuts crossed 50,000 orders. We opened a dedicated quality lab in Pune, launched our gifting line, and began working on nutritional research partnerships with two Indian universities. The handwritten notes stopped — but the obsession with quality never did.",
   },
 ];
 
@@ -121,13 +121,13 @@ const testimonials = [
   {
     name: "Priya S.",
     location: "Mumbai",
-    text: "I bought walnuts from three different brands before DryFruit. The difference in taste is night and day — these actually taste like the ones my grandmother used to get from Kashmir.",
+    text: "I bought walnuts from three different brands before ValleyNuts. The difference in taste is night and day — these actually taste like the ones my grandmother used to get from Kashmir.",
     stars: 5,
   },
   {
     name: "Rahul M.",
     location: "Bangalore",
-    text: "The QR code that links to real lab reports is what sold me. Every brand claims quality — DryFruit actually proves it.",
+    text: "The QR code that links to real lab reports is what sold me. Every brand claims quality — ValleyNuts actually proves it.",
     stars: 5,
   },
   {
@@ -157,7 +157,7 @@ export default function WhyUsPage() {
               <span className="text-terracotta">Kitchen.</span>
             </h1>
             <p className="text-lg sm:text-xl text-white/60 leading-relaxed max-w-2xl mb-10">
-              DryFruit started with a single walnut cracked open on a mountain road.
+              ValleyNuts started with a single walnut cracked open on a mountain road.
               Today we connect 50,000+ families with the finest lab-tested dry fruits,
               directly from the farms that grow them.
             </p>

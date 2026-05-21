@@ -5,11 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ProductCard } from "@/components/product-card";
 import { products, categories, goals, Category, Goal } from "@/lib/data";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
   SheetContent,
@@ -22,7 +18,6 @@ import {
   X,
   Grid3X3,
   List,
-  ArrowRight,
   Package,
   Heart,
   TrendingUp,
@@ -30,13 +25,15 @@ import {
   Filter,
   RotateCcw,
   Search,
-  Star,
   Truck,
   Shield,
   Zap,
   ChevronDown,
   ChevronUp,
   Check,
+  Sparkles,
+  Award,
+  Star,
   MapPin,
 } from "lucide-react";
 
@@ -87,6 +84,7 @@ interface FilterPanelProps {
   togglePriceRange: (r: string) => void;
   clearFilters: () => void;
   hasActiveFilters: boolean;
+  countByCategory: Record<string, number>;
 }
 
 function FilterPanel({
@@ -98,6 +96,7 @@ function FilterPanel({
   togglePriceRange,
   clearFilters,
   hasActiveFilters,
+  countByCategory,
 }: FilterPanelProps) {
   const [catOpen, setCatOpen] = useState(true);
   const [goalOpen, setGoalOpen] = useState(true);
@@ -158,9 +157,10 @@ function FilterPanel({
                     className="shrink-0"
                   />
                   <span className="text-base leading-none">{meta.emoji}</span>
-                  <span className={`text-sm font-medium ${checked ? meta.color : "text-walnut/80"}`}>
+                  <span className={`text-sm font-medium flex-1 ${checked ? meta.color : "text-walnut/80"}`}>
                     {cat.name}
                   </span>
+                  <span className="text-[10px] text-muted-foreground font-medium ml-auto">{countByCategory[cat.id] ?? 0}</span>
                 </label>
               );
             })}
@@ -466,86 +466,132 @@ export default function ShopClient() {
 
   const currentSort = sortOptions.find((s) => s.id === sortBy)!;
 
+  // Count products per category for the sidebar badges
+  const countByCategory = useMemo(() =>
+    Object.fromEntries(categories.map(c => [c.id, products.filter(p => p.category === c.id).length])),
+    []
+  );
+
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
 
       {/* ── Hero banner ─────────────────────────────────────────────────────── */}
       <div className="bg-walnut relative overflow-hidden">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -top-20 -right-20 w-80 h-80 bg-terracotta/15 rounded-full blur-3xl" />
-          <div className="absolute -bottom-10 left-1/3 w-60 h-60 bg-gold/10 rounded-full blur-3xl" />
-        </div>
+        {/* Decorative blobs */}
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-terracotta/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-12 left-1/4 w-72 h-72 bg-gold/8 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 relative z-10">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 sm:pt-14 sm:pb-10 relative z-10">
           {/* Breadcrumb */}
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-cream/50 mb-5">
-            <Link href="/" className="hover:text-cream/80 transition-colors">Home</Link>
-            <span>/</span>
-            <span className="text-cream/80">Shop</span>
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-cream/40 mb-6">
+            <Link href="/" className="hover:text-cream/70 transition-colors">Home</Link>
+            <span className="text-cream/25">/</span>
+            <span className="text-cream/70 font-medium">Shop</span>
           </nav>
 
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          {/* Headline row */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
             <div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white mb-2 leading-tight">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="flex items-center gap-1.5 bg-terracotta/20 text-terracotta text-[11px] font-bold px-2.5 py-1 rounded-full border border-terracotta/30">
+                  <Sparkles className="h-3 w-3" /> Lab Tested
+                </span>
+                <span className="flex items-center gap-1.5 bg-white/8 text-cream/70 text-[11px] font-medium px-2.5 py-1 rounded-full border border-white/15">
+                  <Award className="h-3 w-3" /> FSSAI Certified
+                </span>
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-black text-white leading-tight tracking-tight">
                 All Products
               </h1>
-              <p className="text-cream/60 text-sm sm:text-base">
-                {filteredProducts.length} premium dry fruits · Direct from farms · Lab tested
+              <p className="text-cream/50 text-sm mt-1">
+                {filteredProducts.length} items · Direct from Kashmiri farms
               </p>
             </div>
 
-            {/* Category quick-links */}
-            <div className="flex flex-wrap gap-2">
-              {categories.map((cat) => {
-                const meta = categoryMeta[cat.id];
-                const active = selectedCategories.includes(cat.id as Category);
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => toggleCategory(cat.id as Category)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                      active
-                        ? "bg-terracotta border-terracotta text-white shadow-md"
-                        : "bg-white/10 border-white/20 text-cream/80 hover:bg-white/20"
-                    }`}
-                  >
-                    <span>{meta.emoji}</span>
-                    {cat.name}
-                  </button>
-                );
-              })}
+            {/* Search bar */}
+            <div className="relative w-full sm:w-72 lg:w-80">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-cream/35 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search products…"
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white placeholder:text-cream/35 focus:outline-none focus:border-terracotta/50 focus:bg-white/15 transition-all text-sm"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-cream/40 hover:text-cream/80"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Search bar */}
-          <div className="mt-6 relative max-w-xl">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-cream/40 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search almonds, walnuts, dates…"
-              className="w-full pl-11 pr-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-cream/40 focus:outline-none focus:border-terracotta/60 focus:bg-white/15 transition-all text-sm"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-cream/40 hover:text-cream/80"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+          {/* Category pill chips */}
+          <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+            <button
+              onClick={clearFilters}
+              className={`shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-all ${
+                selectedCategories.length === 0
+                  ? "bg-white text-walnut border-white shadow-md"
+                  : "bg-white/10 border-white/20 text-cream/70 hover:bg-white/20"
+              }`}
+            >
+              All
+              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${selectedCategories.length === 0 ? "bg-terracotta text-white" : "bg-white/20 text-cream/60"}`}>
+                {products.length}
+              </span>
+            </button>
+            {categories.map((cat) => {
+              const meta = categoryMeta[cat.id];
+              const active = selectedCategories.includes(cat.id as Category);
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => toggleCategory(cat.id as Category)}
+                  className={`shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border transition-all ${
+                    active
+                      ? "bg-terracotta border-terracotta text-white shadow-md"
+                      : "bg-white/10 border-white/20 text-cream/70 hover:bg-white/20"
+                  }`}
+                >
+                  <span>{meta.emoji}</span>
+                  {cat.name}
+                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${active ? "bg-white/25 text-white" : "bg-white/15 text-cream/50"}`}>
+                    {countByCategory[cat.id] ?? 0}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Trust ticker */}
+        <div className="border-t border-white/8 bg-white/5">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex gap-6 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+            {[
+              { icon: Shield, text: "Lab tested every batch" },
+              { icon: Truck, text: "Free shipping on ₹499+" },
+              { icon: Zap, text: "Same-day dispatch" },
+              { icon: Award, text: "Export quality only" },
+            ].map(({ icon: Icon, text }) => (
+              <span key={text} className="shrink-0 flex items-center gap-1.5 text-[11px] text-cream/50 font-medium">
+                <Icon className="h-3 w-3 text-terracotta" /> {text}
+              </span>
+            ))}
           </div>
         </div>
       </div>
 
       {/* ── Body ────────────────────────────────────────────────────────────── */}
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex gap-8">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-7">
+        <div className="flex gap-7">
 
           {/* Desktop sidebar */}
-          <aside className="hidden lg:block w-64 xl:w-72 shrink-0">
-            <div className="sticky top-24 bg-white rounded-2xl p-5 shadow-sm border border-earth/10">
+          <aside className="hidden lg:block w-60 xl:w-64 shrink-0">
+            <div className="sticky top-24 bg-white rounded-2xl p-4 shadow-sm border border-earth/10">
               <FilterPanel
                 selectedCategories={selectedCategories}
                 selectedGoals={selectedGoals}
@@ -555,6 +601,7 @@ export default function ShopClient() {
                 togglePriceRange={togglePriceRange}
                 clearFilters={clearFilters}
                 hasActiveFilters={hasActiveFilters}
+                countByCategory={countByCategory}
               />
             </div>
           </aside>
@@ -563,15 +610,15 @@ export default function ShopClient() {
           <div className="flex-1 min-w-0">
 
             {/* Toolbar */}
-            <div className="flex flex-wrap items-center gap-3 mb-6">
+            <div className="flex items-center gap-2 mb-5 flex-wrap">
 
               {/* Mobile filter sheet */}
               <Sheet>
-                <SheetTrigger className="lg:hidden flex items-center gap-2 px-4 py-2.5 rounded-xl border border-earth/20 bg-white hover:bg-cream/50 transition-colors text-sm font-medium shadow-sm">
-                  <SlidersHorizontal className="h-4 w-4 text-terracotta" />
+                <SheetTrigger className="lg:hidden flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-earth/20 bg-white hover:bg-cream/50 transition-colors text-sm font-medium shadow-sm">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-terracotta" />
                   Filters
                   {activeFilterCount > 0 && (
-                    <span className="h-5 w-5 rounded-full bg-terracotta text-white text-[10px] font-bold flex items-center justify-center">
+                    <span className="h-4 w-4 rounded-full bg-terracotta text-white text-[10px] font-bold flex items-center justify-center">
                       {activeFilterCount}
                     </span>
                   )}
@@ -590,21 +637,28 @@ export default function ShopClient() {
                       togglePriceRange={togglePriceRange}
                       clearFilters={clearFilters}
                       hasActiveFilters={hasActiveFilters}
+                      countByCategory={countByCategory}
                     />
                   </div>
                 </SheetContent>
               </Sheet>
 
+              {/* Result count */}
+              <p className="text-sm text-muted-foreground">
+                <span className="font-bold text-walnut">{filteredProducts.length}</span>
+                <span className="hidden sm:inline"> of {products.length}</span> products
+              </p>
+
               {/* Active filter chips */}
-              <div className="flex flex-wrap items-center gap-2 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5 flex-1">
                 {selectedCategories.map((cat) => {
                   const meta = categoryMeta[cat];
                   const label = categories.find((c) => c.id === cat)?.name;
                   return (
-                    <span key={cat} className={`flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border ${meta.bg} ${meta.color}`}>
+                    <span key={cat} className={`flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border ${meta.bg} ${meta.color}`}>
                       {meta.emoji} {label}
-                      <button onClick={() => toggleCategory(cat)} aria-label={`Remove ${label}`}>
-                        <X className="h-3 w-3" />
+                      <button onClick={() => toggleCategory(cat)} aria-label={`Remove ${label}`} className="ml-0.5">
+                        <X className="h-2.5 w-2.5" />
                       </button>
                     </span>
                   );
@@ -613,10 +667,10 @@ export default function ShopClient() {
                   const label = goals.find((x) => x.id === g)?.name;
                   const meta = goalMeta[g] ?? { emoji: "✨" };
                   return (
-                    <span key={g} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border bg-sage/10 border-sage/30 text-sage">
+                    <span key={g} className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border bg-sage/10 border-sage/30 text-sage">
                       {meta.emoji} {label}
-                      <button onClick={() => toggleGoal(g)} aria-label={`Remove ${label}`}>
-                        <X className="h-3 w-3" />
+                      <button onClick={() => toggleGoal(g)} aria-label={`Remove ${label}`} className="ml-0.5">
+                        <X className="h-2.5 w-2.5" />
                       </button>
                     </span>
                   );
@@ -624,21 +678,26 @@ export default function ShopClient() {
                 {selectedPriceRanges.map((r) => {
                   const label = priceRanges.find((x) => x.id === r)?.label;
                   return (
-                    <span key={r} className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border bg-terracotta/8 border-terracotta/25 text-terracotta">
+                    <span key={r} className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border bg-terracotta/8 border-terracotta/25 text-terracotta">
                       {label}
-                      <button onClick={() => togglePriceRange(r)} aria-label={`Remove ${label}`}>
-                        <X className="h-3 w-3" />
+                      <button onClick={() => togglePriceRange(r)} aria-label={`Remove ${label}`} className="ml-0.5">
+                        <X className="h-2.5 w-2.5" />
                       </button>
                     </span>
                   );
                 })}
                 {searchQuery && (
-                  <span className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border bg-earth/8 border-earth/25 text-earth">
+                  <span className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border bg-earth/8 border-earth/25 text-earth">
                     "{searchQuery}"
-                    <button onClick={() => setSearchQuery("")} aria-label="Clear search">
-                      <X className="h-3 w-3" />
+                    <button onClick={() => setSearchQuery("")} aria-label="Clear search" className="ml-0.5">
+                      <X className="h-2.5 w-2.5" />
                     </button>
                   </span>
+                )}
+                {hasActiveFilters && (
+                  <button onClick={clearFilters} className="text-xs text-terracotta hover:text-terracotta/80 font-semibold flex items-center gap-1 ml-1">
+                    <RotateCcw className="h-3 w-3" /> Clear
+                  </button>
                 )}
               </div>
 
@@ -648,10 +707,10 @@ export default function ShopClient() {
                 <div className="relative">
                   <button
                     onClick={() => setSortOpen((v) => !v)}
-                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-earth/20 bg-white hover:bg-cream/50 transition-colors text-sm font-medium shadow-sm"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-earth/20 bg-white hover:bg-cream/50 transition-colors text-sm font-medium shadow-sm"
                   >
                     <span className="text-muted-foreground text-xs hidden sm:inline">Sort:</span>
-                    <span className="text-walnut">{currentSort.label}</span>
+                    <span className="text-walnut text-xs sm:text-sm">{currentSort.label}</span>
                     <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${sortOpen ? "rotate-180" : ""}`} />
                   </button>
                   {sortOpen && (
@@ -679,31 +738,25 @@ export default function ShopClient() {
                   <button
                     onClick={() => setViewMode("grid")}
                     aria-label="Grid view"
-                    className={`p-2.5 transition-colors ${viewMode === "grid" ? "bg-walnut text-white" : "text-muted-foreground hover:bg-cream/50"}`}
+                    className={`p-2 transition-colors ${viewMode === "grid" ? "bg-walnut text-white" : "text-muted-foreground hover:bg-cream/50"}`}
                   >
-                    <Grid3X3 className="h-4 w-4" />
+                    <Grid3X3 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => setViewMode("list")}
                     aria-label="List view"
-                    className={`p-2.5 transition-colors ${viewMode === "list" ? "bg-walnut text-white" : "text-muted-foreground hover:bg-cream/50"}`}
+                    className={`p-2 transition-colors ${viewMode === "list" ? "bg-walnut text-white" : "text-muted-foreground hover:bg-cream/50"}`}
                   >
-                    <List className="h-4 w-4" />
+                    <List className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Result count */}
-            <p className="text-xs text-muted-foreground mb-4">
-              Showing <span className="font-semibold text-walnut">{filteredProducts.length}</span> of{" "}
-              <span className="font-semibold text-walnut">{products.length}</span> products
-            </p>
-
             {/* Products */}
             {filteredProducts.length > 0 ? (
               viewMode === "grid" ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-3 sm:gap-4">
                   {filteredProducts.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
@@ -717,19 +770,17 @@ export default function ShopClient() {
               )
             ) : (
               /* Empty state */
-              <div className="flex flex-col items-center justify-center py-20 text-center">
-                <div className="h-20 w-20 rounded-full bg-muted flex items-center justify-center mb-5 text-4xl">
-                  🔍
-                </div>
+              <div className="flex flex-col items-center justify-center py-24 text-center">
+                <div className="text-6xl mb-4">🌰</div>
                 <h3 className="text-xl font-bold text-walnut mb-2">No products found</h3>
-                <p className="text-muted-foreground text-sm mb-6 max-w-xs">
-                  Try adjusting your filters or search term to find what you're looking for.
+                <p className="text-muted-foreground text-sm mb-6 max-w-xs leading-relaxed">
+                  Try a different search term or remove some filters.
                 </p>
                 <button
                   onClick={clearFilters}
-                  className="flex items-center gap-2 bg-terracotta hover:bg-terracotta/90 text-white px-6 py-3 rounded-xl font-semibold text-sm shadow-md transition-all"
+                  className="flex items-center gap-2 bg-terracotta hover:bg-terracotta/90 text-white px-6 py-2.5 rounded-xl font-semibold text-sm shadow-md transition-all"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-3.5 w-3.5" />
                   Clear all filters
                 </button>
               </div>

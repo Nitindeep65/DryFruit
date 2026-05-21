@@ -112,7 +112,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <span className="text-xl">🥜</span>
             </div>
             <div>
-              <h1 className="font-bold text-base text-white tracking-tight">DryFruit</h1>
+              <h1 className="font-bold text-base text-white tracking-tight">ValleyNuts</h1>
               <p className="text-xs text-cream/50 font-medium">Admin Panel</p>
             </div>
           </Link>
@@ -181,7 +181,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-xs text-white truncate">Admin User</p>
-              <p className="text-[10px] text-cream/50 truncate">admin@dryfruit.com</p>
+              <p className="text-[10px] text-cream/50 truncate">admin@valleynuts.shop</p>
             </div>
           </div>
           <Button 
@@ -201,7 +201,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <div className="h-7 w-7 rounded-lg bg-terracotta flex items-center justify-center">
             <span className="text-sm">🥜</span>
           </div>
-          <span className="font-bold text-sm text-white">DryFruit Admin</span>
+          <span className="font-bold text-sm text-white">ValleyNuts Admin</span>
         </Link>
         
         <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { products } from "@/lib/data";
 
-const siteUrl = "https://www.dryfruit.in";
+const siteUrl = "https://www.valleynuts.shop";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticPages: MetadataRoute.Sitemap = [

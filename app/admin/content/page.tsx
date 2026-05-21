@@ -32,7 +32,7 @@ const initialContent = {
     highlight: "Direct from Kashmiri farmers",
   },
   whyUs: {
-    title: "Why Choose DryFruit?",
+    title: "Why Choose ValleyNuts?",
     description: "Quality, transparency, and trust in every bite",
     points: [
       "Lab-tested for purity and quality",
@@ -48,7 +48,7 @@ const initialContent = {
     linkText: "Shop Now",
   },
   seo: {
-    metaTitle: "DryFruit - Premium Quality Dry Fruits | India to the World",
+    metaTitle: "ValleyNuts - Premium Quality Dry Fruits | India to the World",
     metaDescription: "Everyday nutrition, honest dry fruits – from India to the world. Premium almonds, walnuts, cashews, dates & more.",
     keywords: "dry fruits online, premium almonds, kashmiri walnuts, cashews india",
     ogImage: "/og-image.jpg",
@@ -695,7 +695,7 @@ export default function ContentPage() {
                 <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Google Search Preview</p>
                 <div className="p-4 bg-white rounded-lg border border-earth/15 shadow-sm">
                   <p className="text-blue-600 text-base font-medium truncate">{content.seo.metaTitle}</p>
-                  <p className="text-green-700 text-xs mt-0.5">https://dryfruit.in</p>
+                  <p className="text-green-700 text-xs mt-0.5">https://valleynuts.shop</p>
                   <p className="text-gray-600 text-sm mt-1 line-clamp-2">{content.seo.metaDescription}</p>
                 </div>
               </div>

@@ -90,7 +90,7 @@ export function AuthModal() {
                     <span className="text-xl">🥜</span>
                   </div>
                   <span className="text-xl font-bold text-white tracking-tight">
-                    DryFruit<span className="text-terracotta">.</span>
+                    ValleyNuts<span className="text-terracotta">.</span>
                   </span>
                 </div>
 

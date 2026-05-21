@@ -22,8 +22,8 @@ import { toast } from "sonner";
 export default function SettingsPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [settings, setSettings] = useState({
-    storeName: "DryFruit",
-    storeEmail: "hello@dryfruit.com",
+    storeName: "ValleyNuts",
+    storeEmail: "hello@valleynuts.shop",
     storePhone: "+91 98765 00000",
     storeAddress: "123 Business Park, Mumbai, Maharashtra 400001",
     currency: "INR",

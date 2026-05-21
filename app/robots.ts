@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/admin/", "/checkout/", "/api/"],
       },
     ],
-    sitemap: "https://www.dryfruit.in/sitemap.xml",
-    host: "https://www.dryfruit.in",
+    sitemap: "https://www.valleynuts.shop/sitemap.xml",
+    host: "https://www.valleynuts.shop",
   };
 }

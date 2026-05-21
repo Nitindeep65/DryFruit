@@ -22,12 +22,12 @@ export const metadata: Metadata = {
   title: "Dry Fruit Gift Boxes – Festive, Corporate & Custom Gifting",
   description:
     "Premium dry fruit gift boxes for Diwali, Eid, weddings & corporate events. Custom branding, bulk pricing & pan-India delivery. Starting ₹799.",
-  alternates: { canonical: "https://www.dryfruit.in/gifting" },
+  alternates: { canonical: "https://www.valleynuts.shop/gifting" },
   openGraph: {
-    title: "Dry Fruit Gift Boxes – Festive & Corporate Gifting | DryFruit",
+    title: "Dry Fruit Gift Boxes – Festive & Corporate Gifting | ValleyNuts",
     description:
       "Curated premium dry fruit gift boxes for every occasion. Custom branding for corporates. Bulk pricing available.",
-    url: "https://www.dryfruit.in/gifting",
+    url: "https://www.valleynuts.shop/gifting",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
 };

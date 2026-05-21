@@ -10,13 +10,13 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-const siteUrl = "https://www.dryfruit.in";
+const siteUrl = "https://www.valleynuts.shop";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "DryFruit – Premium Kashmiri Dry Fruits | Almonds, Walnuts, Cashews",
-    template: "%s | DryFruit",
+    default: "ValleyNuts – Premium Kashmiri Dry Fruits | Almonds, Walnuts, Cashews",
+    template: "%s | ValleyNuts",
   },
   description:
     "Buy premium lab-tested dry fruits online – Kashmiri walnuts, California almonds, Medjool dates, cashews & more. Free shipping on orders ₹499+. FSSAI certified. Direct from farms.",
@@ -32,9 +32,9 @@ export const metadata: Metadata = {
     "healthy snacks india",
     "lab tested dry fruits",
   ],
-  authors: [{ name: "DryFruit", url: siteUrl }],
-  creator: "DryFruit",
-  publisher: "DryFruit",
+  authors: [{ name: "ValleyNuts", url: siteUrl }],
+  creator: "ValleyNuts",
+  publisher: "ValleyNuts",
   robots: {
     index: true,
     follow: true,
@@ -50,8 +50,8 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     url: siteUrl,
-    siteName: "DryFruit",
-    title: "DryFruit – Premium Kashmiri Dry Fruits | Almonds, Walnuts, Cashews",
+    siteName: "ValleyNuts",
+    title: "ValleyNuts – Premium Kashmiri Dry Fruits | Almonds, Walnuts, Cashews",
     description:
       "Buy premium lab-tested dry fruits online – Kashmiri walnuts, California almonds, Medjool dates, cashews & more. Free shipping on orders ₹499+.",
     images: [
@@ -59,22 +59,27 @@ export const metadata: Metadata = {
         url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "DryFruit – Premium Kashmiri Dry Fruits",
+        alt: "ValleyNuts – Premium Kashmiri Dry Fruits",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "DryFruit – Premium Kashmiri Dry Fruits",
+    title: "ValleyNuts – Premium Kashmiri Dry Fruits",
     description:
       "Lab-tested almonds, walnuts, cashews & more. Direct from Kashmiri farms. Free shipping on ₹499+.",
     images: ["/og-image.jpg"],
-    creator: "@dryfruit_in",
+    creator: "@valleynuts_in",
   },
   alternates: {
     canonical: siteUrl,
   },
   category: "food",
+  icons: {
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
+  },
 };
 
 export default function RootLayout({

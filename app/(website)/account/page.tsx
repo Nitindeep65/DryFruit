@@ -56,7 +56,7 @@ const helpTopics = [
   { icon: CreditCard,    label: "Payments",              desc: "Payment methods, failed transactions, invoices" },
   { icon: Package,       label: "My Orders",             desc: "Order issues, missing items, wrong product" },
   { icon: MessageCircle, label: "Contact Us",            desc: "Chat, email, or call our support team" },
-  { icon: FileText,      label: "FAQs",                  desc: "Commonly asked questions about DryFruit" },
+  { icon: FileText,      label: "FAQs",                  desc: "Commonly asked questions about ValleyNuts" },
 ];
 
 type Tab = "profile" | "orders" | "settings" | "help";
@@ -379,7 +379,7 @@ function AccountContent() {
                 <SettingsSection title="More">
                   <SettingsRow icon={Shield}      label="Terms of Service" desc="Read our terms" href="#" />
                   <SettingsRow icon={FileText}    label="Privacy Policy"   desc="How we handle your data" href="#" />
-                  <SettingsRow icon={ExternalLink} label="About DryFruit"  desc="Our story and mission" href="/why-us" />
+                  <SettingsRow icon={ExternalLink} label="About ValleyNuts"  desc="Our story and mission" href="/why-us" />
                 </SettingsSection>
 
                 <button onClick={() => { logout(); router.replace("/"); }}

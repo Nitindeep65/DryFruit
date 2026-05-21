@@ -11,13 +11,13 @@ import { Phone, Mail, MapPin, Clock, Package, Truck, RotateCcw, HelpCircle } fro
 export const metadata: Metadata = {
   title: "Help & Support – Shipping, Returns & FAQs",
   description:
-    "Get help with your DryFruit order. Track shipments, understand our return policy, read FAQs, or contact our support team. We're here Mon–Sat, 9am–6pm IST.",
-  alternates: { canonical: "https://www.dryfruit.in/support" },
+    "Get help with your ValleyNuts order. Track shipments, understand our return policy, read FAQs, or contact our support team. We're here Mon–Sat, 9am–6pm IST.",
+  alternates: { canonical: "https://www.valleynuts.shop/support" },
   openGraph: {
-    title: "Help & Support | DryFruit",
+    title: "Help & Support | ValleyNuts",
     description:
-      "Shipping info, return policy, FAQs & contact details for DryFruit customer support.",
-    url: "https://www.dryfruit.in/support",
+      "Shipping info, return policy, FAQs & contact details for ValleyNuts customer support.",
+    url: "https://www.valleynuts.shop/support",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
 };
@@ -41,7 +41,7 @@ const faqs = [
   },
   {
     question: "Do you offer bulk or corporate orders?",
-    answer: "Yes, we offer special pricing for bulk orders and corporate gifting. Please contact us at corporate@dryfruit.com or call us at +91 98765 43210 for a custom quote.",
+    answer: "Yes, we offer special pricing for bulk orders and corporate gifting. Please contact us at corporate@valleynuts.shop or call us at +91 98765 43210 for a custom quote.",
   },
   {
     question: "How should I store dry fruits?",
@@ -58,7 +58,7 @@ const contactInfo = [
   {
     icon: Mail,
     title: "Email",
-    details: ["hello@dryfruit.com", "corporate@dryfruit.com"],
+    details: ["hello@valleynuts.shop", "corporate@valleynuts.shop"],
   },
   {
     icon: MapPin,

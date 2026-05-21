@@ -17,13 +17,13 @@ export const metadata: Metadata = {
     "dry fruit gift box india",
   ],
   alternates: {
-    canonical: "https://www.dryfruit.in/shop",
+    canonical: "https://www.valleynuts.shop/shop",
   },
   openGraph: {
-    title: "Shop Premium Dry Fruits | DryFruit",
+    title: "Shop Premium Dry Fruits | ValleyNuts",
     description:
       "Browse lab-tested almonds, walnuts, cashews, dates & more. Free shipping on ₹499+.",
-    url: "https://www.dryfruit.in/shop",
+    url: "https://www.valleynuts.shop/shop",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
 };

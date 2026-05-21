@@ -11,12 +11,12 @@ export const metadata: Metadata = {
   title: "Dry Fruits Nutrition Guide – Health Benefits, Calories & Wellness Tips",
   description:
     "Science-backed nutrition guide for dry fruits. Compare calories, protein, fats & fiber in almonds, walnuts, cashews, dates & more. Shop by health goal.",
-  alternates: { canonical: "https://www.dryfruit.in/nutrition" },
+  alternates: { canonical: "https://www.valleynuts.shop/nutrition" },
   openGraph: {
-    title: "Dry Fruits Nutrition & Wellness Hub | DryFruit",
+    title: "Dry Fruits Nutrition & Wellness Hub | ValleyNuts",
     description:
       "Compare nutrition facts for almonds, walnuts, cashews & more. Find the best dry fruits for fitness, heart health, weight management & kids.",
-    url: "https://www.dryfruit.in/nutrition",
+    url: "https://www.valleynuts.shop/nutrition",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
 };

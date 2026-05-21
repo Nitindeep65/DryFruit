@@ -86,7 +86,7 @@ export function Header() {
               <span className="text-white text-base">🥜</span>
             </div>
             <span className="text-xl font-bold text-walnut tracking-tight">
-              DryFruit<span className="text-terracotta">.</span>
+              ValleyNuts<span className="text-terracotta">.</span>
             </span>
           </Link>
 
@@ -278,7 +278,7 @@ export function Header() {
                 <Menu className="h-5 w-5" />
               </SheetTrigger>
 
-              <SheetContent side="right" className="w-full sm:w-96 bg-white p-0">
+              <SheetContent side="right" className="w-full sm:w-96 bg-white p-0 [&>button:last-of-type]:hidden">
                 <div className="flex flex-col h-full">
 
                   {/* Mobile Header */}
@@ -287,7 +287,7 @@ export function Header() {
                       <div className="h-8 w-8 rounded-xl bg-terracotta flex items-center justify-center">
                         <span className="text-white text-sm">🥜</span>
                       </div>
-                      <span className="text-lg font-bold text-walnut">DryFruit<span className="text-terracotta">.</span></span>
+                      <span className="text-lg font-bold text-walnut">ValleyNuts<span className="text-terracotta">.</span></span>
                     </Link>
                     <button onClick={() => setIsMobileMenuOpen(false)}
                       className="h-8 w-8 rounded-full bg-black/5 flex items-center justify-center text-walnut hover:bg-black/10 transition-colors">

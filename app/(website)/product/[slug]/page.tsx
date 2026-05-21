@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const defaultVariant = product.variants[0];
-  const title = `${product.name} – Buy Online | DryFruit`;
+  const title = `${product.name} – Buy Online | ValleyNuts`;
   const description = `${product.shortDescription}. ${product.origin} origin. FSSAI certified. Starting ₹${defaultVariant.price} for ${defaultVariant.weight}${defaultVariant.weightUnit}. Free shipping on ₹499+.`;
 
   return {
@@ -35,12 +35,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       "FSSAI certified",
     ],
     alternates: {
-      canonical: `https://www.dryfruit.in/product/${slug}`,
+      canonical: `https://www.valleynuts.shop/product/${slug}`,
     },
     openGraph: {
       title,
       description,
-      url: `https://www.dryfruit.in/product/${slug}`,
+      url: `https://www.valleynuts.shop/product/${slug}`,
       type: "website",
       images: [
         {
@@ -75,7 +75,7 @@ export default async function ProductPage({ params }: Props) {
     image: product.images,
     brand: {
       "@type": "Brand",
-      name: "DryFruit",
+      name: "ValleyNuts",
     },
     sku: product.variants[0].sku,
     offers: product.variants.map((v) => ({
@@ -86,8 +86,8 @@ export default async function ProductPage({ params }: Props) {
       availability: v.inStock
         ? "https://schema.org/InStock"
         : "https://schema.org/OutOfStock",
-      url: `https://www.dryfruit.in/product/${product.slug}`,
-      seller: { "@type": "Organization", name: "DryFruit" },
+      url: `https://www.valleynuts.shop/product/${product.slug}`,
+      seller: { "@type": "Organization", name: "ValleyNuts" },
     })),
     aggregateRating: {
       "@type": "AggregateRating",

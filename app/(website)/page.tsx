@@ -15,13 +15,13 @@ export const metadata: Metadata = {
   description:
     "Shop 100% natural, lab-tested dry fruits sourced directly from Kashmir. Premium almonds, walnuts, cashews, dates & gift boxes. Free shipping on ₹499+. FSSAI certified.",
   alternates: {
-    canonical: "https://www.dryfruit.in",
+    canonical: "https://www.valleynuts.shop",
   },
   openGraph: {
-    title: "DryFruit – Premium Kashmiri Dry Fruits",
+    title: "ValleyNuts – Premium Kashmiri Dry Fruits",
     description:
       "100% natural, lab-tested dry fruits from Kashmir. Free shipping on ₹499+.",
-    url: "https://www.dryfruit.in",
+    url: "https://www.valleynuts.shop",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
 };
@@ -36,9 +36,9 @@ const trustBadges = [
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: "DryFruit",
-  url: "https://www.dryfruit.in",
-  logo: "https://www.dryfruit.in/logo.png",
+  name: "ValleyNuts",
+  url: "https://www.valleynuts.shop",
+  logo: "https://www.valleynuts.shop/logo.png",
   description:
     "Premium lab-tested dry fruits sourced directly from Kashmir. Almonds, walnuts, cashews, dates & more.",
   contactPoint: {
@@ -49,21 +49,21 @@ const organizationSchema = {
     availableLanguage: ["English", "Hindi"],
   },
   sameAs: [
-    "https://www.instagram.com/dryfruit_in",
-    "https://www.facebook.com/dryfruit.in",
+    "https://www.instagram.com/valleynuts_in",
+    "https://www.facebook.com/valleynuts.shop",
   ],
 };
 
 const websiteSchema = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "DryFruit",
-  url: "https://www.dryfruit.in",
+  name: "ValleyNuts",
+  url: "https://www.valleynuts.shop",
   potentialAction: {
     "@type": "SearchAction",
     target: {
       "@type": "EntryPoint",
-      urlTemplate: "https://www.dryfruit.in/shop?q={search_term_string}",
+      urlTemplate: "https://www.valleynuts.shop/shop?q={search_term_string}",
     },
     "query-input": "required name=search_term_string",
   },
@@ -581,7 +581,7 @@ export default function Home() {
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10 sm:mb-12 lg:mb-16">
             <Badge className="bg-sage/10 text-sage border-sage/20 mb-3 sm:mb-4 px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm">Why Choose Us</Badge>
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-walnut mb-3 sm:mb-4">The DryFruit Difference</h2>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-walnut mb-3 sm:mb-4">The ValleyNuts Difference</h2>
             <p className="text-muted-foreground text-sm sm:text-base lg:text-lg max-w-2xl mx-auto px-4">We're committed to delivering the finest quality dry fruits with complete transparency</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
@@ -1061,7 +1061,7 @@ export default function Home() {
                 {/* Social links */}
                 <div className="flex gap-3">
                   {[
-                    { label: "Instagram", handle: "@dryfruit_in", emoji: "📸" },
+                    { label: "Instagram", handle: "@valleynuts_in", emoji: "📸" },
                     { label: "WhatsApp", handle: "Chat with us", emoji: "💬" },
                   ].map((s) => (
                     <div

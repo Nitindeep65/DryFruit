@@ -779,7 +779,7 @@ function CheckoutPage() {
             <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-terracotta to-earth flex items-center justify-center">
               <span className="text-sm">🥜</span>
             </div>
-            <span className="font-bold text-walnut">DryFruit<span className="text-terracotta">.</span></span>
+            <span className="font-bold text-walnut">ValleyNuts<span className="text-terracotta">.</span></span>
           </Link>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Lock className="h-3.5 w-3.5 text-sage" />

@@ -25,7 +25,7 @@ export default function AdminLoginPage() {
 
     // Mock authentication - in production, this would call an API
     setTimeout(() => {
-      if (email === "admin@dryfruit.com" && password === "admin123") {
+      if (email === "admin@valleynuts.shop" && password === "admin123") {
         // Store auth token in cookie (7 days expiry)
         setAuthToken("mock-token-12345");
         router.push("/admin");
@@ -45,7 +45,7 @@ export default function AdminLoginPage() {
             <Shield className="h-8 w-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-white">Admin Portal</h1>
-          <p className="text-cream/70 mt-1">DryFruit Management System</p>
+          <p className="text-cream/70 mt-1">ValleyNuts Management System</p>
         </div>
 
         <Card className="border-0 shadow-2xl bg-white/95 backdrop-blur">
@@ -73,7 +73,7 @@ export default function AdminLoginPage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="admin@dryfruit.com"
+                    placeholder="admin@valleynuts.shop"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-10 h-12 border-earth/20 focus:border-terracotta focus:ring-terracotta"
@@ -139,7 +139,7 @@ export default function AdminLoginPage() {
             <div className="mt-6 p-4 bg-cream/50 rounded-xl border border-earth/10">
               <p className="text-xs text-center text-muted-foreground">
                 <span className="font-semibold text-walnut">Demo Credentials:</span><br />
-                Email: admin@dryfruit.com<br />
+                Email: admin@valleynuts.shop<br />
                 Password: admin123
               </p>
             </div>
@@ -147,7 +147,7 @@ export default function AdminLoginPage() {
         </Card>
 
         <p className="text-center text-cream/50 text-sm mt-8">
-          © 2024 DryFruit. All rights reserved.
+          © 2024 ValleyNuts. All rights reserved.
         </p>
       </div>
     </div>
