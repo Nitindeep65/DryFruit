@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   FileText, Globe, Sparkles, Save, Layout, Edit3, Eye,
   Image as ImageIcon, Tag, MessageSquare, Star, Megaphone,
@@ -90,6 +90,25 @@ export default function ContentPage() {
   const [hasChanges, setHasChanges] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [testimonials, setTestimonials] = useState<Testimonial[]>(initialTestimonials);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/content");
+        const data = await res.json();
+        if (data.success && data.content) {
+          const { testimonials: t, ...rest } = data.content;
+          setContent((c) => ({ ...c, ...rest }));
+          if (t?.length) setTestimonials(t);
+        }
+      } catch {
+        toast.error("Failed to load content");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
   const [editingTestimonial, setEditingTestimonial] = useState<Testimonial | null>(null);
   const [isAddingTestimonial, setIsAddingTestimonial] = useState(false);
   const [testimonialForm, setTestimonialForm] = useState<Omit<Testimonial, "id">>(emptyTestimonial);
@@ -100,9 +119,25 @@ export default function ContentPage() {
     setHasChanges(true);
   };
 
+  const persistContent = async (section: string) => {
+    try {
+      const res = await fetch("/api/admin/content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...content, testimonials }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(`${section} content saved successfully`);
+        setHasChanges(false);
+      } else toast.error(data.error || "Save failed");
+    } catch {
+      toast.error("Failed to save content");
+    }
+  };
+
   const handleSave = (section: string) => {
-    toast.success(`${section} content saved successfully`);
-    setHasChanges(false);
+    persistContent(section);
   };
 
   // Testimonial helpers
@@ -118,27 +153,49 @@ export default function ContentPage() {
     setIsAddingTestimonial(true);
   };
 
-  const saveTestimonial = () => {
+  const saveTestimonial = async () => {
     if (!testimonialForm.name.trim() || !testimonialForm.text.trim()) {
       toast.error("Name and testimonial text are required");
       return;
     }
+    let next: Testimonial[];
     if (editingTestimonial) {
-      setTestimonials(testimonials.map(t => t.id === editingTestimonial.id ? { ...testimonialForm, id: t.id } : t));
-      toast.success("Testimonial updated");
+      next = testimonials.map(t => t.id === editingTestimonial.id ? { ...testimonialForm, id: t.id } : t);
     } else {
       const newT: Testimonial = { ...testimonialForm, id: `t${Date.now()}`, avatar: testimonialForm.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2) };
-      setTestimonials([...testimonials, newT]);
-      toast.success("Testimonial added");
+      next = [...testimonials, newT];
     }
+    setTestimonials(next);
     setIsAddingTestimonial(false);
     setEditingTestimonial(null);
     setTestimonialForm(emptyTestimonial);
+    try {
+      const res = await fetch("/api/admin/content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...content, testimonials: next }),
+      });
+      const data = await res.json();
+      if (data.success) toast.success(editingTestimonial ? "Testimonial updated" : "Testimonial added");
+      else toast.error("Saved locally but API failed");
+    } catch {
+      toast.error("Failed to save testimonial");
+    }
   };
 
-  const deleteTestimonial = (id: string) => {
-    setTestimonials(testimonials.filter(t => t.id !== id));
-    toast.success("Testimonial deleted");
+  const deleteTestimonial = async (id: string) => {
+    const next = testimonials.filter(t => t.id !== id);
+    setTestimonials(next);
+    try {
+      const res = await fetch("/api/admin/content", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...content, testimonials: next }),
+      });
+      if ((await res.json()).success) toast.success("Testimonial deleted");
+    } catch {
+      toast.error("Failed to delete testimonial");
+    }
   };
 
   const toggleTestimonialVisibility = (id: string) => {

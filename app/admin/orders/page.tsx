@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { 
   Search, Filter, Package, Truck, CheckCircle, Clock, XCircle,
@@ -23,40 +23,45 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 
-const mockOrders = [
-  { id: "ORD-001", customer: "Rahul Sharma", email: "rahul@email.com", phone: "+91 98765 43210",
-    address: "123 Main Street, Mumbai, Maharashtra 400001",
-    products: [{ name: "Premium Almonds 500g", qty: 2, price: 449 }, { name: "Trail Mix 250g", qty: 1, price: 299 }],
-    total: 1197, status: "delivered", date: "2024-01-15", payment: "Paid - UPI", city: "Mumbai" },
-  { id: "ORD-002", customer: "Priya Patel", email: "priya@email.com", phone: "+91 98765 43211",
-    address: "456 Park Avenue, Delhi, NCR 110001",
-    products: [{ name: "Kashmiri Walnuts 1kg", qty: 1, price: 1099 }],
-    total: 1099, status: "processing", date: "2024-01-15", payment: "Paid - Card", city: "Delhi" },
-  { id: "ORD-003", customer: "Amit Kumar", email: "amit@email.com", phone: "+91 98765 43212",
-    address: "789 Lake Road, Bangalore, Karnataka 560001",
-    products: [{ name: "Trail Mix 250g", qty: 3, price: 299 }],
-    total: 897, status: "shipped", date: "2024-01-14", payment: "COD", city: "Bangalore" },
-  { id: "ORD-004", customer: "Sneha Gupta", email: "sneha@email.com", phone: "+91 98765 43213",
-    address: "321 Garden Lane, Pune, Maharashtra 411001",
-    products: [{ name: "Gift Box Premium", qty: 2, price: 1499 }],
-    total: 2998, status: "pending", date: "2024-01-14", payment: "Pending", city: "Pune" },
-  { id: "ORD-005", customer: "Vikram Singh", email: "vikram@email.com", phone: "+91 98765 43214",
-    address: "654 Hill View, Jaipur, Rajasthan 302001",
-    products: [{ name: "Cashews Premium 500g", qty: 2, price: 549 }, { name: "Dates Medjool 500g", qty: 1, price: 399 }],
-    total: 1497, status: "delivered", date: "2024-01-13", payment: "Paid - UPI", city: "Jaipur" },
-  { id: "ORD-006", customer: "Neha Reddy", email: "neha@email.com", phone: "+91 98765 43215",
-    address: "987 Tech Park, Hyderabad, Telangana 500001",
-    products: [{ name: "Pistachios 250g", qty: 1, price: 399 }],
-    total: 399, status: "cancelled", date: "2024-01-13", payment: "Refunded", city: "Hyderabad" },
-  { id: "ORD-007", customer: "Arjun Mehta", email: "arjun@email.com", phone: "+91 98765 43216",
-    address: "12 MG Road, Chennai, Tamil Nadu 600001",
-    products: [{ name: "Superfood Seed Mix 400g", qty: 2, price: 349 }],
-    total: 698, status: "processing", date: "2024-01-16", payment: "Paid - UPI", city: "Chennai" },
-  { id: "ORD-008", customer: "Kavya Nair", email: "kavya@email.com", phone: "+91 98765 43217",
-    address: "45 Marine Drive, Kochi, Kerala 682001",
-    products: [{ name: "Natural Almond Butter 400g", qty: 1, price: 649 }, { name: "Medjool Dates 500g", qty: 2, price: 349 }],
-    total: 1347, status: "shipped", date: "2024-01-16", payment: "Paid - Card", city: "Kochi" },
-];
+type OrderRow = {
+  id: number;
+  orderNumber: string;
+  customer: string;
+  email: string;
+  phone: string;
+  address: string;
+  city: string;
+  products: { name: string; qty: number; price: number }[];
+  total: number;
+  status: string;
+  date: string;
+  payment: string;
+};
+
+function mapApiOrder(o: Record<string, unknown>): OrderRow {
+  const addr = o.shippingAddress as { line1?: string; city?: string; state?: string; pincode?: string } | undefined;
+  const items = (o.items as Array<{ productName: string; quantity: number; price: number; total?: number }>) || [];
+  const paymentStatus = String(o.paymentStatus || "pending");
+  const paymentMethod = String(o.paymentMethod || "—");
+  return {
+    id: Number(o.id),
+    orderNumber: String(o.orderNumber),
+    customer: String(o.guestName || "Guest"),
+    email: String(o.guestEmail || "—"),
+    phone: String(o.guestPhone || "—"),
+    address: addr?.line1 ? `${addr.line1}, ${addr.city}, ${addr.state} ${addr.pincode}` : "—",
+    city: addr?.city || "—",
+    products: items.map((i) => ({
+      name: i.productName,
+      qty: i.quantity,
+      price: Math.round((i.price || 0) / 100),
+    })),
+    total: Math.round(Number(o.total) / 100),
+    status: String(o.orderStatus),
+    date: o.createdAt ? new Date(String(o.createdAt)).toLocaleDateString("en-IN") : "—",
+    payment: paymentStatus === "completed" ? `Paid - ${paymentMethod}` : paymentStatus === "refunded" ? "Refunded" : paymentMethod === "COD" ? "COD" : "Pending",
+  };
+}
 
 const statusConfig = {
   pending: { label: "Pending", color: "bg-amber-100 text-amber-700 border-amber-200", icon: Clock, dot: "bg-amber-400" },
@@ -69,24 +74,74 @@ const statusConfig = {
 const statusFlow = ["pending", "processing", "shipped", "delivered"];
 
 export default function OrdersPage() {
-  const [orders, setOrders] = useState(mockOrders);
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [dateFilter, setDateFilter] = useState<string>("all");
-  const [selectedOrder, setSelectedOrder] = useState<typeof mockOrders[0] | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<OrderRow | null>(null);
+
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (statusFilter !== "all") params.set("status", statusFilter);
+      if (searchQuery) params.set("search", searchQuery);
+      const res = await fetch(`/api/admin/orders?${params}`);
+      const data = await res.json();
+      if (data.success) {
+        setOrders((data.orders as Record<string, unknown>[]).map(mapApiOrder));
+      }
+    } catch {
+      toast.error("Failed to load orders");
+    } finally {
+      setLoading(false);
+    }
+  }, [statusFilter, searchQuery]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const filteredOrders = orders.filter((order) => {
     const matchesSearch = order.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      order.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
       order.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
       order.city.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "all" || order.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  const updateOrderStatus = (orderId: string, newStatus: string) => {
-    setOrders(orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
-    toast.success(`Order ${orderId} status updated to ${newStatus}`);
+  const updateOrderStatus = async (orderId: number, orderNumber: string, newStatus: string) => {
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, status: newStatus }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOrders(orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
+        toast.success(`Order ${orderNumber} → ${newStatus}`);
+      } else {
+        toast.error(data.error || "Update failed");
+      }
+    } catch {
+      toast.error("Failed to update order");
+    }
+  };
+
+  const deleteOrder = async (orderId: number) => {
+    if (!confirm("Delete this order permanently?")) return;
+    try {
+      const res = await fetch(`/api/admin/orders?orderId=${orderId}`, { method: "DELETE" });
+      const data = await res.json();
+      if (data.success) {
+        toast.success("Order deleted");
+        fetchOrders();
+      } else toast.error(data.error || "Delete failed");
+    } catch {
+      toast.error("Failed to delete order");
+    }
   };
 
   const stats = {
@@ -114,8 +169,8 @@ export default function OrdersPage() {
           <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={handleExport}>
             <Download className="h-3.5 w-3.5" /> Export
           </Button>
-          <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={() => toast.success("Orders refreshed")}>
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={fetchOrders} disabled={loading}>
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
       </div>
@@ -188,7 +243,7 @@ export default function OrdersPage() {
                       transition={{ delay: index * 0.04 }}
                       className="border-b border-earth/5 last:border-0 hover:bg-muted/20 transition-colors">
                       <td className="py-3.5 px-4">
-                        <span className="font-mono text-xs font-semibold text-walnut">{order.id}</span>
+                        <span className="font-mono text-xs font-semibold text-walnut">{order.orderNumber}</span>
                       </td>
                       <td className="py-3.5 px-3">
                         <div>
@@ -224,7 +279,7 @@ export default function OrdersPage() {
                               <DialogHeader>
                                 <DialogTitle className="text-walnut flex items-center gap-2">
                                   Order Details
-                                  <span className="font-mono text-sm text-muted-foreground">{order.id}</span>
+                                  <span className="font-mono text-sm text-muted-foreground">{order.orderNumber}</span>
                                 </DialogTitle>
                               </DialogHeader>
                               <div className="space-y-4 pt-2">
@@ -313,7 +368,7 @@ export default function OrdersPage() {
                                 {/* Status Update */}
                                 <div className="flex items-center gap-3 p-4 bg-muted/30 rounded-xl">
                                   <p className="text-sm font-medium text-walnut">Update Status:</p>
-                                  <Select value={order.status} onValueChange={(v) => v && updateOrderStatus(order.id, v)}>
+                                  <Select value={order.status} onValueChange={(v) => v && updateOrderStatus(order.id, order.orderNumber, v)}>
                                     <SelectTrigger className="w-44 h-9">
                                       <SelectValue />
                                     </SelectTrigger>
@@ -336,15 +391,18 @@ export default function OrdersPage() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-44">
                               {statusFlow.filter(s => s !== order.status).map(s => (
-                                <DropdownMenuItem key={s} onClick={() => updateOrderStatus(order.id, s)} className="text-sm">
+                                <DropdownMenuItem key={s} onClick={() => updateOrderStatus(order.id, order.orderNumber, s)} className="text-sm">
                                   Mark as {statusConfig[s as keyof typeof statusConfig].label}
                                 </DropdownMenuItem>
                               ))}
                               {order.status !== "cancelled" && (
-                                <DropdownMenuItem onClick={() => updateOrderStatus(order.id, "cancelled")} className="text-red-600 text-sm">
+                                <DropdownMenuItem onClick={() => updateOrderStatus(order.id, order.orderNumber, "cancelled")} className="text-red-600 text-sm">
                                   Cancel Order
                                 </DropdownMenuItem>
                               )}
+                              <DropdownMenuItem onClick={() => deleteOrder(order.id)} className="text-red-600 text-sm">
+                                Delete Order
+                              </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>

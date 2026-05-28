@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { 
   Store, Truck, CreditCard, Bell, Shield, Globe, User, Palette,
   Save, Eye, EyeOff, Key, AlertCircle, CheckCircle2
@@ -51,8 +51,38 @@ export default function SettingsPage() {
     confirmPassword: "",
   });
 
-  const handleSave = (section: string) => {
-    toast.success(`${section} settings saved successfully`);
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/settings");
+        const data = await res.json();
+        if (data.success && data.settings) {
+          const { updatedAt: _, ...rest } = data.settings;
+          setSettings((s) => ({ ...s, ...rest }));
+        }
+      } catch {
+        toast.error("Failed to load settings");
+      }
+    })();
+  }, []);
+
+  const handleSave = async (section: string) => {
+    try {
+      const { currentPassword, newPassword, confirmPassword, ...toSave } = settings;
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(toSave),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(`${section} settings saved successfully`);
+      } else {
+        toast.error(data.error || "Save failed");
+      }
+    } catch {
+      toast.error("Failed to save settings");
+    }
   };
 
   const handlePasswordChange = () => {

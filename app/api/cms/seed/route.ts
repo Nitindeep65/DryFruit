@@ -1,0 +1,37 @@
+import { NextResponse } from 'next/server';
+import { db, isDatabaseConfigured, sql } from '@/lib/db';
+import { seedCms, defaultCmsData } from '@/lib/persistence/cms';
+import { writeJsonFile } from '@/lib/file-store';
+
+export async function POST() {
+  try {
+    const result = await seedCms();
+
+    if (result.useSql && isDatabaseConfigured && db && sql) {
+      await sql`CREATE TABLE IF NOT EXISTS hero_content (
+        id SERIAL PRIMARY KEY, key VARCHAR(50) NOT NULL UNIQUE, headline VARCHAR(255) NOT NULL,
+        subheadline TEXT, cta_text VARCHAR(100), cta_link VARCHAR(255), secondary_cta_text VARCHAR(100),
+        secondary_cta_link VARCHAR(255), image_url VARCHAR(500), badge_text VARCHAR(100),
+        is_active BOOLEAN DEFAULT true, updated_at TIMESTAMP DEFAULT NOW())`;
+
+      const defaults = defaultCmsData();
+      await writeJsonFile('cms.json', defaults);
+
+      return NextResponse.json({
+        success: true,
+        message: 'CMS seeded (database + file backup)',
+        source: 'database',
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'CMS content seeded successfully',
+      source: 'file',
+    });
+  } catch (error: unknown) {
+    console.error('Error seeding CMS:', error);
+    const message = error instanceof Error ? error.message : 'Failed to seed';
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}

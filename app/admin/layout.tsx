@@ -31,10 +31,10 @@ import { getAuthToken, removeAuthToken } from "@/lib/cookies";
 const navItems = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, badge: null },
   { href: "/admin/products", label: "Products", icon: Package, badge: null },
-  { href: "/admin/orders", label: "Orders", icon: ShoppingCart, badge: "12" },
+  { href: "/admin/orders", label: "Orders", icon: ShoppingCart, badge: null as string | null },
   { href: "/admin/customers", label: "Customers", icon: Users, badge: null },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3, badge: null },
-  { href: "/admin/content", label: "Content", icon: FileText, badge: null },
+  { href: "/admin/cms", label: "Content Manager", icon: FileText, badge: null },
   { href: "/admin/settings", label: "Settings", icon: Settings, badge: null },
 ];
 
@@ -46,6 +46,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [isLoading, setIsLoading] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  const [pendingOrders, setPendingOrders] = useState(0);
+
   useEffect(() => {
     if (pathname === "/admin/login") {
       setIsLoading(false);
@@ -56,6 +58,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       router.push("/admin/login");
     } else {
       setIsAuthenticated(true);
+      fetch("/api/admin/analytics?days=30")
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.success && d.data?.overview?.pendingOrders != null) {
+            setPendingOrders(d.data.overview.pendingOrders);
+          }
+        })
+        .catch(() => {});
     }
     setIsLoading(false);
   }, [router, pathname]);
@@ -138,11 +148,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               >
                 <item.icon className="h-4 w-4 flex-shrink-0" />
                 <span className="font-medium text-sm flex-1">{item.label}</span>
-                {item.badge && (
+                {(item.href === "/admin/orders" && pendingOrders > 0) || item.badge ? (
                   <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${isActive ? "bg-white/20 text-white" : "bg-terracotta/80 text-white"}`}>
-                    {item.badge}
+                    {item.href === "/admin/orders" ? pendingOrders : item.badge}
                   </span>
-                )}
+                ) : null}
                 {isActive && <ChevronRight className="h-3.5 w-3.5 opacity-60" />}
               </Link>
             );
@@ -230,8 +240,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   >
                     <item.icon className="h-4 w-4" />
                     <span className="font-medium text-sm flex-1">{item.label}</span>
-                    {item.badge && (
-                      <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-terracotta/80 text-white">{item.badge}</span>
+                    {((item.href === "/admin/orders" && pendingOrders > 0) || item.badge) && (
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-terracotta/80 text-white">
+                        {item.href === "/admin/orders" ? pendingOrders : item.badge}
+                      </span>
                     )}
                   </Link>
                 );

@@ -79,12 +79,44 @@ const kpis = [
 
 export default function AnalyticsPage() {
   const [mounted, setMounted] = useState(false);
-  const [dateRange, setDateRange] = useState("12m");
+  const [dateRange, setDateRange] = useState("30d");
+  const [analytics, setAnalytics] = useState<{
+    overview?: { totalRevenue: number; totalOrders: number; totalCustomers: number; avgOrderValue: number };
+    topProducts?: { name: string; totalSold: number; revenue: number }[];
+    revenueByDay?: { day?: string; revenue: number; orders: number }[];
+    categoryBreakdown?: { name: string; value: number; color: string }[];
+  } | null>(null);
 
-  useEffect(() => { setMounted(true); }, []);
+  const daysMap: Record<string, number> = { "7d": 7, "30d": 30, "3m": 90, "12m": 365 };
 
-  const totalRevenue = monthlyData.reduce((s, d) => s + d.revenue, 0);
-  const totalOrders = monthlyData.reduce((s, d) => s + d.orders, 0);
+  const loadAnalytics = async () => {
+    try {
+      const res = await fetch(`/api/admin/analytics?days=${daysMap[dateRange] || 30}`);
+      const data = await res.json();
+      if (data.success) setAnalytics(data.data);
+    } catch {
+      toast.error("Failed to load analytics");
+    }
+  };
+
+  useEffect(() => {
+    setMounted(true);
+    loadAnalytics();
+  }, [dateRange]);
+
+  const totalRevenue = analytics?.overview?.totalRevenue ?? monthlyData.reduce((s, d) => s + d.revenue, 0);
+  const totalOrders = analytics?.overview?.totalOrders ?? monthlyData.reduce((s, d) => s + d.orders, 0);
+  const dynamicProductPerformance = analytics?.topProducts?.length
+    ? analytics.topProducts.map((p) => ({
+        name: p.name.length > 12 ? p.name.slice(0, 12) + "…" : p.name,
+        revenue: p.revenue,
+        units: p.totalSold,
+        returns: 0,
+      }))
+    : productPerformance;
+  const dynamicCategoryRevenue = analytics?.categoryBreakdown?.length
+    ? analytics.categoryBreakdown
+    : categoryRevenue;
 
   return (
     <div className="space-y-5">
@@ -192,8 +224,8 @@ export default function AnalyticsPage() {
                   {mounted ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie data={categoryRevenue} cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={3} dataKey="value">
-                          {categoryRevenue.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                        <Pie data={dynamicCategoryRevenue} cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={3} dataKey="value">
+                          {dynamicCategoryRevenue.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                         </Pie>
                         <Tooltip formatter={(v) => [`${v}%`, "Share"]} />
                       </PieChart>
@@ -201,7 +233,7 @@ export default function AnalyticsPage() {
                   ) : <div className="h-full bg-cream/30 rounded-lg animate-pulse" />}
                 </div>
                 <div className="space-y-1.5 mt-2">
-                  {categoryRevenue.map(c => (
+                  {dynamicCategoryRevenue.map(c => (
                     <div key={c.name} className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
@@ -245,7 +277,7 @@ export default function AnalyticsPage() {
                 <div className="h-[280px]">
                   {mounted ? (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={productPerformance} layout="vertical" margin={{ top: 0, right: 20, left: 10, bottom: 0 }}>
+                      <BarChart data={dynamicProductPerformance} layout="vertical" margin={{ top: 0, right: 20, left: 10, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f0ebe3" horizontal={false} />
                         <XAxis type="number" stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
                         <YAxis type="category" dataKey="name" stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} width={60} />
@@ -266,7 +298,7 @@ export default function AnalyticsPage() {
                 <div className="h-[280px]">
                   {mounted ? (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={productPerformance} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                      <BarChart data={dynamicProductPerformance} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f0ebe3" vertical={false} />
                         <XAxis dataKey="name" stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
                         <YAxis stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
@@ -297,7 +329,7 @@ export default function AnalyticsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {productPerformance.map((p, i) => (
+                  {dynamicProductPerformance.map((p, i) => (
                     <tr key={p.name} className="border-b border-earth/5 last:border-0 hover:bg-muted/20">
                       <td className="py-3 px-4 text-sm font-medium text-walnut">{p.name}</td>
                       <td className="py-3 px-3 text-sm font-bold text-walnut">₹{p.revenue.toLocaleString()}</td>

@@ -427,131 +427,379 @@ function OrderSidebar({
   giftWrap: boolean; setGiftWrap: (v: boolean) => void;
   giftMessage: string; setGiftMessage: (v: string) => void;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const displayedItems = isExpanded ? items : items.slice(0, 3);
+  const hasMoreItems = items.length > 3;
+
   return (
-    <div className="bg-white rounded-2xl border border-earth/10 shadow-sm overflow-hidden sticky top-20">
-      <div className="px-5 py-4 border-b border-earth/8 flex items-center justify-between">
-        <h2 className="text-base font-bold text-walnut flex items-center gap-2">
-          <Package className="h-4 w-4 text-terracotta" />
-          Order Summary
-        </h2>
-        <Badge className="bg-terracotta/10 text-terracotta border-0 text-xs">{totalItems} items</Badge>
+    <motion.div 
+      className="bg-white rounded-2xl border border-earth/10 shadow-lg overflow-hidden sticky top-20"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
+    >
+      {/* Header with gradient accent */}
+      <div className="relative px-5 py-4 border-b border-earth/8 bg-gradient-to-r from-white to-cream/30">
+        <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-terracotta to-gold" />
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-walnut flex items-center gap-2">
+            <motion.div 
+              className="h-9 w-9 rounded-xl bg-terracotta/10 flex items-center justify-center"
+              whileHover={{ scale: 1.1, rotate: 5 }}
+            >
+              <Package className="h-4 w-4 text-terracotta" />
+            </motion.div>
+            Order Summary
+          </h2>
+          <Badge className="bg-terracotta/10 text-terracotta border-0 text-xs px-2.5 py-1">
+            {totalItems} {totalItems === 1 ? 'item' : 'items'}
+          </Badge>
+        </div>
       </div>
 
-      {/* Items */}
-      <div className="divide-y divide-earth/8 max-h-56 overflow-y-auto">
-        {items.map((item) => (
-          <div key={`${item.product.id}-${item.variant.weight}`} className="flex gap-3 px-5 py-3">
-            <div className="h-12 w-12 rounded-xl bg-muted/60 flex items-center justify-center text-xl flex-shrink-0">
-              {CATEGORY_EMOJI[item.product.category] ?? "🥜"}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-walnut line-clamp-1">{item.product.name}</p>
-              <p className="text-xs text-muted-foreground">{item.variant.weight}g × {item.quantity}</p>
-            </div>
-            <p className="text-sm font-bold text-walnut shrink-0">₹{(item.variant.price * item.quantity).toLocaleString()}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="px-5 py-4 space-y-3 border-t border-earth/8">
-        {/* Coupon */}
-        {!appliedCoupon ? (
-          <div>
-            {!couponInput ? (
-              <button onClick={() => setCouponInput(true)}
-                className="flex items-center gap-2 text-sm text-terracotta hover:text-terracotta/80 font-medium w-full">
-                <Tag className="h-3.5 w-3.5" /> Apply coupon code
-              </button>
-            ) : (
-              <div className="flex gap-2">
-                <Input
-                  value={couponCode} onChange={e => { setCouponCode(e.target.value.toUpperCase()); setCouponError(""); }}
-                  placeholder="FIRST10" className="h-9 text-sm border-earth/20 uppercase flex-1"
-                  onKeyDown={e => e.key === "Enter" && applyCoupon()}
-                />
-                <Button size="sm" onClick={applyCoupon} className="bg-terracotta hover:bg-terracotta/90 h-9 px-3 text-xs">Apply</Button>
+      {/* Items with animations */}
+      <div className="divide-y divide-earth/8 max-h-72 overflow-y-auto">
+        <AnimatePresence mode="popLayout">
+          {displayedItems.map((item, index) => (
+            <motion.div 
+              key={`${item.product.id}-${item.variant.weight}`} 
+              className="flex gap-3 px-5 py-3 hover:bg-cream/30 transition-colors cursor-pointer group"
+              initial={{ opacity: 0, x: -20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              transition={{ delay: index * 0.05, duration: 0.3 }}
+              whileHover={{ x: 4 }}
+            >
+              <motion.div 
+                className="h-12 w-12 rounded-xl bg-gradient-to-br from-cream to-muted flex items-center justify-center text-xl flex-shrink-0 border border-earth/10 shadow-sm"
+                whileHover={{ scale: 1.1, rotate: -5 }}
+              >
+                {CATEGORY_EMOJI[item.product.category] ?? "🥜"}
+              </motion.div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-walnut line-clamp-1 group-hover:text-terracotta transition-colors">
+                  {item.product.name}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {item.variant.weight}{item.variant.weightUnit} × {item.quantity}
+                </p>
+                {item.product.origin && (
+                  <p className="text-[10px] text-earth mt-0.5">📍 {item.product.origin}</p>
+                )}
               </div>
+              <div className="text-right shrink-0">
+                <p className="text-sm font-bold text-walnut">₹{(item.variant.price * item.quantity).toLocaleString()}</p>
+                {item.quantity > 1 && (
+                  <p className="text-[10px] text-muted-foreground">₹{item.variant.price} each</p>
+                )}
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+        
+        {/* Show more/less toggle */}
+        {hasMoreItems && (
+          <motion.button
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="w-full py-2 text-xs font-medium text-terracotta hover:text-terracotta/80 flex items-center justify-center gap-1 bg-cream/50"
+            whileHover={{ backgroundColor: "rgba(180, 83, 9, 0.05)" }}
+            whileTap={{ scale: 0.98 }}
+          >
+            {isExpanded ? (
+              <>Show less <ChevronRight className="h-3 w-3 rotate-90" /></>
+            ) : (
+              <>Show {items.length - 3} more items <ChevronRight className="h-3 w-3 -rotate-90" /></>
             )}
-            {couponError && <p className="text-[10px] text-red-500 mt-1">{couponError}</p>}
-          </div>
-        ) : (
-          <div className="flex items-center justify-between bg-sage/8 border border-sage/20 rounded-lg px-3 py-2">
-            <div className="flex items-center gap-2 text-xs text-sage font-semibold">
-              <Tag className="h-3 w-3" /> {appliedCoupon.code} applied
-            </div>
-            <button onClick={removeAppliedCoupon} className="text-muted-foreground hover:text-red-500">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          </motion.button>
         )}
+      </div>
 
-        {/* Gift wrap */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2 cursor-pointer" onClick={() => setGiftWrap(!giftWrap)}>
-            <div className={`h-4 w-4 rounded border-2 flex items-center justify-center transition-colors ${giftWrap ? "bg-terracotta border-terracotta" : "border-earth/30"}`}>
-              {giftWrap && <Check className="h-2.5 w-2.5 text-white" />}
+      <div className="px-5 py-4 space-y-3 border-t border-earth/8 bg-gradient-to-b from-white to-cream/20">
+        {/* Enhanced Coupon Section */}
+        <AnimatePresence mode="wait">
+          {!appliedCoupon ? (
+            <motion.div
+              key="coupon-input"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+            >
+              {!couponInput ? (
+                <motion.button 
+                  onClick={() => setCouponInput(true)}
+                  className="flex items-center gap-2 text-sm text-terracotta hover:text-terracotta/80 font-medium w-full py-2 rounded-lg hover:bg-terracotta/5 transition-colors"
+                  whileHover={{ x: 4 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <motion.div
+                    animate={{ rotate: [0, -10, 10, 0] }}
+                    transition={{ duration: 0.5, repeat: Infinity, repeatDelay: 3 }}
+                  >
+                    <Tag className="h-3.5 w-3.5" />
+                  </motion.div>
+                  Have a coupon code?
+                  <span className="text-xs text-muted-foreground ml-auto">Try FIRST10, SAVE50</span>
+                </motion.button>
+              ) : (
+                <motion.div 
+                  className="space-y-2"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                >
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={couponCode} 
+                        onChange={e => { setCouponCode(e.target.value.toUpperCase()); setCouponError(""); }}
+                        placeholder="Enter code (e.g. FIRST10)" 
+                        className="h-10 text-sm border-earth/20 uppercase pl-9"
+                        onKeyDown={e => e.key === "Enter" && applyCoupon()}
+                      />
+                    </div>
+                    <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
+                      <Button size="sm" onClick={applyCoupon} className="bg-terracotta hover:bg-terracotta/90 h-10 px-4 text-xs font-semibold">
+                        Apply
+                      </Button>
+                    </motion.div>
+                    <motion.button 
+                      onClick={() => { setCouponInput(false); setCouponError(""); setCouponCode(""); }}
+                      className="h-10 w-10 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground"
+                      whileHover={{ rotate: 90 }}
+                      whileTap={{ scale: 0.9 }}
+                    >
+                      <X className="h-4 w-4" />
+                    </motion.button>
+                  </div>
+                  <AnimatePresence>
+                    {couponError && (
+                      <motion.p 
+                        className="text-[11px] text-red-500 flex items-center gap-1"
+                        initial={{ opacity: 0, y: -5 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                      >
+                        <Info className="h-3 w-3" /> {couponError}
+                      </motion.p>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
+              )}
+            </motion.div>
+          ) : (
+            <motion.div 
+              className="flex items-center justify-between bg-gradient-to-r from-sage/10 to-sage/5 border border-sage/30 rounded-xl px-4 py-3"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+            >
+              <div className="flex items-center gap-2">
+                <motion.div
+                  animate={{ scale: [1, 1.2, 1] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                >
+                  <Sparkles className="h-4 w-4 text-sage" />
+                </motion.div>
+                <div>
+                  <p className="text-xs font-bold text-sage">{appliedCoupon.code} Applied!</p>
+                  <p className="text-[10px] text-muted-foreground">{appliedCoupon.label}</p>
+                </div>
+              </div>
+              <motion.button 
+                onClick={removeAppliedCoupon} 
+                className="text-muted-foreground hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition-colors"
+                whileHover={{ scale: 1.1, rotate: 90 }}
+                whileTap={{ scale: 0.9 }}
+              >
+                <X className="h-4 w-4" />
+              </motion.button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Enhanced Gift wrap with animation */}
+        <motion.div 
+          className={`rounded-xl border transition-all duration-300 ${giftWrap ? 'border-terracotta/30 bg-terracotta/5' : 'border-earth/10 bg-white'}`}
+          whileHover={{ borderColor: "rgba(180, 83, 9, 0.3)" }}
+        >
+          <div 
+            className="flex items-center justify-between gap-3 p-3 cursor-pointer"
+            onClick={() => setGiftWrap(!giftWrap)}
+          >
+            <div className="flex items-center gap-3">
+              <motion.div 
+                className={`h-10 w-10 rounded-xl flex items-center justify-center transition-colors ${giftWrap ? 'bg-terracotta' : 'bg-terracotta/10'}`}
+                animate={giftWrap ? { rotate: [0, -10, 10, 0], scale: [1, 1.1, 1] } : {}}
+                transition={{ duration: 0.5 }}
+              >
+                <Gift className={`h-4 w-4 ${giftWrap ? 'text-white' : 'text-terracotta'}`} />
+              </motion.div>
+              <div>
+                <p className="text-sm font-semibold text-walnut flex items-center gap-1.5">
+                  Add Gift Wrap
+                  {giftWrap && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="text-xs text-sage">✓ Added</motion.span>}
+                </p>
+                <p className="text-[11px] text-muted-foreground">Premium packaging + personalized message</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-medium text-walnut flex items-center gap-1.5">
-                <Gift className="h-3.5 w-3.5 text-terracotta" /> Gift wrap
-              </p>
-              <p className="text-[10px] text-muted-foreground">+₹29 · Premium packaging</p>
-            </div>
+            <p className="text-sm font-bold text-terracotta">₹29</p>
           </div>
-        </div>
-        {giftWrap && (
-          <textarea
-            value={giftMessage} onChange={e => setGiftMessage(e.target.value)}
-            placeholder="Add a personal message… (optional)"
-            className="w-full text-xs border border-earth/20 rounded-lg px-3 py-2 resize-none h-16 focus:outline-none focus:border-terracotta"
-          />
-        )}
+          
+          <AnimatePresence>
+            {giftWrap && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="px-3 pb-3"
+              >
+                <textarea
+                  value={giftMessage} 
+                  onChange={e => setGiftMessage(e.target.value)}
+                  placeholder="Add a heartfelt message for your loved one... 💝"
+                  className="w-full text-sm border border-earth/20 rounded-lg px-3 py-2.5 resize-none h-20 focus:outline-none focus:border-terracotta focus:ring-2 focus:ring-terracotta/10 transition-all"
+                  maxLength={150}
+                />
+                <p className="text-[10px] text-muted-foreground mt-1 text-right">{giftMessage.length}/150</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
 
         <Separator className="bg-earth/10" />
 
-        {/* Price breakdown */}
-        <div className="space-y-1.5 text-sm">
-          <div className="flex justify-between text-muted-foreground">
-            <span>Subtotal</span><span>₹{subtotal.toLocaleString()}</span>
-          </div>
-          <div className="flex justify-between text-muted-foreground">
-            <span>Shipping</span>
-            <span className={shippingFee === 0 ? "text-sage font-medium" : ""}>
-              {shippingFee === 0 ? "Free" : `₹${shippingFee}`}
+        {/* Animated Price breakdown */}
+        <div className="space-y-2 text-sm">
+          <motion.div 
+            className="flex justify-between text-muted-foreground"
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <span>Subtotal ({totalItems} items)</span>
+            <span className="font-medium text-walnut">₹{subtotal.toLocaleString()}</span>
+          </motion.div>
+          
+          <motion.div 
+            className="flex justify-between"
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.15 }}
+          >
+            <span className="text-muted-foreground">Shipping</span>
+            <span className={shippingFee === 0 ? "text-sage font-semibold flex items-center gap-1" : "font-medium text-walnut"}>
+              {shippingFee === 0 ? (
+                <>
+                  <motion.span
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: "spring", stiffness: 500, delay: 0.3 }}
+                  >
+                    🎉
+                  </motion.span>
+                  Free
+                </>
+              ) : `₹${shippingFee}`}
             </span>
-          </div>
+          </motion.div>
+          
           {giftFee > 0 && (
-            <div className="flex justify-between text-muted-foreground">
-              <span>Gift wrap</span><span>₹{giftFee}</span>
-            </div>
+            <motion.div 
+              className="flex justify-between text-muted-foreground"
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+            >
+              <span>Gift wrap</span>
+              <span className="font-medium text-walnut">₹{giftFee}</span>
+            </motion.div>
           )}
+          
           {discount > 0 && (
-            <div className="flex justify-between text-sage font-medium">
-              <span>Coupon discount</span><span>-₹{discount}</span>
-            </div>
+            <motion.div 
+              className="flex justify-between text-sage font-semibold bg-sage/10 rounded-lg px-2 py-1 -mx-2"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ type: "spring", stiffness: 300 }}
+            >
+              <span className="flex items-center gap-1">
+                <Tag className="h-3 w-3" /> Coupon ({appliedCoupon?.code})
+              </span>
+              <span>-₹{discount}</span>
+            </motion.div>
           )}
         </div>
 
         <Separator className="bg-earth/10" />
 
-        <div className="flex justify-between font-bold text-walnut">
-          <span>Total</span>
-          <span className="text-lg">₹{total.toLocaleString()}</span>
-        </div>
-
-        {savings > 0 && (
-          <div className="bg-sage/8 border border-sage/20 rounded-lg px-3 py-2 text-xs text-sage font-semibold text-center">
-            🎉 You&apos;re saving ₹{savings} on this order!
+        {/* Total with emphasis */}
+        <motion.div 
+          className="flex justify-between items-end py-2"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <div>
+            <span className="text-sm font-semibold text-walnut">Total Amount</span>
+            <p className="text-[10px] text-muted-foreground">Inclusive of all taxes</p>
           </div>
-        )}
+          <div className="text-right">
+            <motion.span 
+              className="text-2xl font-bold text-walnut"
+              key={total}
+              initial={{ scale: 1.2, color: "#c2410c" }}
+              animate={{ scale: 1, color: "#451a03" }}
+              transition={{ duration: 0.3 }}
+            >
+              ₹{total.toLocaleString()}
+            </motion.span>
+          </div>
+        </motion.div>
 
-        <div className="flex items-center justify-center gap-4 pt-1">
-          {["🔒 SSL Secure", "✓ FSSAI", "⚡ Fast Dispatch"].map(t => (
-            <span key={t} className="text-[10px] text-muted-foreground">{t}</span>
+        {/* Savings celebration */}
+        <AnimatePresence>
+          {savings > 0 && (
+            <motion.div 
+              className="bg-gradient-to-r from-sage/20 via-sage/10 to-sage/20 border border-sage/30 rounded-xl px-4 py-3 text-center relative overflow-hidden"
+              initial={{ opacity: 0, y: 10, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.95 }}
+            >
+              <motion.div
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent"
+                animate={{ x: ["-100%", "100%"] }}
+                transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+              />
+              <p className="text-xs font-bold text-sage relative z-10 flex items-center justify-center gap-1">
+                <Sparkles className="h-3.5 w-3.5" />
+                You&apos;re saving ₹{savings} on this order!
+                <Sparkles className="h-3.5 w-3.5" />
+              </p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Enhanced Trust badges */}
+        <div className="grid grid-cols-3 gap-2 pt-2">
+          {[
+            { icon: Shield, label: "SSL Secure", color: "text-emerald-600" },
+            { icon: Truck, label: "Fast Delivery", color: "text-blue-600" },
+            { icon: CheckCircle2, label: "FSSAI Certified", color: "text-amber-600" },
+          ].map(({ icon: Icon, label, color }, i) => (
+            <motion.div 
+              key={label} 
+              className="flex flex-col items-center gap-1.5 py-3 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 + i * 0.1 }}
+              whileHover={{ y: -2, scale: 1.02 }}
+            >
+              <Icon className={`h-4 w-4 ${color}`} />
+              <span className="text-[10px] font-medium text-muted-foreground text-center leading-tight">{label}</span>
+            </motion.div>
           ))}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 

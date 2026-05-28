@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { 
   Users, Search, Mail, Phone, ShoppingBag, Calendar, Star,
@@ -22,32 +22,21 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 
-const mockCustomers = [
-  { id: "CUST-001", name: "Rahul Sharma", email: "rahul.sharma@email.com", phone: "+91 98765 43210",
-    address: "123 Main Street, Mumbai, Maharashtra 400001", city: "Mumbai",
-    totalOrders: 12, totalSpent: 15480, joinedDate: "2023-08-15", lastOrder: "2024-01-15", status: "vip" },
-  { id: "CUST-002", name: "Priya Patel", email: "priya.patel@email.com", phone: "+91 98765 43211",
-    address: "456 Park Avenue, Delhi, NCR 110001", city: "Delhi",
-    totalOrders: 8, totalSpent: 12450, joinedDate: "2023-09-20", lastOrder: "2024-01-15", status: "active" },
-  { id: "CUST-003", name: "Amit Kumar", email: "amit.kumar@email.com", phone: "+91 98765 43212",
-    address: "789 Lake Road, Bangalore, Karnataka 560001", city: "Bangalore",
-    totalOrders: 5, totalSpent: 6750, joinedDate: "2023-11-10", lastOrder: "2024-01-14", status: "active" },
-  { id: "CUST-004", name: "Sneha Gupta", email: "sneha.gupta@email.com", phone: "+91 98765 43213",
-    address: "321 Garden Lane, Pune, Maharashtra 411001", city: "Pune",
-    totalOrders: 15, totalSpent: 21800, joinedDate: "2023-06-05", lastOrder: "2024-01-14", status: "vip" },
-  { id: "CUST-005", name: "Vikram Singh", email: "vikram.singh@email.com", phone: "+91 98765 43214",
-    address: "654 Hill View, Jaipur, Rajasthan 302001", city: "Jaipur",
-    totalOrders: 3, totalSpent: 4200, joinedDate: "2023-12-25", lastOrder: "2024-01-13", status: "active" },
-  { id: "CUST-006", name: "Neha Reddy", email: "neha.reddy@email.com", phone: "+91 98765 43215",
-    address: "987 Tech Park, Hyderabad, Telangana 500001", city: "Hyderabad",
-    totalOrders: 1, totalSpent: 399, joinedDate: "2024-01-10", lastOrder: "2024-01-13", status: "new" },
-  { id: "CUST-007", name: "Arjun Mehta", email: "arjun.mehta@email.com", phone: "+91 98765 43216",
-    address: "12 MG Road, Chennai, Tamil Nadu 600001", city: "Chennai",
-    totalOrders: 7, totalSpent: 9800, joinedDate: "2023-10-01", lastOrder: "2024-01-16", status: "active" },
-  { id: "CUST-008", name: "Kavya Nair", email: "kavya.nair@email.com", phone: "+91 98765 43217",
-    address: "45 Marine Drive, Kochi, Kerala 682001", city: "Kochi",
-    totalOrders: 20, totalSpent: 28500, joinedDate: "2023-04-12", lastOrder: "2024-01-16", status: "vip" },
-];
+type Customer = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  addressLine1: string | null;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  totalOrders: number;
+  totalSpent: number;
+  joinedDate: string;
+  lastOrder: string;
+  status: "vip" | "active" | "new" | "inactive";
+};
 
 const statusConfig = {
   vip: { label: "VIP", color: "bg-gold/20 text-amber-700 border-gold/30", icon: Crown },
@@ -57,16 +46,44 @@ const statusConfig = {
 };
 
 export default function CustomersPage() {
-  const [customers] = useState(mockCustomers);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("spent");
+
+  const fetchCustomers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/customers");
+      const data = await res.json();
+      if (data.success) setCustomers(data.customers);
+    } catch {
+      toast.error("Failed to load customers");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchCustomers();
+  }, [fetchCustomers]);
+
+  const deleteCustomer = async (id: number) => {
+    if (!confirm("Delete this customer?")) return;
+    const res = await fetch(`/api/admin/customers?id=${id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (data.success) {
+      toast.success("Customer deleted");
+      fetchCustomers();
+    } else toast.error(data.error || "Delete failed");
+  };
 
   const filteredCustomers = customers
     .filter((c) => {
       const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.phone.includes(searchQuery) || c.city.toLowerCase().includes(searchQuery.toLowerCase());
+        (c.phone || "").includes(searchQuery) || (c.city || "").toLowerCase().includes(searchQuery.toLowerCase());
       const matchesStatus = statusFilter === "all" || c.status === statusFilter;
       return matchesSearch && matchesStatus;
     })
@@ -254,7 +271,7 @@ export default function CustomersPage() {
 
                               <div className="p-3 bg-muted/30 rounded-lg">
                                 <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />Address</p>
-                                <p className="text-sm text-walnut">{customer.address}</p>
+                                <p className="text-sm text-walnut">{customer.addressLine1 || "—"}</p>
                               </div>
 
                               {/* Stats */}

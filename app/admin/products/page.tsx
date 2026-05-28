@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import {
@@ -45,8 +45,12 @@ const emptyForm = {
   inStock: true, isBestseller: false, isNew: false,
 };
 
+function slugify(name: string) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
 export default function ProductsPage() {
-  const { products, addProduct, updateProduct, deleteProduct, deleteProducts, resetToSeed } = useProductStore();
+  const { products, addProduct, updateProduct, deleteProduct, deleteProducts, resetToSeed, fetchProducts, isLoading } = useProductStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [stockFilter, setStockFilter] = useState<string>("all");
@@ -58,9 +62,14 @@ export default function ProductsPage() {
   const [sortBy, setSortBy] = useState<"name" | "price" | "rating">("name");
 
   // ── Image upload state ──
-  const [imagePreview, setImagePreview] = useState<string>("");
+  const [productImages, setProductImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
 
   const filteredProducts = products
     .filter((p) => {
@@ -106,13 +115,11 @@ export default function ProductsPage() {
     setIsDialogOpen(false);
     setEditingProduct(null);
     setFormData(emptyForm);
-    setImagePreview("");
+    setProductImages([]);
   };
 
   // ── Image upload handler ──
   const handleImageFile = async (file: File) => {
-    const objectUrl = URL.createObjectURL(file);
-    setImagePreview(objectUrl);
     setUploading(true);
     try {
       const fd = new FormData();
@@ -120,13 +127,23 @@ export default function ProductsPage() {
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Upload failed");
-      setImagePreview(data.url);
+      setProductImages((prev) => [...prev, data.url]);
       toast.success("Image uploaded");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Upload failed");
-      setImagePreview("");
     } finally {
       setUploading(false);
+    }
+  };
+
+  const removeImage = async (url: string) => {
+    setProductImages((prev) => prev.filter((u) => u !== url));
+    if (url.startsWith("/uploads/")) {
+      try {
+        await fetch(`/api/upload?url=${encodeURIComponent(url)}`, { method: "DELETE" });
+      } catch {
+        /* ignore */
+      }
     }
   };
 
@@ -141,74 +158,82 @@ export default function ProductsPage() {
     if (file) handleImageFile(file);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (editingProduct) {
-      updateProduct(editingProduct.id, {
-        name: formData.name,
-        description: formData.description,
-        shortDescription: formData.shortDescription,
-        category: formData.category as Product["category"],
-        origin: formData.origin,
-        isBestseller: formData.isBestseller,
-        isNew: formData.isNew,
-        ...(imagePreview && { images: [imagePreview] }),
-        variants: editingProduct.variants.map((v, i) =>
-          i === 0
-            ? {
-                ...v,
-                price: parseInt(formData.price) || v.price,
-                compareAtPrice: formData.compareAtPrice
-                  ? parseInt(formData.compareAtPrice)
-                  : v.compareAtPrice,
-                weight: parseInt(formData.weight) || v.weight,
-                weightUnit: formData.weightUnit as "g" | "kg" | "ml" | "oz",
-                inStock: formData.inStock,
-              }
-            : v
-        ),
-      });
-      toast.success("Product updated");
-    } else {
-      const newProduct: Product = {
-        id: `product-${Date.now()}`,
-        name: formData.name,
-        slug: formData.name.toLowerCase().replace(/\s+/g, "-"),
-        description: formData.description,
-        shortDescription: formData.shortDescription,
-        category: formData.category as Product["category"],
-        goals: [],
-        images: imagePreview ? [imagePreview] : [],
-        variants: [
-          {
-            id: `variant-${Date.now()}`,
-            weight: parseInt(formData.weight) || 250,
-            weightUnit: formData.weightUnit as "g" | "kg" | "ml" | "oz",
-            grade: "premium",
-            price: parseInt(formData.price) || 0,
-            compareAtPrice: formData.compareAtPrice
-              ? parseInt(formData.compareAtPrice)
-              : undefined,
-            sku: `SKU-${Date.now()}`,
-            inStock: formData.inStock,
-          },
-        ],
-        nutritionFacts: { servingSize: "30g", calories: 0, protein: 0, fats: 0, carbs: 0, fiber: 0 },
-        ingredients: [],
-        allergens: [],
-        origin: formData.origin,
-        certifications: [],
-        rating: 0,
-        reviewCount: 0,
-        tags: [],
-        isBestseller: formData.isBestseller,
-        isNew: formData.isNew,
-        pairsWith: [],
-      };
-      addProduct(newProduct);
-      toast.success("Product added — visible on website now");
+    setSaving(true);
+    try {
+      if (editingProduct) {
+        const ok = await updateProduct(editingProduct.id, {
+          name: formData.name,
+          description: formData.description,
+          shortDescription: formData.shortDescription,
+          category: formData.category as Product["category"],
+          origin: formData.origin,
+          isBestseller: formData.isBestseller,
+          isNew: formData.isNew,
+          images: productImages,
+          variants: editingProduct.variants.map((v, i) =>
+            i === 0
+              ? {
+                  ...v,
+                  price: parseInt(formData.price) || v.price,
+                  compareAtPrice: formData.compareAtPrice
+                    ? parseInt(formData.compareAtPrice)
+                    : v.compareAtPrice,
+                  weight: parseInt(formData.weight) || v.weight,
+                  weightUnit: formData.weightUnit as "g" | "kg" | "ml" | "oz",
+                  inStock: formData.inStock,
+                }
+              : v
+          ),
+        });
+        if (ok) toast.success("Product updated");
+        else toast.error("Failed to update product");
+      } else {
+        const slug = slugify(formData.name);
+        const newProduct: Product = {
+          id: `product-${Date.now()}`,
+          name: formData.name,
+          slug,
+          description: formData.description,
+          shortDescription: formData.shortDescription,
+          category: formData.category as Product["category"],
+          goals: [],
+          images: productImages,
+          variants: [
+            {
+              id: `variant-${Date.now()}`,
+              weight: parseInt(formData.weight) || 250,
+              weightUnit: formData.weightUnit as "g" | "kg" | "ml" | "oz",
+              grade: "premium",
+              price: parseInt(formData.price) || 0,
+              compareAtPrice: formData.compareAtPrice
+                ? parseInt(formData.compareAtPrice)
+                : undefined,
+              sku: `SKU-${Date.now()}`,
+              inStock: formData.inStock,
+            },
+          ],
+          nutritionFacts: { servingSize: "30g", calories: 0, protein: 0, fats: 0, carbs: 0, fiber: 0 },
+          ingredients: [],
+          allergens: [],
+          origin: formData.origin,
+          certifications: [],
+          rating: 0,
+          reviewCount: 0,
+          tags: [],
+          isBestseller: formData.isBestseller,
+          isNew: formData.isNew,
+          pairsWith: [],
+        };
+        const ok = await addProduct(newProduct);
+        if (ok) toast.success("Product added — visible on website now");
+        else toast.error("Failed to add product");
+      }
+      closeDialog();
+    } finally {
+      setSaving(false);
     }
-    closeDialog();
   };
 
   const handleEdit = (product: Product) => {
@@ -227,17 +252,33 @@ export default function ProductsPage() {
       isBestseller: product.isBestseller ?? false,
       isNew: product.isNew ?? false,
     });
-    setImagePreview(product.images?.[0] || "");
+    setProductImages(product.images?.length ? [...product.images] : []);
     setIsDialogOpen(true);
   };
 
-  const handleToggleStock = (productId: string) => {
+  const handleToggleStock = async (productId: string) => {
     const product = products.find((p) => p.id === productId);
     if (!product) return;
-    updateProduct(productId, {
+    const ok = await updateProduct(productId, {
       variants: product.variants.map((v) => ({ ...v, inStock: !v.inStock })),
     });
-    toast.success("Stock status updated");
+    if (ok) toast.success("Stock status updated");
+    else toast.error("Failed to update stock");
+  };
+
+  const handleDeleteOne = async (productId: string) => {
+    if (!confirm("Delete this product?")) return;
+    const ok = await deleteProduct(productId);
+    if (ok) toast.success("Product deleted");
+    else toast.error("Failed to delete product");
+  };
+
+  const handleBulkDelete = async () => {
+    if (!confirm(`Delete ${selectedIds.size} products?`)) return;
+    await deleteProducts([...selectedIds]);
+    toast.success(`Deleted ${selectedIds.size} products`);
+    setSelectedIds(new Set());
+    await fetchProducts();
   };
 
   return (
@@ -254,13 +295,18 @@ export default function ProductsPage() {
           <Button
             variant="outline" size="sm"
             className="gap-1.5 h-9 border-earth/20 text-xs text-muted-foreground"
-            onClick={() => { if (confirm("Reset all products to defaults?")) { resetToSeed(); toast.success("Products reset"); }}}
+            onClick={async () => {
+              if (confirm("Reload products from server?")) {
+                await fetchProducts();
+                toast.success("Products refreshed");
+              }
+            }}
           >
             <RefreshCw className="h-3.5 w-3.5" /> Reset
           </Button>
           <Button
             className="bg-terracotta hover:bg-terracotta/90 text-white text-sm h-9 gap-1.5"
-            onClick={() => { setEditingProduct(null); setFormData(emptyForm); setImagePreview(""); setIsDialogOpen(true); }}
+            onClick={() => { setEditingProduct(null); setFormData(emptyForm); setProductImages([]); setIsDialogOpen(true); }}
           >
             <Plus className="h-3.5 w-3.5" /> Add Product
           </Button>
@@ -276,46 +322,40 @@ export default function ProductsPage() {
 
                 {/* ── Image Upload ── */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Product Image</Label>
+                  <Label className="text-xs font-semibold">Product Images</Label>
+                  {productImages.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2 mb-2">
+                      {productImages.map((url) => (
+                        <div key={url} className="relative aspect-square rounded-lg overflow-hidden border border-earth/15 group">
+                          <Image src={url} alt="" fill className="object-cover" sizes="120px" unoptimized={url.startsWith("blob:")} />
+                          <button
+                            type="button"
+                            onClick={() => removeImage(url)}
+                            className="absolute top-1 right-1 h-6 w-6 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div
                     onDrop={handleDrop}
                     onDragOver={(e) => e.preventDefault()}
                     onClick={() => fileInputRef.current?.click()}
-                    className="relative border-2 border-dashed border-earth/25 rounded-xl overflow-hidden cursor-pointer hover:border-terracotta/50 transition-colors group"
-                    style={{ minHeight: 160 }}
+                    className="relative border-2 border-dashed border-earth/25 rounded-xl overflow-hidden cursor-pointer hover:border-terracotta/50 transition-colors"
+                    style={{ minHeight: 100 }}
                   >
-                    {imagePreview ? (
-                      <div className="relative w-full h-40">
-                        <Image
-                          src={imagePreview}
-                          alt="Product preview"
-                          fill
-                          className="object-cover"
-                          sizes="600px"
-                          unoptimized={imagePreview.startsWith("blob:")}
-                        />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <p className="text-white text-xs font-semibold">Click to change image</p>
-                        </div>
-                        {uploading && (
-                          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                            <Loader2 className="h-6 w-6 text-white animate-spin" />
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center h-40 gap-2 text-muted-foreground">
-                        {uploading ? (
-                          <Loader2 className="h-8 w-8 animate-spin text-terracotta" />
-                        ) : (
-                          <>
-                            <ImagePlus className="h-8 w-8 text-earth/40" />
-                            <p className="text-xs font-medium">Click or drag & drop to upload</p>
-                            <p className="text-[11px] text-muted-foreground/60">JPEG, PNG, WebP · Max 5MB</p>
-                          </>
-                        )}
-                      </div>
-                    )}
+                    <div className="flex flex-col items-center justify-center h-24 gap-2 text-muted-foreground">
+                      {uploading ? (
+                        <Loader2 className="h-8 w-8 animate-spin text-terracotta" />
+                      ) : (
+                        <>
+                          <ImagePlus className="h-7 w-7 text-earth/40" />
+                          <p className="text-xs font-medium">Add image (click or drag)</p>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <input
                     ref={fileInputRef}
@@ -324,15 +364,6 @@ export default function ProductsPage() {
                     className="hidden"
                     onChange={handleFilePick}
                   />
-                  {imagePreview && !uploading && (
-                    <button
-                      type="button"
-                      onClick={() => setImagePreview("")}
-                      className="text-[11px] text-red-500 hover:underline"
-                    >
-                      Remove image
-                    </button>
-                  )}
                 </div>
 
                 {/* ── Name + Category ── */}
@@ -453,9 +484,9 @@ export default function ProductsPage() {
                   <Button
                     type="submit"
                     className="bg-terracotta hover:bg-terracotta/90 h-9 gap-1.5"
-                    disabled={uploading}
+                    disabled={uploading || saving}
                   >
-                    {uploading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {(uploading || saving) && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     {editingProduct ? "Save Changes" : "Add Product"}
                   </Button>
                   <Button type="button" variant="outline" className="h-9" onClick={closeDialog}>
@@ -552,11 +583,7 @@ export default function ProductsPage() {
               <Button
                 size="sm" variant="ghost"
                 className="text-cream/80 hover:text-white hover:bg-white/10 h-7 text-xs"
-                onClick={() => {
-                  deleteProducts([...selectedIds]);
-                  toast.success(`Deleted ${selectedIds.size} products`);
-                  setSelectedIds(new Set());
-                }}
+                onClick={handleBulkDelete}
               >
                 <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
               </Button>
@@ -677,7 +704,7 @@ export default function ProductsPage() {
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
-                              onClick={() => { deleteProduct(product.id); toast.success("Product deleted"); }}
+                              onClick={() => handleDeleteOne(product.id)}
                               className="text-red-600 text-sm"
                             >
                               <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete
@@ -757,7 +784,7 @@ export default function ProductsPage() {
                     <Button
                       size="sm" variant="ghost"
                       className="h-7 text-xs text-red-500 hover:bg-red-50"
-                      onClick={(e) => { e.stopPropagation(); deleteProduct(product.id); toast.success("Deleted"); }}
+                      onClick={(e) => { e.stopPropagation(); handleDeleteOne(product.id); }}
                     >
                       <Trash2 className="h-3 w-3" />
                     </Button>
