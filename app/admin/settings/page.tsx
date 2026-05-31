@@ -32,7 +32,6 @@ export default function SettingsPage() {
     freeShippingThreshold: 499,
     standardShipping: 49,
     expressShipping: 99,
-    enableCOD: true,
     enableUPI: true,
     enableCards: true,
     enableNetBanking: false,
@@ -267,7 +266,6 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {[
-                { key: "enableCOD", label: "Cash on Delivery", desc: "Accept cash payments on delivery", badge: "Popular", badgeColor: "bg-sage/15 text-sage" },
                 { key: "enableUPI", label: "UPI Payments", desc: "Google Pay, PhonePe, Paytm, BHIM", badge: "Recommended", badgeColor: "bg-blue-100 text-blue-700" },
                 { key: "enableCards", label: "Credit / Debit Cards", desc: "Visa, Mastercard, RuPay, Amex", badge: null, badgeColor: "" },
                 { key: "enableNetBanking", label: "Net Banking", desc: "All major Indian banks supported", badge: null, badgeColor: "" },

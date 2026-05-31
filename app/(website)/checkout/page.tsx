@@ -21,7 +21,7 @@ import {
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Step = "shipping" | "payment" | "review" | "success";
-type PaymentMethod = "card" | "upi" | "netbanking";
+type PaymentMethod = "razorpay";
 
 interface ShippingForm {
   firstName: string; lastName: string; email: string; phone: string;
@@ -31,15 +31,7 @@ interface ShippingForm {
 
 interface PaymentForm {
   method: PaymentMethod;
-  cardNumber: string; cardName: string; expiry: string; cvv: string;
-  upiId: string;
 }
-
-const VALID_COUPONS: Record<string, { type: "percent" | "flat"; value: number; label: string }> = {
-  FIRST10:  { type: "percent", value: 10, label: "10% off your first order" },
-  SAVE50:   { type: "flat",    value: 50, label: "₹50 flat discount" },
-  HEALTH20: { type: "percent", value: 20, label: "20% off health packs" },
-};
 
 const INDIAN_STATES = [
   "Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat",
@@ -50,17 +42,19 @@ const INDIAN_STATES = [
 ];
 
 const CATEGORY_EMOJI: Record<string, string> = {
-  nuts: "🥜", "dried-fruits": "🍇", seeds: "🌱",
-  mixes: "🥗", "nut-butters": "🫙", "gift-boxes": "🎁",
+  nuts: "🥜",
+  "dried-fruits": "🍇",
+  seeds: "🌱",
+  mixes: "🥗",
+  "nut-butters": "🫙",
+  "gift-boxes": "🎁",
 };
 
 const STEPS: { id: Step; label: string; icon: typeof MapPin }[] = [
-  { id: "shipping", label: "Shipping",  icon: MapPin      },
-  { id: "payment",  label: "Payment",   icon: CreditCard  },
-  { id: "review",   label: "Review",    icon: CheckCircle2 },
+  { id: "shipping", label: "Shipping", icon: MapPin },
+  { id: "payment", label: "Payment", icon: CreditCard },
+  { id: "review", label: "Review", icon: CheckCircle2 },
 ];
-
-// ─── Shipping Step ────────────────────────────────────────────────────────────
 
 function ShippingStep({ form, setForm, errors, onNext, states }: {
   form: ShippingForm;
@@ -85,59 +79,49 @@ function ShippingStep({ form, setForm, errors, onNext, states }: {
           </div>
         </div>
         <div className="p-5 space-y-4">
-          {/* Name row */}
           <div className="grid grid-cols-2 gap-3">
             <Field label="First Name" icon={User} error={errors.firstName as string}>
-              <Input value={form.firstName} onChange={e => f("firstName", e.target.value)}
-                placeholder="Rahul" className={inputCls(errors.firstName as string)} />
+              <Input value={form.firstName} onChange={e => f("firstName", e.target.value)} placeholder="Rahul" className={inputCls(errors.firstName as string)} />
             </Field>
             <Field label="Last Name" error={errors.lastName as string}>
-              <Input value={form.lastName} onChange={e => f("lastName", e.target.value)}
-                placeholder="Sharma" className={inputCls(errors.lastName as string)} />
+              <Input value={form.lastName} onChange={e => f("lastName", e.target.value)} placeholder="Sharma" className={inputCls(errors.lastName as string)} />
             </Field>
           </div>
-          {/* Contact */}
+
           <div className="grid grid-cols-2 gap-3">
             <Field label="Email" icon={Mail} error={errors.email as string}>
-              <Input type="email" value={form.email} onChange={e => f("email", e.target.value)}
-                placeholder="rahul@email.com" className={inputCls(errors.email as string)} />
+              <Input type="email" value={form.email} onChange={e => f("email", e.target.value)} placeholder="rahul@email.com" className={inputCls(errors.email as string)} />
             </Field>
             <Field label="Phone" icon={Phone} error={errors.phone as string}>
-              <Input value={form.phone} onChange={e => f("phone", e.target.value)}
-                placeholder="+91 98765 43210" className={inputCls(errors.phone as string)} />
+              <Input value={form.phone} onChange={e => f("phone", e.target.value)} placeholder="+91 98765 43210" className={inputCls(errors.phone as string)} />
             </Field>
           </div>
-          {/* Address */}
+
           <Field label="Street Address" icon={Home} error={errors.address as string}>
-            <Input value={form.address} onChange={e => f("address", e.target.value)}
-              placeholder="House no., Street, Area" className={inputCls(errors.address as string)} />
+            <Input value={form.address} onChange={e => f("address", e.target.value)} placeholder="House no., Street, Area" className={inputCls(errors.address as string)} />
           </Field>
+
           <Field label="Landmark (optional)">
-            <Input value={form.landmark} onChange={e => f("landmark", e.target.value)}
-              placeholder="Near metro station, mall, etc." className="h-9 text-sm border-earth/20 focus:border-terracotta" />
+            <Input value={form.landmark} onChange={e => f("landmark", e.target.value)} placeholder="Near metro station, mall, etc." className="h-9 text-sm border-earth/20 focus:border-terracotta" />
           </Field>
-          {/* City / State / PIN */}
+
           <div className="grid grid-cols-3 gap-3">
             <Field label="City" error={errors.city as string}>
-              <Input value={form.city} onChange={e => f("city", e.target.value)}
-                placeholder="Mumbai" className={inputCls(errors.city as string)} />
+              <Input value={form.city} onChange={e => f("city", e.target.value)} placeholder="Mumbai" className={inputCls(errors.city as string)} />
             </Field>
             <Field label="State" error={errors.state as string}>
-              <select value={form.state} onChange={e => f("state", e.target.value)}
-                className={`w-full h-9 rounded-lg border text-sm px-3 bg-white focus:outline-none focus:ring-1 focus:ring-terracotta ${errors.state ? "border-red-400" : "border-earth/20 focus:border-terracotta"}`}>
+              <select value={form.state} onChange={e => f("state", e.target.value)} className={`w-full h-9 rounded-lg border text-sm px-3 bg-white focus:outline-none focus:ring-1 focus:ring-terracotta ${errors.state ? "border-red-400" : "border-earth/20 focus:border-terracotta"}`}>
                 <option value="">Select</option>
                 {states.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
             <Field label="PIN Code" error={errors.pincode as string}>
-              <Input value={form.pincode} onChange={e => f("pincode", e.target.value.replace(/\D/g,"").slice(0,6))}
-                placeholder="400001" className={inputCls(errors.pincode as string)} />
+              <Input value={form.pincode} onChange={e => f("pincode", e.target.value.replace(/\D/g, "").slice(0,6))} placeholder="400001" className={inputCls(errors.pincode as string)} />
             </Field>
           </div>
-          {/* Save address */}
+
           <label className="flex items-center gap-2.5 cursor-pointer group">
-            <div onClick={() => f("saveAddress", !form.saveAddress)}
-              className={`h-4 w-4 rounded border-2 flex items-center justify-center transition-colors ${form.saveAddress ? "bg-terracotta border-terracotta" : "border-earth/30 group-hover:border-terracotta/50"}`}>
+            <div onClick={() => f("saveAddress", !form.saveAddress)} className={`h-4 w-4 rounded border-2 flex items-center justify-center transition-colors ${form.saveAddress ? "bg-terracotta border-terracotta" : "border-earth/30 group-hover:border-terracotta/50"}`}>
               {form.saveAddress && <Check className="h-2.5 w-2.5 text-white" />}
             </div>
             <span className="text-sm text-muted-foreground">Save this address for future orders</span>
@@ -145,7 +129,6 @@ function ShippingStep({ form, setForm, errors, onNext, states }: {
         </div>
       </div>
 
-      {/* Delivery estimate */}
       <div className="bg-sage/8 border border-sage/20 rounded-xl px-4 py-3 flex items-center gap-3">
         <Clock className="h-4 w-4 text-sage flex-shrink-0" />
         <div>
@@ -154,21 +137,16 @@ function ShippingStep({ form, setForm, errors, onNext, states }: {
         </div>
       </div>
 
-      <Button onClick={onNext}
-        className="w-full bg-terracotta hover:bg-terracotta/90 h-12 text-base font-semibold rounded-xl gap-2 shadow-md hover:shadow-lg transition-all">
+      <Button onClick={onNext} className="w-full bg-terracotta hover:bg-terracotta/90 h-12 text-base font-semibold rounded-xl gap-2 shadow-md hover:shadow-lg transition-all">
         Continue to Payment <ChevronRight className="h-4 w-4" />
       </Button>
     </div>
   );
 }
 
-// ─── Payment Step ─────────────────────────────────────────────────────────────
-
 const PAYMENT_METHODS = [
-  { id: "upi",        label: "UPI",                 sub: "GPay, PhonePe, Paytm, BHIM", icon: Smartphone },
-  { id: "card",       label: "Credit / Debit Card", sub: "Visa, Mastercard, RuPay",    icon: CreditCard },
-  { id: "netbanking", label: "Net Banking",        sub: "All major Indian banks",      icon: Building2  },
-] as const;
+  { id: "razorpay", label: "Pay Online (Razorpay)", sub: "Secure checkout via Razorpay", icon: CreditCard },
+];
 
 function PaymentStep({ form, setForm, errors, onNext, onBack, formatCard, formatExpiry, total }: {
   form: PaymentForm; setForm: (f: PaymentForm) => void;
@@ -214,38 +192,7 @@ function PaymentStep({ form, setForm, errors, onNext, onBack, formatCard, format
             ))}
           </div>
 
-          {/* Card fields */}
-          {form.method === "card" && (
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-3 pt-1">
-              <Field label="Card Number" icon={CreditCard} error={errors.cardNumber as string}>
-                <Input value={form.cardNumber}
-                  onChange={e => f("cardNumber", formatCard(e.target.value))}
-                  placeholder="1234 5678 9012 3456" maxLength={19}
-                  className={inputCls(errors.cardNumber as string)} />
-              </Field>
-              <Field label="Name on Card" icon={User} error={errors.cardName as string}>
-                <Input value={form.cardName} onChange={e => f("cardName", e.target.value)}
-                  placeholder="RAHUL SHARMA" className={inputCls(errors.cardName as string)} />
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Expiry Date" error={errors.expiry as string}>
-                  <Input value={form.expiry}
-                    onChange={e => f("expiry", formatExpiry(e.target.value))}
-                    placeholder="MM/YY" maxLength={5}
-                    className={inputCls(errors.expiry as string)} />
-                </Field>
-                <Field label="CVV" error={errors.cvv as string}>
-                  <Input value={form.cvv} onChange={e => f("cvv", e.target.value.replace(/\D/g,"").slice(0,4))}
-                    placeholder="•••" type="password" maxLength={4}
-                    className={inputCls(errors.cvv as string)} />
-                </Field>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/40 rounded-lg px-3 py-2">
-                <Shield className="h-3.5 w-3.5 text-sage flex-shrink-0" />
-                Your card details are encrypted and never stored on our servers.
-              </div>
-            </motion.div>
-          )}
+          {/* Card option removed — all card/netbanking payments handled via Razorpay modal */}
 
           {/* UPI field */}
           {form.method === "upi" && (
@@ -332,9 +279,7 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
   paymentError: string;
 }) {
   const methodLabel: Record<string, string> = {
-    upi: "UPI",
-    card: "Credit / Debit Card",
-    netbanking: "Net Banking",
+    razorpay: "Pay Online (Razorpay)",
   };
   return (
     <div className="space-y-4">
@@ -372,9 +317,6 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
         </div>
         <div className="p-5 text-sm text-walnut/80">
           <p className="font-semibold text-walnut">{methodLabel[payment.method]}</p>
-          {payment.method === "card" && payment.cardNumber && (
-            <p className="text-muted-foreground">•••• •••• •••• {payment.cardNumber.replace(/\s/g,"").slice(-4)}</p>
-          )}
           {payment.method === "upi" && payment.upiId && (
             <p className="text-muted-foreground">{payment.upiId}</p>
           )}
@@ -905,7 +847,7 @@ function CheckoutPage() {
 
   const [payment, setPayment] = useState<PaymentForm>({
     method: "upi",
-    cardNumber: "", cardName: "", expiry: "", cvv: "", upiId: "",
+    upiId: "",
   });
 
   const [shippingErrors, setShippingErrors] = useState<Partial<ShippingForm>>({});
@@ -951,12 +893,6 @@ function CheckoutPage() {
 
   const validatePayment = () => {
     const e: Partial<PaymentForm> = {};
-    if (payment.method === "card") {
-      if (!payment.cardNumber.replace(/\s/g,"") || payment.cardNumber.replace(/\s/g,"").length < 16) e.cardNumber = "Valid 16-digit number required";
-      if (!payment.cardName.trim()) e.cardName = "Required";
-      if (!payment.expiry || !/^\d{2}\/\d{2}$/.test(payment.expiry)) e.expiry = "MM/YY format required";
-      if (!payment.cvv || payment.cvv.length < 3) e.cvv = "3-4 digits required";
-    }
     if (payment.method === "upi") {
       if (!payment.upiId.trim() || !payment.upiId.includes("@")) e.upiId = "Valid UPI ID required (e.g. name@upi)";
     }

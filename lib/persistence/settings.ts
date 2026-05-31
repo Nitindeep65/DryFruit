@@ -11,7 +11,6 @@ export type StoreSettings = {
   freeShippingThreshold: number;
   standardShipping: number;
   expressShipping: number;
-  enableCOD: boolean;
   enableUPI: boolean;
   enableCards: boolean;
   enableNetBanking: boolean;
@@ -42,7 +41,6 @@ export function defaultSettings(): StoreSettings {
     freeShippingThreshold: 499,
     standardShipping: 49,
     expressShipping: 99,
-    enableCOD: true,
     enableUPI: true,
     enableCards: true,
     enableNetBanking: false,

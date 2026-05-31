@@ -62,7 +62,7 @@ export function defaultCmsData(): CmsData {
       { id: 1, icon: "🏅", name: "FSSAI Certified", description: "Food Safety Standards", sortOrder: 1, isActive: true, updatedAt: ts() },
       { id: 2, icon: "🔬", name: "Lab Tested", description: "Every batch tested", sortOrder: 2, isActive: true, updatedAt: ts() },
       { id: 3, icon: "🌿", name: "GI Tagged", description: "Geographical Indication", sortOrder: 3, isActive: true, updatedAt: ts() },
-      { id: 4, icon: "📦", name: "Cash On Delivery", description: "Pay on delivery", sortOrder: 4, isActive: false, updatedAt: ts() },
+      // Cash On Delivery removed — payments handled via Razorpay
     ],
     quality: [
       {
