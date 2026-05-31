@@ -1,21 +1,46 @@
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const LOCAL_DATA_DIR = path.join(process.cwd(), "data");
+const TMP_DATA_DIR = process.env.FILE_STORE_DIR?.trim() || "/tmp/dry-fruit-data";
+
+let resolvedDataDir: string | null = null;
+
+async function resolveDataDir() {
+  if (resolvedDataDir) return resolvedDataDir;
+
+  const candidates = [LOCAL_DATA_DIR, TMP_DATA_DIR].filter(Boolean);
+
+  for (const candidate of candidates) {
+    try {
+      await mkdir(candidate, { recursive: true });
+      resolvedDataDir = candidate;
+      return candidate;
+    } catch {
+      // Try the next candidate.
+    }
+  }
+
+  resolvedDataDir = TMP_DATA_DIR;
+  await mkdir(resolvedDataDir, { recursive: true });
+  return resolvedDataDir;
+}
 
 export async function readJsonFile<T>(filename: string, defaultValue: T): Promise<T> {
-  const filePath = path.join(DATA_DIR, filename);
   try {
+    const filePath = path.join(await resolveDataDir(), filename);
     const raw = await readFile(filePath, "utf-8");
     return JSON.parse(raw) as T;
   } catch {
-    await mkdir(DATA_DIR, { recursive: true });
+    const dataDir = await resolveDataDir();
+    const filePath = path.join(dataDir, filename);
     await writeFile(filePath, JSON.stringify(defaultValue, null, 2), "utf-8");
     return defaultValue;
   }
 }
 
 export async function writeJsonFile<T>(filename: string, data: T): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(path.join(DATA_DIR, filename), JSON.stringify(data, null, 2), "utf-8");
+  const dataDir = await resolveDataDir();
+  await mkdir(dataDir, { recursive: true });
+  await writeFile(path.join(dataDir, filename), JSON.stringify(data, null, 2), "utf-8");
 }
