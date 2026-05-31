@@ -57,6 +57,7 @@ export function useRazorpay() {
           amount:  payload.amount,
           receipt: payload.receipt || `rcpt_${Date.now()}`,
           internalOrderId: payload.internalOrderId,
+          clientKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
         }),
       });
       const data = await res.json();

@@ -31,7 +31,18 @@ export async function POST(request: NextRequest) {
     console.info(`[Razorpay] create-order key mode=${keyMode}, key suffix=${keySuffix}`);
 
     const body = await request.json();
-    const { amount, currency = 'INR', receipt, internalOrderId } = body;
+    const { amount, currency = 'INR', receipt, internalOrderId, clientKeyId } = body;
+
+    const normalizedClientKeyId = normalizeEnv(typeof clientKeyId === 'string' ? clientKeyId : '');
+    if (normalizedClientKeyId && normalizedClientKeyId !== keyId) {
+      const clientMode = normalizedClientKeyId.startsWith('rzp_live_') ? 'live' : normalizedClientKeyId.startsWith('rzp_test_') ? 'test' : 'unknown';
+      const clientSuffix = normalizedClientKeyId.length >= 4 ? normalizedClientKeyId.slice(-4) : normalizedClientKeyId;
+      console.error(`[Razorpay] client/server key mismatch: client mode=${clientMode}, suffix=${clientSuffix}; server mode=${keyMode}, suffix=${keySuffix}`);
+      return NextResponse.json(
+        { success: false, error: 'Payment configuration mismatch. Please redeploy after updating Razorpay environment variables.' },
+        { status: 500 }
+      );
+    }
 
     // amount must be in paise and at least ₹1 (100 paise)
     if (!amount || typeof amount !== 'number' || amount < 100) {
