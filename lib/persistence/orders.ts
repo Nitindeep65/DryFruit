@@ -295,19 +295,32 @@ export async function createOrder(payload: {
 }
 
 export async function getOrdersByEmail(email: string) {
+  console.log('[Orders Persistence] Fetching orders for email:', email);
+  
   if (isDatabaseConfigured && db) {
     const rows = await db.query.orders.findMany({
       where: (orders) => eq(orders.guestEmail, email),
       orderBy: desc(orders.createdAt),
       with: { items: true },
     });
+    console.log('[Orders Persistence] DB found orders:', rows.length);
     return { orders: rows, source: 'database' as const };
   }
 
   const file = await loadFile();
+  console.log('[Orders Persistence] File has total orders:', file.orders.length);
+  
   const list = file.orders
-    .filter((o) => o.guestEmail?.toLowerCase() === email.toLowerCase())
+    .filter((o) => {
+      const matches = o.guestEmail?.toLowerCase() === email.toLowerCase();
+      if (matches) {
+        console.log('[Orders Persistence] Matched order:', o.orderNumber, 'email:', o.guestEmail);
+      }
+      return matches;
+    })
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  
+  console.log('[Orders Persistence] File found matching orders:', list.length);
   return { orders: list, source: 'file' as const };
 }
 

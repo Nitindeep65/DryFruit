@@ -6,11 +6,23 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const email = searchParams.get('email');
 
+    console.log('[Orders API] Fetching orders for email:', email);
+
     if (!email || !email.includes('@')) {
       return NextResponse.json({ success: false, error: 'Valid email required' }, { status: 400 });
     }
 
     const { orders } = await orderPersistence.getOrdersByEmail(email);
+    
+    console.log('[Orders API] Found orders:', orders.length);
+    if (orders.length > 0) {
+      console.log('[Orders API] First order:', {
+        id: orders[0].id,
+        orderNumber: orders[0].orderNumber,
+        guestEmail: orders[0].guestEmail,
+        total: orders[0].total,
+      });
+    }
 
     // Normalise amounts from paise → rupees for the frontend
     const normalised = orders.map((o) => ({
@@ -35,6 +47,7 @@ export async function GET(request: NextRequest) {
       })),
     }));
 
+    console.log('[Orders API] Returning normalised orders:', normalised.length);
     return NextResponse.json({ success: true, orders: normalised });
   } catch (error) {
     console.error('[Orders] user fetch error:', error);

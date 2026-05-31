@@ -164,11 +164,13 @@ function AccountContent() {
     
     const fetchOrders = () => {
       if (!user.email) return;
+      console.log('[Account Page] Fetching orders for user email:', user.email);
       setOrdersLoading(true);
       setOrdersError("");
       fetch(`/api/orders/user?email=${encodeURIComponent(user.email)}`)
         .then((r) => r.json())
         .then((data) => {
+          console.log('[Account Page] Received response:', data);
           if (data.success) {
             const previousCount = orders.length;
             setOrders(data.orders);
@@ -183,7 +185,10 @@ function AccountContent() {
             setOrdersError(data.error || "Failed to load orders");
           }
         })
-        .catch(() => setOrdersError("Network error — please try again"))
+        .catch((err) => {
+          console.error('[Account Page] Fetch error:', err);
+          setOrdersError("Network error — please try again");
+        })
         .finally(() => setOrdersLoading(false));
     };
 
