@@ -163,6 +163,7 @@ function AccountContent() {
     if (!user?.email || activeTab !== "orders") return;
     
     const fetchOrders = () => {
+      if (!user.email) return;
       setOrdersLoading(true);
       setOrdersError("");
       fetch(`/api/orders/user?email=${encodeURIComponent(user.email)}`)
