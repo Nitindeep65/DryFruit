@@ -4,6 +4,11 @@ import Razorpay from 'razorpay';
 import { recordPayment } from '@/lib/persistence/payments';
 import * as orderPersistence from '@/lib/persistence/orders';
 
+function normalizeEnv(value?: string) {
+  if (!value) return '';
+  return value.trim().replace(/^['"]|['"]$/g, '');
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -16,7 +21,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const secret = process.env.RAZORPAY_KEY_SECRET!;
+    const secret = normalizeEnv(process.env.RAZORPAY_KEY_SECRET);
+
+    if (!secret) {
+      return NextResponse.json({ success: false, error: 'Razorpay is not configured on server' }, { status: 500 });
+    }
 
     // HMAC-SHA256(order_id + "|" + payment_id, key_secret)
     const generated = crypto
@@ -34,7 +43,14 @@ export async function POST(request: NextRequest) {
 
     // Signature is valid — fetch payment and order from Razorpay to confirm details
     try {
-      const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID!, key_secret: process.env.RAZORPAY_KEY_SECRET! });
+      const keyId = normalizeEnv(process.env.RAZORPAY_KEY_ID);
+      const keySecret = normalizeEnv(process.env.RAZORPAY_KEY_SECRET);
+
+      if (!keyId || !keySecret) {
+        return NextResponse.json({ success: false, error: 'Razorpay is not configured on server' }, { status: 500 });
+      }
+
+      const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
 
       const payment = await razorpay.payments.fetch(razorpay_payment_id);
       const order = await razorpay.orders.fetch(razorpay_order_id);
