@@ -16,38 +16,48 @@ import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 
-const mockOrders = [
-  {
-    id: "DF98271834",
-    date: "18 May 2026",
-    status: "Delivered",
-    total: 1249,
-    items: [
-      { name: "Premium California Almonds", qty: 2, weight: "500g" },
-      { name: "Kashmiri Walnuts", qty: 1, weight: "250g" },
-    ],
-  },
-  {
-    id: "DF97654321",
-    date: "10 May 2026",
-    status: "In Transit",
-    total: 699,
-    items: [{ name: "Whole Cashews W320", qty: 1, weight: "500g" }],
-  },
-  {
-    id: "DF96543210",
-    date: "2 May 2026",
-    status: "Delivered",
-    total: 399,
-    items: [{ name: "Seedless Raisins", qty: 2, weight: "250g" }],
-  },
-];
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface OrderItem {
+  id: number;
+  productName: string;
+  productSlug: string;
+  quantity: number;
+  price: number;
+  total: number;
+  variantDetails?: { weight: number; weightUnit: string; grade?: string } | null;
+}
+
+interface Order {
+  id: number;
+  orderNumber: string;
+  date: string;
+  orderStatus: string;
+  paymentStatus: string;
+  total: number;
+  subtotal: number;
+  shippingCost: number;
+  paymentMethod: string | null;
+  shippingAddress: { line1: string; line2?: string; city: string; state: string; pincode: string; country: string };
+  items: OrderItem[];
+}
 
 const statusColor: Record<string, string> = {
-  Delivered:    "bg-sage/15 text-sage border-sage/20",
-  "In Transit": "bg-blue-50 text-blue-600 border-blue-200",
-  Processing:   "bg-amber-50 text-amber-600 border-amber-200",
-  Cancelled:    "bg-red-50 text-red-500 border-red-200",
+  delivered:    "bg-sage/15 text-sage border-sage/20",
+  processing:   "bg-amber-50 text-amber-600 border-amber-200",
+  shipped:      "bg-blue-50 text-blue-600 border-blue-200",
+  pending:      "bg-yellow-50 text-yellow-600 border-yellow-200",
+  cancelled:    "bg-red-50 text-red-500 border-red-200",
+  refunded:     "bg-purple-50 text-purple-500 border-purple-200",
+};
+
+const statusLabel: Record<string, string> = {
+  delivered:  "Delivered",
+  processing: "Processing",
+  shipped:    "In Transit",
+  pending:    "Pending",
+  cancelled:  "Cancelled",
+  refunded:   "Refunded",
 };
 
 const helpTopics = [
@@ -85,6 +95,11 @@ function AccountContent() {
   const [savedMsg, setSavedMsg]   = useState(false);
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
 
+  // ── Orders state ──────────────────────────────────────────────────────────
+  const [orders, setOrders]           = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError]   = useState("");
+
   const isGoogleUser = user?.providerData?.[0]?.providerId === "google.com";
   const isPhoneUser  = user?.providerData?.[0]?.providerId === "phone";
 
@@ -100,6 +115,21 @@ function AccountContent() {
       setEmail(user.email ?? "");
     }
   }, [user]);
+
+  // Fetch real orders whenever the user is known and the orders tab is active
+  useEffect(() => {
+    if (!user?.email || activeTab !== "orders") return;
+    setOrdersLoading(true);
+    setOrdersError("");
+    fetch(`/api/orders/user?email=${encodeURIComponent(user.email)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.success) setOrders(data.orders);
+        else setOrdersError(data.error || "Failed to load orders");
+      })
+      .catch(() => setOrdersError("Network error — please try again"))
+      .finally(() => setOrdersLoading(false));
+  }, [user, activeTab]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -293,71 +323,131 @@ function AccountContent() {
             {/* Orders tab */}
             {activeTab === "orders" && (
               <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">Showing recent orders on this device.</p>
-                {mockOrders.map(order => (
-                  <div key={order.id} className="bg-white rounded-2xl border border-earth/10 overflow-hidden">
-                    <button
-                      onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
-                      className="w-full flex items-center justify-between px-5 py-4 hover:bg-muted/30 transition-colors"
-                    >
-                      <div className="text-left">
-                        <p className="text-sm font-bold text-walnut">#{order.id}</p>
-                        <p className="text-xs text-muted-foreground">{order.date}</p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <Badge className={`text-xs border px-2 py-0.5 font-medium ${statusColor[order.status] ?? "bg-muted text-muted-foreground border-muted"}`}>
-                          {order.status}
-                        </Badge>
-                        <span className="text-sm font-bold text-walnut">₹{order.total}</span>
-                        <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${expandedOrder === order.id ? "rotate-180" : ""}`} />
-                      </div>
-                    </button>
-
-                    <AnimatePresence>
-                      {expandedOrder === order.id && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2 }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-5 pb-4 border-t border-earth/8">
-                            <div className="space-y-2 pt-3">
-                              {order.items.map((item, i) => (
-                                <div key={i} className="flex items-center gap-3">
-                                  <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">
-                                    <Package className="h-3.5 w-3.5 text-muted-foreground" />
-                                  </div>
-                                  <div>
-                                    <p className="text-xs font-medium text-walnut">{item.name}</p>
-                                    <p className="text-[10px] text-muted-foreground">{item.weight} × {item.qty}</p>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                            <div className="flex gap-2 mt-4">
-                              <Button variant="outline" className="flex-1 h-8 text-xs rounded-xl gap-1.5">
-                                <Truck className="h-3.5 w-3.5" /> Track Order
-                              </Button>
-                              {order.status === "Delivered" && (
-                                <Button variant="outline" className="flex-1 h-8 text-xs rounded-xl gap-1.5">
-                                  <Star className="h-3.5 w-3.5" /> Rate & Review
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                {ordersLoading && (
+                  <div className="flex flex-col items-center justify-center py-16 gap-3">
+                    <div className="h-8 w-8 rounded-full border-2 border-terracotta/30 border-t-terracotta animate-spin" />
+                    <p className="text-sm text-muted-foreground">Loading your orders…</p>
                   </div>
-                ))}
+                )}
 
-                <Link href="/shop">
-                  <Button className="w-full bg-terracotta hover:bg-terracotta/90 h-11 rounded-2xl gap-2 mt-2">
-                    Shop Again <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </Link>
+                {!ordersLoading && ordersError && (
+                  <div className="bg-red-50 border border-red-200 rounded-2xl px-5 py-4 text-sm text-red-600">
+                    {ordersError}
+                  </div>
+                )}
+
+                {!ordersLoading && !ordersError && orders.length === 0 && (
+                  <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
+                    <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center">
+                      <Package className="h-8 w-8 text-muted-foreground/40" />
+                    </div>
+                    <p className="font-semibold text-walnut">No orders yet</p>
+                    <p className="text-sm text-muted-foreground max-w-xs">
+                      Your orders will appear here once you place one.
+                    </p>
+                    <Link href="/shop">
+                      <Button className="bg-terracotta hover:bg-terracotta/90 h-10 rounded-xl gap-2 mt-2">
+                        Start Shopping <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+
+                {!ordersLoading && !ordersError && orders.length > 0 && (
+                  <>
+                    <p className="text-xs text-muted-foreground pb-1">
+                      {orders.length} order{orders.length !== 1 ? "s" : ""} found
+                    </p>
+                    {orders.map(order => (
+                      <div key={order.id} className="bg-white rounded-2xl border border-earth/10 overflow-hidden">
+                        <button
+                          onClick={() => setExpandedOrder(expandedOrder === order.orderNumber ? null : order.orderNumber)}
+                          className="w-full flex items-center justify-between px-5 py-4 hover:bg-muted/30 transition-colors"
+                        >
+                          <div className="text-left">
+                            <p className="text-sm font-bold text-walnut">{order.orderNumber}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {new Date(order.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <Badge className={`text-xs border px-2 py-0.5 font-medium ${statusColor[order.orderStatus] ?? "bg-muted text-muted-foreground border-muted"}`}>
+                              {statusLabel[order.orderStatus] ?? order.orderStatus}
+                            </Badge>
+                            <span className="text-sm font-bold text-walnut">₹{order.total.toLocaleString()}</span>
+                            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${expandedOrder === order.orderNumber ? "rotate-180" : ""}`} />
+                          </div>
+                        </button>
+
+                        <AnimatePresence>
+                          {expandedOrder === order.orderNumber && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: "auto", opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="px-5 pb-4 border-t border-earth/8">
+                                <div className="space-y-2 pt-3">
+                                  {order.items.map((item) => (
+                                    <div key={item.id} className="flex items-center gap-3">
+                                      <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                                        <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                                      </div>
+                                      <div className="flex-1 min-w-0">
+                                        <p className="text-xs font-medium text-walnut truncate">{item.productName}</p>
+                                        <p className="text-[10px] text-muted-foreground">
+                                          {item.variantDetails ? `${item.variantDetails.weight}${item.variantDetails.weightUnit}` : ""} × {item.quantity}
+                                        </p>
+                                      </div>
+                                      <p className="text-xs font-bold text-walnut shrink-0">₹{item.total.toLocaleString()}</p>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                {/* Order summary */}
+                                <div className="mt-3 pt-3 border-t border-earth/8 space-y-1 text-xs text-muted-foreground">
+                                  <div className="flex justify-between">
+                                    <span>Subtotal</span><span className="text-walnut font-medium">₹{order.subtotal.toLocaleString()}</span>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span>Shipping</span>
+                                    <span className={order.shippingCost === 0 ? "text-sage font-medium" : "text-walnut font-medium"}>
+                                      {order.shippingCost === 0 ? "FREE" : `₹${order.shippingCost}`}
+                                    </span>
+                                  </div>
+                                  {order.paymentMethod && (
+                                    <div className="flex justify-between">
+                                      <span>Payment</span><span className="text-walnut font-medium capitalize">{order.paymentMethod}</span>
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex gap-2 mt-4">
+                                  <Button variant="outline" className="flex-1 h-8 text-xs rounded-xl gap-1.5">
+                                    <Truck className="h-3.5 w-3.5" /> Track Order
+                                  </Button>
+                                  {order.orderStatus === "delivered" && (
+                                    <Button variant="outline" className="flex-1 h-8 text-xs rounded-xl gap-1.5">
+                                      <Star className="h-3.5 w-3.5" /> Rate & Review
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    ))}
+
+                    <Link href="/shop">
+                      <Button className="w-full bg-terracotta hover:bg-terracotta/90 h-11 rounded-2xl gap-2 mt-2">
+                        Shop Again <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                  </>
+                )}
               </div>
             )}
 

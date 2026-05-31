@@ -290,7 +290,22 @@ export async function createOrder(payload: {
   return { order: newOrder, source: 'file' as const };
 }
 
-export async function getOrderByRazorpayOrderId(razorpayOrderId: string) {
+export async function getOrdersByEmail(email: string) {
+  if (isDatabaseConfigured && db) {
+    const rows = await db.query.orders.findMany({
+      where: (orders) => eq(orders.guestEmail, email),
+      orderBy: desc(orders.createdAt),
+      with: { items: true },
+    });
+    return { orders: rows, source: 'database' as const };
+  }
+
+  const file = await loadFile();
+  const list = file.orders
+    .filter((o) => o.guestEmail?.toLowerCase() === email.toLowerCase())
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  return { orders: list, source: 'file' as const };
+}
   if (isDatabaseConfigured && db) {
     const row = await db.query.orders.findFirst({ where: (orders) => eq(orders.razorpayOrderId, razorpayOrderId), with: { items: true } });
     return { order: row ?? null, source: 'database' as const };
@@ -304,6 +319,7 @@ export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?
   if (isDatabaseConfigured && db) {
     await db.update(orders).set({
       paymentStatus: 'completed',
+      orderStatus: 'processing',
       razorpayOrderId: updates.razorpayOrderId,
       razorpayPaymentId: updates.razorpayPaymentId,
       updatedAt: new Date(),
@@ -315,6 +331,7 @@ export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?
   const order = file.orders.find((o) => o.id === orderId);
   if (!order) return false;
   (order as any).paymentStatus = 'completed';
+  (order as any).orderStatus = 'processing';
   (order as any).razorpayOrderId = updates.razorpayOrderId;
   (order as any).razorpayPaymentId = updates.razorpayPaymentId;
   order.updatedAt = now();

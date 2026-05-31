@@ -37,8 +37,7 @@ export function BestsellerCard({
     e.stopPropagation();
     setIsAdding(true);
     addItem(product, variant, 1);
-    showToast(`${product.name} added to cart!`);
-    setTimeout(() => setIsAdding(false), 600);
+    setTimeout(() => setIsAdding(false), 1800);
   };
 
   // Pick a highlight stat per product goal

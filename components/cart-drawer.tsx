@@ -329,11 +329,14 @@ export function CartDrawer() {
 
               {/* CTA */}
               <Link href="/checkout" onClick={() => setIsOpen(false)}>
-                <Button className="w-full bg-terracotta hover:bg-terracotta/90 text-white h-12 text-base font-semibold rounded-xl shadow-md hover:shadow-lg transition-all gap-2">
-                  Checkout · ₹{total.toLocaleString()}
-                  <ArrowRight className="h-4 w-4" />
+                <Button className="w-full bg-terracotta hover:bg-terracotta/85 text-white h-13 text-base font-bold rounded-2xl shadow-lg shadow-terracotta/25 hover:shadow-terracotta/40 hover:scale-[1.01] transition-all duration-200 gap-2">
+                  Proceed to Checkout · ₹{total.toLocaleString()}
+                  <ArrowRight className="h-4.5 w-4.5" />
                 </Button>
               </Link>
+              <p className="text-center text-[10px] text-muted-foreground">
+                🔒 Secure checkout · Razorpay encrypted
+              </p>
 
               {/* Trust badges */}
               <div className="grid grid-cols-3 gap-2 pt-1">

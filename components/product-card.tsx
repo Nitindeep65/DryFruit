@@ -4,23 +4,21 @@ import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { Heart, ShoppingBag, Star, Eye, Check, MapPin, Zap } from "lucide-react";
+import { Heart, ShoppingBag, Star, Check, MapPin, Zap, Award } from "lucide-react";
 import { Product } from "@/lib/data";
 import { useCart } from "@/lib/store";
 import { ProductImagePlaceholder } from "./image-placeholder";
-import { Toast, useToast } from "./toast";
 
 interface ProductCardProps {
   product: Product;
   showQuickView?: boolean;
-  /** compact is kept for API compatibility but no longer changes layout */
   compact?: boolean;
 }
 
-export function ProductCard({ product, showQuickView = true }: ProductCardProps) {
+export function ProductCard({ product }: ProductCardProps) {
   const { addItem } = useCart();
-  const { toast, showToast, hideToast } = useToast();
   const [isAdding, setIsAdding] = useState(false);
+  const [wishlisted, setWishlisted] = useState(false);
 
   const defaultVariant = product.variants[0];
   const pricePer100g = Math.round((defaultVariant.price / defaultVariant.weight) * 100);
@@ -33,28 +31,26 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
     e.stopPropagation();
     setIsAdding(true);
     addItem(product, defaultVariant, 1);
-    showToast(`${product.name} added to cart!`);
-    setTimeout(() => setIsAdding(false), 600);
+    setTimeout(() => setIsAdding(false), 1800);
   };
 
   return (
-    <>
-      <motion.div
-        whileHover={{ y: -4 }}
-        transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] as const }}
-      >
+    <motion.div
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
+    >
       <Link
         href={`/product/${product.slug}`}
-        className="group relative flex flex-col rounded-2xl overflow-hidden bg-white border border-earth/10 shadow-sm hover:shadow-xl transition-all duration-300"
+        className="group relative flex flex-col rounded-3xl overflow-hidden bg-white border border-earth/10 shadow-sm hover:shadow-2xl hover:shadow-earth/10 hover:border-earth/20 transition-all duration-300"
       >
         {/* ── Image ─────────────────────────────────────────────────────── */}
-        <div className="relative aspect-square overflow-hidden">
+        <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-cream to-muted/60">
           {product.images?.[0] ? (
             <Image
               src={product.images[0]}
               alt={product.name}
               fill
-              className="object-cover group-hover:scale-105 transition-transform duration-500"
+              className="object-cover group-hover:scale-106 transition-transform duration-600"
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
             />
@@ -62,183 +58,139 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
             <ProductImagePlaceholder category={product.category} />
           )}
 
+          {/* Gradient overlay at bottom for text legibility */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+
           {/* Top-left badges */}
-          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">
+          <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
             {product.origin?.toLowerCase().includes("kashmir") && (
-              <motion.span 
-                className="text-[10px] font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-500 px-2 py-0.5 rounded-full shadow-sm"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.1 }}
-              >
+              <span className="text-[10px] font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-500 px-2.5 py-1 rounded-full shadow-md backdrop-blur-sm">
                 🏔️ Kashmir
-              </motion.span>
+              </span>
             )}
             {product.isBestseller && (
-              <motion.span 
-                className="text-[10px] font-bold text-walnut bg-gradient-to-r from-gold to-amber-400 px-2 py-0.5 rounded-full shadow-sm"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.15 }}
-              >
+              <span className="text-[10px] font-bold text-walnut bg-gradient-to-r from-gold to-amber-400 px-2.5 py-1 rounded-full shadow-md">
                 🔥 Bestseller
-              </motion.span>
+              </span>
             )}
             {product.isNew && (
-              <motion.span 
-                className="text-[10px] font-bold text-white bg-sage px-2 py-0.5 rounded-full shadow-sm"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 }}
-              >
+              <span className="text-[10px] font-bold text-white bg-sage px-2.5 py-1 rounded-full shadow-md">
                 ✨ New
-              </motion.span>
+              </span>
             )}
             {discount > 0 && (
-              <motion.span 
-                className="text-[10px] font-bold text-white bg-terracotta px-2 py-0.5 rounded-full shadow-sm"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.25 }}
-              >
+              <span className="text-[10px] font-bold text-white bg-terracotta px-2.5 py-1 rounded-full shadow-md">
                 -{discount}% OFF
-              </motion.span>
+              </span>
             )}
           </div>
 
-          {/* Top-right actions — slide in on hover */}
-          <div className="absolute top-2.5 right-2.5 flex flex-col gap-1.5 z-10">
-            <motion.button
-              aria-label="Add to wishlist"
-              onClick={(e) => e.preventDefault()}
-              className="h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-md flex items-center justify-center opacity-0 translate-x-3 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 hover:scale-110"
-              whileHover={{ scale: 1.15 }}
-              whileTap={{ scale: 0.95 }}
-            >
-              <Heart className="h-3.5 w-3.5 text-walnut" />
-            </motion.button>
-            {showQuickView && (
-              <motion.span
-                aria-label="Quick view"
-                className="h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-md flex items-center justify-center opacity-0 translate-x-3 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 delay-75 hover:scale-110"
-                whileHover={{ scale: 1.15 }}
-              >
-                <Eye className="h-3.5 w-3.5 text-walnut" />
-              </motion.span>
-            )}
-          </div>
+          {/* Wishlist button */}
+          <button
+            aria-label="Add to wishlist"
+            onClick={(e) => { e.preventDefault(); setWishlisted(v => !v); }}
+            className={`absolute top-3 right-3 z-10 h-8 w-8 rounded-full shadow-md flex items-center justify-center transition-all duration-200 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 ${
+              wishlisted ? "bg-red-500 text-white" : "bg-white/90 backdrop-blur-sm text-walnut hover:bg-red-50 hover:text-red-500"
+            }`}
+          >
+            <Heart className={`h-3.5 w-3.5 ${wishlisted ? "fill-white" : ""}`} />
+          </button>
 
           {/* Quick-add overlay — slides up on hover */}
-          <motion.div 
-            className="absolute inset-x-0 bottom-0 p-2.5 z-10"
-            initial={{ y: "100%", opacity: 0 }}
-            whileHover={{ y: 0, opacity: 1 }}
-            transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] as const }}
-          >
-            <motion.button
+          <div className="absolute inset-x-3 bottom-3 z-10 translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+            <button
               onClick={handleAddToCart}
-              className="w-full flex items-center justify-center gap-2 bg-walnut/90 backdrop-blur-sm text-white text-xs font-semibold py-2.5 rounded-xl hover:bg-walnut transition-colors shadow-lg"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+              className={`w-full flex items-center justify-center gap-2 text-xs font-bold py-2.5 rounded-2xl shadow-lg transition-all duration-200 ${
+                isAdding
+                  ? "bg-sage text-white"
+                  : "bg-walnut/95 backdrop-blur-sm text-white hover:bg-walnut"
+              }`}
             >
               {isAdding ? (
-                <><Check className="h-3.5 w-3.5 text-sage" /> Added!</>
+                <><Check className="h-3.5 w-3.5" /> Added to cart!</>
               ) : (
-                <><ShoppingBag className="h-3.5 w-3.5" /> Quick Add – ₹{defaultVariant.price}</>
+                <><ShoppingBag className="h-3.5 w-3.5" /> Add to Cart · ₹{defaultVariant.price}</>
               )}
-            </motion.button>
-          </motion.div>
+            </button>
+          </div>
         </div>
 
         {/* ── Content ───────────────────────────────────────────────────── */}
-        <div className="flex flex-col flex-1 p-3 sm:p-4">
-          {/* Rating + weight */}
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-1">
-              <div className="flex items-center gap-0.5 bg-amber-50 border border-amber-200 rounded-full px-1.5 py-0.5">
+        <div className="flex flex-col flex-1 p-4">
+
+          {/* Rating row */}
+          <div className="flex items-center justify-between mb-2.5">
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-0.5 bg-amber-50 border border-amber-200/80 rounded-full px-2 py-0.5">
                 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                <span className="text-[11px] font-bold text-amber-700">{product.rating}</span>
+                <span className="text-[11px] font-black text-amber-700">{product.rating}</span>
               </div>
               <span className="text-[10px] text-muted-foreground">({product.reviewCount})</span>
             </div>
-            <span className="text-[10px] text-muted-foreground font-medium">
-              {defaultVariant.weight}{defaultVariant.weightUnit}
-            </span>
+            {product.certifications.includes("FSSAI") && (
+              <div className="flex items-center gap-1 text-[10px] text-earth/70 font-medium">
+                <Award className="h-3 w-3" />
+                <span>FSSAI</span>
+              </div>
+            )}
           </div>
 
           {/* Name */}
-          <h3 className="font-bold text-walnut text-sm sm:text-base leading-snug line-clamp-1 mb-1 group-hover:text-terracotta transition-colors">
+          <h3 className="font-extrabold text-walnut text-sm sm:text-[15px] leading-snug line-clamp-2 mb-1.5 group-hover:text-terracotta transition-colors duration-200">
             {product.name}
           </h3>
 
           {/* Short description */}
-          <p className="text-xs text-muted-foreground line-clamp-1 mb-2 leading-relaxed">
+          <p className="text-[11px] text-muted-foreground line-clamp-1 mb-2.5 leading-relaxed">
             {product.shortDescription}
           </p>
 
-          {/* Origin */}
-          <div className="flex items-center gap-1 mb-2">
-            <span className="flex items-center gap-1 text-[11px] text-earth font-medium bg-earth/8 px-2 py-0.5 rounded-full">
+          {/* Origin + top goal */}
+          <div className="flex items-center gap-1.5 mb-3 flex-wrap">
+            <span className="inline-flex items-center gap-1 text-[10px] text-earth font-semibold bg-earth/8 border border-earth/12 px-2 py-0.5 rounded-full">
               <MapPin className="h-2.5 w-2.5" />
               {product.origin}
             </span>
+            {product.goals[0] && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-terracotta bg-terracotta/8 border border-terracotta/15 px-2 py-0.5 rounded-full uppercase tracking-wide">
+                <Zap className="h-2.5 w-2.5" />
+                {product.goals[0].replace(/-/g, " ")}
+              </span>
+            )}
           </div>
 
-          {/* Health goal tags */}
-          {product.goals.length > 0 && (
-            <div className="flex flex-wrap gap-1 mb-3">
-              {product.goals.slice(0, 2).map((goal) => (
-                <span
-                  key={goal}
-                  className="text-[9px] sm:text-[10px] uppercase tracking-wider font-bold text-terracotta bg-terracotta/8 border border-terracotta/20 px-2 py-0.5 rounded-full"
-                >
-                  {goal.replace(/-/g, " ")}
-                </span>
-              ))}
-              {product.goals.length > 2 && (
-                <span className="text-[9px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
-                  +{product.goals.length - 2}
-                </span>
-              )}
-            </div>
-          )}
-
           {/* Price + CTA */}
-          <div className="mt-auto flex items-end justify-between gap-2">
+          <div className="mt-auto flex items-center justify-between gap-2 pt-3 border-t border-earth/8">
             <div>
               <div className="flex items-baseline gap-1.5">
-                <span className="text-base sm:text-lg font-black text-walnut">₹{defaultVariant.price}</span>
+                <span className="text-lg font-black text-walnut">₹{defaultVariant.price}</span>
                 {defaultVariant.compareAtPrice && (
                   <span className="text-xs text-muted-foreground line-through">
                     ₹{defaultVariant.compareAtPrice}
                   </span>
                 )}
               </div>
-              <span className="text-[10px] text-earth font-medium">₹{pricePer100g}/100g</span>
+              <span className="text-[10px] text-earth/60 font-medium">₹{pricePer100g}/100g</span>
             </div>
 
             <button
               onClick={handleAddToCart}
               aria-label={`Add ${product.name} to cart`}
-              className="shrink-0 flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white shadow-md hover:shadow-lg transition-all duration-200"
+              className={`shrink-0 flex items-center justify-center h-9 w-9 rounded-2xl shadow-md transition-all duration-200 hover:scale-105 ${
+                isAdding
+                  ? "bg-sage text-white shadow-sage/25"
+                  : "bg-terracotta hover:bg-terracotta/90 text-white shadow-terracotta/25 hover:shadow-terracotta/40"
+              }`}
             >
               {isAdding ? (
-                <Check className="h-3.5 w-3.5" />
+                <Check className="h-4 w-4" />
               ) : (
-                <ShoppingBag className="h-3.5 w-3.5" />
+                <ShoppingBag className="h-4 w-4" />
               )}
             </button>
           </div>
         </div>
       </Link>
-      </motion.div>
-
-      <Toast
-        message={toast.message}
-        type={toast.type}
-        isVisible={toast.isVisible}
-        onClose={hideToast}
-      />
-    </>
+    </motion.div>
   );
 }

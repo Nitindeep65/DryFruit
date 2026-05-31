@@ -77,8 +77,7 @@ export default function ProductPageClient({ slug }: Props) {
   const handleAddToCart = () => {
     setIsAdding(true);
     addItem(product, selectedVariant, quantity);
-    showToast(`${product.name} added to cart!`);
-    setTimeout(() => setIsAdding(false), 500);
+    setTimeout(() => setIsAdding(false), 1800);
   };
 
   return (
@@ -243,57 +242,83 @@ export default function ProductPageClient({ slug }: Props) {
             </div>
 
             {/* Quantity and Add to Cart */}
-            <div className="flex flex-wrap gap-4">
-              <div className="flex items-center border rounded-lg">
-                <button
-                  aria-label="Decrease quantity"
-                  className="px-4 py-3 hover:bg-muted transition-colors"
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                >
-                  -
-                </button>
-                <span className="px-4 py-3 font-medium w-12 text-center">
-                  {quantity}
+            <div className="space-y-3">
+              {/* Quantity row */}
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium text-walnut/70 w-16 shrink-0">Quantity</span>
+                <div className="flex items-center border-2 border-earth/20 rounded-xl overflow-hidden">
+                  <button
+                    aria-label="Decrease quantity"
+                    className="w-11 h-11 flex items-center justify-center hover:bg-muted transition-colors text-walnut font-bold text-lg disabled:opacity-40"
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    disabled={quantity <= 1}
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="w-12 text-center font-bold text-walnut text-base">
+                    {quantity}
+                  </span>
+                  <button
+                    aria-label="Increase quantity"
+                    className="w-11 h-11 flex items-center justify-center hover:bg-muted transition-colors text-walnut font-bold text-lg"
+                    onClick={() => setQuantity(quantity + 1)}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+                <span className="text-sm text-muted-foreground">
+                  = <span className="font-bold text-walnut">₹{(selectedVariant.price * quantity).toLocaleString()}</span>
                 </span>
-                <button
-                  aria-label="Increase quantity"
-                  className="px-4 py-3 hover:bg-muted transition-colors"
-                  onClick={() => setQuantity(quantity + 1)}
-                >
-                  +
-                </button>
               </div>
+
+              {/* Add to Cart button */}
               <Button
                 size="lg"
-                className="flex-1 bg-terracotta hover:bg-terracotta/90"
+                className={`w-full h-14 text-base font-bold rounded-2xl gap-3 transition-all duration-300 shadow-lg ${
+                  isAdding
+                    ? "bg-sage hover:bg-sage text-white shadow-sage/25"
+                    : "bg-terracotta hover:bg-terracotta/90 text-white shadow-terracotta/25 hover:shadow-terracotta/40 hover:scale-[1.01]"
+                }`}
                 onClick={handleAddToCart}
+                disabled={isAdding}
               >
-                Add to Cart – ₹{selectedVariant.price * quantity}
+                {isAdding ? (
+                  <>
+                    <Check className="h-5 w-5" />
+                    Added to Cart!
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="h-5 w-5" />
+                    Add to Cart · ₹{(selectedVariant.price * quantity).toLocaleString()}
+                  </>
+                )}
               </Button>
-              <Button size="lg" variant="outline" aria-label="Add to wishlist">
-                <Heart className="h-5 w-5" />
-              </Button>
-              <Button size="lg" variant="outline" aria-label="Share product">
-                <Share2 className="h-5 w-5" />
-              </Button>
+
+              {/* Secondary actions */}
+              <div className="flex gap-2">
+                <Button size="lg" variant="outline" className="flex-1 h-11 rounded-xl border-earth/20 gap-2 text-sm font-medium" aria-label="Add to wishlist">
+                  <Heart className="h-4 w-4" /> Wishlist
+                </Button>
+                <Button size="lg" variant="outline" className="flex-1 h-11 rounded-xl border-earth/20 gap-2 text-sm font-medium" aria-label="Share product">
+                  <Share2 className="h-4 w-4" /> Share
+                </Button>
+              </div>
             </div>
 
             {/* Trust Badges */}
-            <div className="grid grid-cols-3 gap-4 text-center">
-              <div className="p-3 rounded-lg bg-muted">
-                <Truck className="h-5 w-5 mx-auto mb-1 text-earth" />
-                <p className="text-xs text-muted-foreground">
-                  Free shipping over ₹499
-                </p>
-              </div>
-              <div className="p-3 rounded-lg bg-muted">
-                <Shield className="h-5 w-5 mx-auto mb-1 text-earth" />
-                <p className="text-xs text-muted-foreground">Lab tested quality</p>
-              </div>
-              <div className="p-3 rounded-lg bg-muted">
-                <RotateCcw className="h-5 w-5 mx-auto mb-1 text-earth" />
-                <p className="text-xs text-muted-foreground">Easy returns</p>
-              </div>
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { icon: Truck,     label: "Free Shipping",  sub: "On orders ₹499+" },
+                { icon: Shield,    label: "Lab Tested",     sub: "Every batch" },
+                { icon: RotateCcw, label: "Easy Returns",   sub: "7-day policy" },
+              ].map(({ icon: Icon, label, sub }) => (
+                <div key={label} className="flex flex-col items-center gap-1.5 p-3.5 rounded-2xl bg-muted/60 border border-earth/8 text-center">
+                  <Icon className="h-5 w-5 text-terracotta" />
+                  <p className="text-xs font-bold text-walnut leading-none">{label}</p>
+                  <p className="text-[10px] text-muted-foreground leading-none">{sub}</p>
+                </div>
+              ))}
             </div>
 
             {/* Tags */}
@@ -424,6 +449,31 @@ export default function ProductPageClient({ slug }: Props) {
         isVisible={toast.isVisible}
         onClose={hideToast}
       />
+
+      {/* Sticky mobile Add to Cart bar */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 backdrop-blur-md border-t border-earth/10 px-4 py-3 shadow-2xl">
+        <div className="flex items-center gap-3 max-w-lg mx-auto">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold text-walnut truncate">{product.name}</p>
+            <p className="text-sm font-black text-terracotta">₹{(selectedVariant.price * quantity).toLocaleString()}</p>
+          </div>
+          <Button
+            className={`h-12 px-6 rounded-2xl font-bold text-sm gap-2 transition-all duration-300 ${
+              isAdding
+                ? "bg-sage text-white"
+                : "bg-terracotta hover:bg-terracotta/90 text-white shadow-lg shadow-terracotta/25"
+            }`}
+            onClick={handleAddToCart}
+            disabled={isAdding}
+          >
+            {isAdding ? (
+              <><Check className="h-4 w-4" /> Added!</>
+            ) : (
+              <><ShoppingBag className="h-4 w-4" /> Add to Cart</>
+            )}
+          </Button>
+        </div>
+      </div>
     </>
   );
 }

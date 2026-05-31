@@ -298,6 +298,7 @@ export const useCart = create<CartStore>()(
 
           if (existingItem) {
             return {
+              isOpen: true,
               items: state.items.map((item) =>
                 item.product.id === product.id && item.variant.id === variant.id
                   ? { ...item, quantity: item.quantity + quantity }
@@ -307,6 +308,7 @@ export const useCart = create<CartStore>()(
           }
 
           return {
+            isOpen: true,
             items: [...state.items, { product, variant, quantity }],
           };
         });
