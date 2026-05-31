@@ -2,13 +2,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
 import * as orderPersistence from '@/lib/persistence/orders';
 
-const razorpay = new Razorpay({
-  key_id:     process.env.RAZORPAY_KEY_ID!,
-  key_secret: process.env.RAZORPAY_KEY_SECRET!,
-});
-
 export async function POST(request: NextRequest) {
   try {
+    const keyId = process.env.RAZORPAY_KEY_ID?.trim();
+    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
+
+    if (!keyId || !keySecret) {
+      console.error('[Razorpay] Missing server credentials in environment');
+      return NextResponse.json(
+        { success: false, error: 'Razorpay is not configured on server' },
+        { status: 500 }
+      );
+    }
+
+    const razorpay = new Razorpay({
+      key_id: keyId,
+      key_secret: keySecret,
+    });
+
     const body = await request.json();
     const { amount, currency = 'INR', receipt, internalOrderId } = body;
 
@@ -43,7 +54,19 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('[Razorpay] create-order error:', error);
-    const message = error instanceof Error ? error.message : 'Failed to create order';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+
+    const maybeRzpError = error as {
+      statusCode?: number;
+      error?: { description?: string; code?: string };
+      message?: string;
+    };
+
+    const status = typeof maybeRzpError.statusCode === 'number' ? maybeRzpError.statusCode : 500;
+    const message =
+      maybeRzpError.error?.description ||
+      maybeRzpError.message ||
+      'Failed to create order';
+
+    return NextResponse.json({ success: false, error: message }, { status });
   }
 }
