@@ -34,6 +34,8 @@ export type StoredOrder = {
   paymentStatus: string;
   orderStatus: string;
   paymentMethod: string | null;
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
   createdAt: string;
   updatedAt: string;
   items: StoredOrderItem[];
@@ -326,14 +328,25 @@ export async function getOrdersByEmail(email: string) {
 
 export async function getOrderByRazorpayId(razorpayOrderId: string) {
   if (isDatabaseConfigured && db) {
-    const row = await db.query.orders.findFirst({
-      where: (ordersTable) => eq(ordersTable.razorpayOrderId, razorpayOrderId),
-      with: { items: true },
-    });
-    return { order: row ?? null, source: 'database' as const };
+    try {
+      // Use simple select instead of query builder with relations
+      const rows = await db.select().from(orders).where(eq(orders.razorpayOrderId, razorpayOrderId)).limit(1);
+      const order = rows[0] || null;
+      
+      if (order) {
+        // Fetch items separately
+        const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
+        return { order: { ...order, items }, source: 'database' as const };
+      }
+      
+      return { order: null, source: 'database' as const };
+    } catch (error) {
+      console.error('[Orders Persistence] DB query error:', error);
+      // Fall through to file-based lookup
+    }
   }
   const file = await loadFile();
-  const order = file.orders.find((o) => (o as any).razorpayOrderId === razorpayOrderId) ?? null;
+  const order = file.orders.find((o) => o.razorpayOrderId === razorpayOrderId) ?? null;
   return { order, source: 'file' as const };
 }
 
@@ -358,10 +371,10 @@ export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?
     console.warn(`[Orders] Order ${orderId} not found in file`);
     return false;
   }
-  (order as any).paymentStatus = 'completed';
-  (order as any).orderStatus = 'processing';
-  (order as any).razorpayOrderId = updates.razorpayOrderId;
-  (order as any).razorpayPaymentId = updates.razorpayPaymentId;
+  order.paymentStatus = 'completed';
+  order.orderStatus = 'processing';
+  order.razorpayOrderId = updates.razorpayOrderId;
+  order.razorpayPaymentId = updates.razorpayPaymentId;
   order.updatedAt = now();
   await saveFile(file);
   console.log(`[Orders] Successfully marked file order ${orderId} as paid`);
@@ -376,7 +389,7 @@ export async function setOrderRazorpayId(orderId: number, razorpayOrderId: strin
   const file = await loadFile();
   const order = file.orders.find((o) => o.id === orderId);
   if (!order) return false;
-  (order as any).razorpayOrderId = razorpayOrderId;
+  order.razorpayOrderId = razorpayOrderId;
   order.updatedAt = now();
   await saveFile(file);
   return true;

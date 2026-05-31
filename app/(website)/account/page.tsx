@@ -492,6 +492,11 @@ function AccountContent() {
                             </p>
                           </div>
                           <div className="flex items-center gap-3">
+                            {order.paymentStatus === 'pending' && (
+                              <Badge className="text-xs border px-2 py-0.5 font-medium bg-yellow-50 text-yellow-700 border-yellow-200">
+                                Payment Pending
+                              </Badge>
+                            )}
                             <Badge className={`text-xs border px-2 py-0.5 font-medium ${statusColor[order.orderStatus] ?? "bg-muted text-muted-foreground border-muted"}`}>
                               {statusLabel[order.orderStatus] ?? order.orderStatus}
                             </Badge>
