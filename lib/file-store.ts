@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "fs/promises";
 import path from "path";
 
 const LOCAL_DATA_DIR = path.join(process.cwd(), "data");
@@ -9,11 +9,15 @@ let resolvedDataDir: string | null = null;
 async function resolveDataDir() {
   if (resolvedDataDir) return resolvedDataDir;
 
-  const candidates = [LOCAL_DATA_DIR, TMP_DATA_DIR].filter(Boolean);
+  const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+  const candidates = isProduction ? [TMP_DATA_DIR] : [LOCAL_DATA_DIR, TMP_DATA_DIR].filter(Boolean);
 
   for (const candidate of candidates) {
     try {
       await mkdir(candidate, { recursive: true });
+      const probePath = path.join(candidate, `.write-test-${process.pid}-${Date.now()}`);
+      await writeFile(probePath, "ok", "utf-8");
+      await unlink(probePath).catch(() => {});
       resolvedDataDir = candidate;
       return candidate;
     } catch {
