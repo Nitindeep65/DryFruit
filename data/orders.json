@@ -1,6 +1,53 @@
 {
-  "nextId": 16,
+  "nextId": 17,
   "orders": [
+    {
+      "id": 16,
+      "orderNumber": "VN-0016",
+      "guestName": "Nitindeep Singh",
+      "guestEmail": "nitindeep65@gmail.com",
+      "guestPhone": "+917051419250",
+      "shippingAddress": {
+        "line1": "284/P KHOO WALI GALI EXT -1 TIRKUTA NAGAR JAMMU",
+        "city": "JAMMU",
+        "state": "Jammu & Kashmir",
+        "pincode": "180004",
+        "country": "India"
+      },
+      "subtotal": 99800,
+      "shippingCost": 0,
+      "discountAmount": 0,
+      "total": 99800,
+      "paymentStatus": "pending",
+      "orderStatus": "pending",
+      "paymentMethod": "razorpay",
+      "createdAt": "2026-05-31T10:31:19.975Z",
+      "updatedAt": "2026-05-31T10:31:19.975Z",
+      "items": [
+        {
+          "productName": "Kashmiri Mamra Almonds",
+          "productSlug": "kashmiri-mamra-almonds",
+          "quantity": 1,
+          "price": 59900,
+          "total": 59900,
+          "variantDetails": {
+            "weight": 250,
+            "weightUnit": "g"
+          }
+        },
+        {
+          "productName": "Kashmiri Wild Mountain Honey",
+          "productSlug": "kashmiri-wild-mountain-honey",
+          "quantity": 1,
+          "price": 39900,
+          "total": 39900,
+          "variantDetails": {
+            "weight": 250,
+            "weightUnit": "g"
+          }
+        }
+      ]
+    },
     {
       "id": 15,
       "orderNumber": "VN-0015",

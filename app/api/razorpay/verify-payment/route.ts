@@ -55,15 +55,16 @@ export async function POST(request: NextRequest) {
       }
 
       // Persist a minimal payment record (file-backed). In production, write to your orders/payments DB.
+      const amount = Number(payment.amount ?? order.amount ?? 0);
       await recordPayment({
         razorpayOrderId: razorpay_order_id,
         razorpayPaymentId: razorpay_payment_id,
-        amount: payment.amount || order.amount || 0,
+        amount,
         currency: (payment.currency || order.currency || 'INR') as string,
         status: payment.status,
         method: payment.method,
         email: payment.email || null,
-        name: payment.contact || null,
+        name: payment.contact != null ? String(payment.contact) : null,
         description: payment.description || null,
       });
 
