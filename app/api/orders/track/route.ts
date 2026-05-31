@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Calculate estimated delivery (3-5 business days from order date)
-    const orderDate = new Date(order.createdAt);
+    const orderDate = new Date(order.createdAt || new Date());
     const estimatedDelivery = new Date(orderDate);
     estimatedDelivery.setDate(estimatedDelivery.getDate() + 5); // 5 business days
 

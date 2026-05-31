@@ -7,7 +7,7 @@ import {
   User, Settings, Package, HelpCircle, LogOut, Edit3, Check,
   X, Phone, Mail, ChevronRight, Shield, Truck, RotateCcw,
   MessageCircle, FileText, Star, Lock, Bell, CreditCard,
-  MapPin, ChevronDown, ExternalLink,
+  MapPin, ChevronDown, ExternalLink, CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

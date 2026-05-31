@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     const monthMap: Record<string, { revenue: number; orders: number; customers: Set<string> }> = {};
     for (const m of monthNames) monthMap[m] = { revenue: 0, orders: 0, customers: new Set() };
     for (const o of orders) {
-      if (o.orderStatus === 'cancelled') continue;
+      if (o.orderStatus === 'cancelled' || !o.createdAt) continue;
       const month = monthNames[new Date(o.createdAt).getMonth()];
       monthMap[month].revenue += Math.round(o.total / 100);
       monthMap[month].orders += 1;

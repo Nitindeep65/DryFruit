@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
@@ -83,7 +83,7 @@ const statusConfig: Record<string, { label: string; color: string; icon: typeof 
 
 const statusFlow = ["pending", "processing", "shipped", "delivered"];
 
-export default function TrackOrderPage() {
+function TrackOrderContent() {
   const searchParams = useSearchParams();
   const [orderNumber, setOrderNumber] = useState("");
   const [loading, setLoading] = useState(false);
@@ -191,7 +191,7 @@ export default function TrackOrderPage() {
                 />
               </div>
               <Button
-                onClick={handleTrack}
+                onClick={() => handleTrack()}
                 disabled={loading}
                 className="bg-terracotta hover:bg-terracotta/90 h-12 px-8 text-sm font-semibold rounded-xl gap-2"
               >
@@ -490,5 +490,21 @@ export default function TrackOrderPage() {
         </div>
       )}
     </div>
+  );
+}
+
+
+export default function TrackOrderPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-cream/30 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-10 w-10 rounded-full border-2 border-terracotta/30 border-t-terracotta animate-spin" />
+          <p className="text-sm text-muted-foreground">Loading tracking page...</p>
+        </div>
+      </div>
+    }>
+      <TrackOrderContent />
+    </Suspense>
   );
 }
