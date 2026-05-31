@@ -106,9 +106,9 @@ export const products: Product[] = [
     goals: ["energy", "fitness", "heart-health", "kids"],
     images: ["https://images.unsplash.com/photo-1550367083-9fa5411cb303?w=800&q=80"],
     variants: [
-      { id: "cashews-250g", weight: 250, weightUnit: "g", grade: "premium", price: 1, compareAtPrice: 399, sku: "CAS-W240-250", inStock: true },
-      { id: "cashews-500g", weight: 500, weightUnit: "g", grade: "premium", price: 1, compareAtPrice: 749, sku: "CAS-W240-500", inStock: true },
-      { id: "cashews-1kg", weight: 1000, weightUnit: "g", grade: "export", price: 1, compareAtPrice: 1399, sku: "CAS-W240-1K", inStock: true },
+      { id: "cashews-250g", weight: 250, weightUnit: "g", grade: "premium", price: 3, compareAtPrice: 399, sku: "CAS-W240-250", inStock: true },
+      { id: "cashews-500g", weight: 500, weightUnit: "g", grade: "premium", price: 3, compareAtPrice: 749, sku: "CAS-W240-500", inStock: true },
+      { id: "cashews-1kg", weight: 1000, weightUnit: "g", grade: "export", price: 3, compareAtPrice: 1399, sku: "CAS-W240-1K", inStock: true },
     ],
     nutritionFacts: { servingSize: "30g", calories: 165, protein: 5, fats: 13, carbs: 9, fiber: 1 },
     ingredients: ["Whole Cashew Nuts (W240)"],
