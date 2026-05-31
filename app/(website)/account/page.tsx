@@ -99,13 +99,55 @@ function AccountContent() {
   const [orders, setOrders]           = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError]   = useState("");
+  const [refreshing, setRefreshing]     = useState(false);
+  const [lastRefresh, setLastRefresh]   = useState<Date | null>(null);
+  const [newOrdersCount, setNewOrdersCount] = useState(0);
 
   const isGoogleUser = user?.providerData?.[0]?.providerId === "google.com";
   const isPhoneUser  = user?.providerData?.[0]?.providerId === "phone";
 
+  // Manual refresh function
+  const refreshOrders = async () => {
+    if (!user?.email) return;
+    setRefreshing(true);
+    try {
+      const response = await fetch(`/api/orders/user?email=${encodeURIComponent(user.email)}`);
+      const data = await response.json();
+      if (data.success) {
+        const previousCount = orders.length;
+        setOrders(data.orders);
+        setOrdersError("");
+        setLastRefresh(new Date());
+        
+        // Check for new orders
+        if (data.orders.length > previousCount) {
+          setNewOrdersCount(data.orders.length - previousCount);
+          setTimeout(() => setNewOrdersCount(0), 5000); // Clear notification after 5 seconds
+        }
+      } else {
+        setOrdersError(data.error || "Failed to load orders");
+      }
+    } catch {
+      setOrdersError("Network error — please try again");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   useEffect(() => {
     if (!loading && !user) router.replace("/");
   }, [user, loading, router]);
+
+  // Auto-refresh orders when coming from checkout success
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('from') === 'checkout' && user?.email) {
+      // Small delay to ensure payment verification has completed
+      setTimeout(() => {
+        refreshOrders();
+      }, 2000);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (user) {
@@ -119,16 +161,36 @@ function AccountContent() {
   // Fetch real orders whenever the user is known and the orders tab is active
   useEffect(() => {
     if (!user?.email || activeTab !== "orders") return;
-    setOrdersLoading(true);
-    setOrdersError("");
-    fetch(`/api/orders/user?email=${encodeURIComponent(user.email)}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success) setOrders(data.orders);
-        else setOrdersError(data.error || "Failed to load orders");
-      })
-      .catch(() => setOrdersError("Network error — please try again"))
-      .finally(() => setOrdersLoading(false));
+    
+    const fetchOrders = () => {
+      setOrdersLoading(true);
+      setOrdersError("");
+      fetch(`/api/orders/user?email=${encodeURIComponent(user.email)}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.success) {
+            const previousCount = orders.length;
+            setOrders(data.orders);
+            setLastRefresh(new Date());
+            
+            // Check for new orders (only if we had orders before)
+            if (previousCount > 0 && data.orders.length > previousCount) {
+              setNewOrdersCount(data.orders.length - previousCount);
+              setTimeout(() => setNewOrdersCount(0), 5000);
+            }
+          } else {
+            setOrdersError(data.error || "Failed to load orders");
+          }
+        })
+        .catch(() => setOrdersError("Network error — please try again"))
+        .finally(() => setOrdersLoading(false));
+    };
+
+    fetchOrders();
+
+    // Set up polling for real-time updates every 10 seconds when on orders tab
+    const interval = setInterval(fetchOrders, 10000);
+    return () => clearInterval(interval);
   }, [user, activeTab]);
 
   const handleSave = async () => {
@@ -323,6 +385,54 @@ function AccountContent() {
             {/* Orders tab */}
             {activeTab === "orders" && (
               <div className="space-y-3">
+                {/* New orders notification */}
+                <AnimatePresence>
+                  {newOrdersCount > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                      className="bg-sage/10 border border-sage/25 rounded-xl px-4 py-3 flex items-center gap-3"
+                    >
+                      <div className="h-8 w-8 rounded-full bg-sage/15 flex items-center justify-center">
+                        <CheckCircle2 className="h-4 w-4 text-sage" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold text-sage">
+                          {newOrdersCount} new order{newOrdersCount !== 1 ? "s" : ""} found!
+                        </p>
+                        <p className="text-xs text-sage/70">Your recent orders are now visible</p>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Header with refresh button */}
+                <div className="flex items-center justify-between">
+                  <div>
+                    {!ordersLoading && !ordersError && orders.length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {orders.length} order{orders.length !== 1 ? "s" : ""} found
+                      </p>
+                    )}
+                    {lastRefresh && (
+                      <p className="text-[10px] text-muted-foreground/60">
+                        Last updated: {lastRefresh.toLocaleTimeString()}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={refreshOrders}
+                    disabled={refreshing}
+                    className="h-8 px-3 text-xs gap-1.5"
+                  >
+                    <RotateCcw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
+                    {refreshing ? "Refreshing..." : "Refresh"}
+                  </Button>
+                </div>
+
                 {ordersLoading && (
                   <div className="flex flex-col items-center justify-center py-16 gap-3">
                     <div className="h-8 w-8 rounded-full border-2 border-terracotta/30 border-t-terracotta animate-spin" />
@@ -331,8 +441,11 @@ function AccountContent() {
                 )}
 
                 {!ordersLoading && ordersError && (
-                  <div className="bg-red-50 border border-red-200 rounded-2xl px-5 py-4 text-sm text-red-600">
-                    {ordersError}
+                  <div className="bg-red-50 border border-red-200 rounded-2xl px-5 py-4 text-sm text-red-600 flex items-center justify-between">
+                    <span>{ordersError}</span>
+                    <Button variant="outline" size="sm" onClick={refreshOrders} className="h-8 px-3 text-xs">
+                      Retry
+                    </Button>
                   </div>
                 )}
 
@@ -343,21 +456,23 @@ function AccountContent() {
                     </div>
                     <p className="font-semibold text-walnut">No orders yet</p>
                     <p className="text-sm text-muted-foreground max-w-xs">
-                      Your orders will appear here once you place one.
+                      Your orders will appear here once you place one. Orders may take a few moments to appear after payment.
                     </p>
-                    <Link href="/shop">
-                      <Button className="bg-terracotta hover:bg-terracotta/90 h-10 rounded-xl gap-2 mt-2">
-                        Start Shopping <ChevronRight className="h-4 w-4" />
+                    <div className="flex gap-2 mt-2">
+                      <Button variant="outline" onClick={refreshOrders} className="h-10 rounded-xl gap-2">
+                        <RotateCcw className="h-4 w-4" /> Check Again
                       </Button>
-                    </Link>
+                      <Link href="/shop">
+                        <Button className="bg-terracotta hover:bg-terracotta/90 h-10 rounded-xl gap-2">
+                          Start Shopping <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
                 )}
 
                 {!ordersLoading && !ordersError && orders.length > 0 && (
                   <>
-                    <p className="text-xs text-muted-foreground pb-1">
-                      {orders.length} order{orders.length !== 1 ? "s" : ""} found
-                    </p>
                     {orders.map(order => (
                       <div key={order.id} className="bg-white rounded-2xl border border-earth/10 overflow-hidden">
                         <button
@@ -425,9 +540,11 @@ function AccountContent() {
                                 </div>
 
                                 <div className="flex gap-2 mt-4">
-                                  <Button variant="outline" className="flex-1 h-8 text-xs rounded-xl gap-1.5">
-                                    <Truck className="h-3.5 w-3.5" /> Track Order
-                                  </Button>
+                                  <Link href={`/track?order=${order.orderNumber}`} className="flex-1">
+                                    <Button variant="outline" className="w-full h-8 text-xs rounded-xl gap-1.5">
+                                      <Truck className="h-3.5 w-3.5" /> Track Order
+                                    </Button>
+                                  </Link>
                                   {order.orderStatus === "delivered" && (
                                     <Button variant="outline" className="flex-1 h-8 text-xs rounded-xl gap-1.5">
                                       <Star className="h-3.5 w-3.5" /> Rate & Review

@@ -21,6 +21,7 @@ const navLinks = [
   { href: "/shop", label: "Shop", hasDropdown: true },
   { href: "/gifting", label: "Gifting" },
   { href: "/nutrition", label: "Nutrition" },
+  { href: "/track", label: "Track Order" },
   { href: "/why-us", label: "Our Story" },
 ];
 

@@ -219,6 +219,8 @@ export async function createOrder(payload: {
   paymentMethod?: string | null;
   items: StoredOrderItem[];
 }) {
+  console.log(`[Orders] Creating order for ${payload.guestEmail} with total ${payload.total}`);
+  
   if (isDatabaseConfigured && db) {
     try {
       const [row] = await db.insert(orders).values({
@@ -239,6 +241,7 @@ export async function createOrder(payload: {
       }).returning();
 
       const order = row as unknown as StoredOrder & { id: number };
+      console.log(`[Orders] Created DB order ${order.id} with number ${order.orderNumber}`);
 
       // insert items
       for (const it of payload.items) {
@@ -287,6 +290,7 @@ export async function createOrder(payload: {
   };
   file.orders.unshift(newOrder);
   await saveFile(file);
+  console.log(`[Orders] Created file order ${id} with number ${orderNumber}`);
   return { order: newOrder, source: 'file' as const };
 }
 
@@ -306,8 +310,13 @@ export async function getOrdersByEmail(email: string) {
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   return { orders: list, source: 'file' as const };
 }
+
+export async function getOrderByRazorpayId(razorpayOrderId: string) {
   if (isDatabaseConfigured && db) {
-    const row = await db.query.orders.findFirst({ where: (orders) => eq(orders.razorpayOrderId, razorpayOrderId), with: { items: true } });
+    const row = await db.query.orders.findFirst({
+      where: (ordersTable) => eq(ordersTable.razorpayOrderId, razorpayOrderId),
+      with: { items: true },
+    });
     return { order: row ?? null, source: 'database' as const };
   }
   const file = await loadFile();
@@ -316,6 +325,8 @@ export async function getOrdersByEmail(email: string) {
 }
 
 export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?: string; razorpayPaymentId?: string }) {
+  console.log(`[Orders] Marking order ${orderId} as paid with Razorpay order ${updates.razorpayOrderId}`);
+  
   if (isDatabaseConfigured && db) {
     await db.update(orders).set({
       paymentStatus: 'completed',
@@ -324,18 +335,23 @@ export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?
       razorpayPaymentId: updates.razorpayPaymentId,
       updatedAt: new Date(),
     }).where(eq(orders.id, orderId));
+    console.log(`[Orders] Successfully marked DB order ${orderId} as paid`);
     return true;
   }
 
   const file = await loadFile();
   const order = file.orders.find((o) => o.id === orderId);
-  if (!order) return false;
+  if (!order) {
+    console.warn(`[Orders] Order ${orderId} not found in file`);
+    return false;
+  }
   (order as any).paymentStatus = 'completed';
   (order as any).orderStatus = 'processing';
   (order as any).razorpayOrderId = updates.razorpayOrderId;
   (order as any).razorpayPaymentId = updates.razorpayPaymentId;
   order.updatedAt = now();
   await saveFile(file);
+  console.log(`[Orders] Successfully marked file order ${orderId} as paid`);
   return true;
 }
 

@@ -692,18 +692,29 @@ function SuccessScreen({ orderNumber, total, items }: {
             Estimated delivery in <strong className="text-walnut ml-1">3–5 business days</strong>
           </div>
 
+          <div className="bg-sage/8 border border-sage/20 rounded-xl px-4 py-3 text-sm text-sage mb-6 flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>Your order will appear in your account within a few minutes. <Link href="/account?tab=orders&from=checkout" className="underline font-medium hover:text-sage/80">View orders →</Link></span>
+          </div>
+
           <div className="flex gap-3">
-            <Link href="/" className="flex-1">
-              <Button variant="outline" className="w-full h-11 rounded-xl border-earth/20">
-                Back to Home
+            <Link href="/account?tab=orders&from=checkout" className="flex-1">
+              <Button variant="outline" className="w-full h-11 rounded-xl border-earth/20 gap-2">
+                <User className="h-4 w-4" /> View in Account
               </Button>
             </Link>
-            <Link href="/shop" className="flex-1">
-              <Button className="w-full bg-terracotta hover:bg-terracotta/90 h-11 rounded-xl gap-2">
-                Shop More <ArrowLeft className="h-4 w-4 rotate-180" />
+            <Link href={`/track?order=${orderNumber}`} className="flex-1">
+              <Button className="w-full bg-sage hover:bg-sage/90 h-11 rounded-xl gap-2">
+                Track Order <Truck className="h-4 w-4" />
               </Button>
             </Link>
           </div>
+          
+          <Link href="/shop" className="mt-3">
+            <Button variant="ghost" className="w-full h-11 rounded-xl gap-2 text-muted-foreground hover:text-walnut">
+              Continue Shopping <ArrowLeft className="h-4 w-4 rotate-180" />
+            </Button>
+          </Link>
         </motion.div>
       </div>
     </div>
@@ -726,7 +737,8 @@ function CheckoutPage() {
   }>(null);
   const [giftMessage, setGiftMessage] = useState("");
   const [giftWrap, setGiftWrap]     = useState(false);
-  const [orderNumber]               = useState(() => `DF${Date.now().toString().slice(-8)}`);
+  const [orderNumber, setOrderNumber] = useState(() => `DF${Date.now().toString().slice(-8)}`);
+  const [actualOrderNumber, setActualOrderNumber] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -832,6 +844,7 @@ function CheckoutPage() {
 
       const internalOrderId = createData.orderId;
       const receipt = createData.orderNumber || orderNumber;
+      setActualOrderNumber(createData.orderNumber || orderNumber); // Store the real order number
 
       // 2) Open Razorpay for the created internal order (amount already in paise)
       const result = await pay({
@@ -914,7 +927,7 @@ function CheckoutPage() {
     );
   }
 
-  if (step === "success") return <SuccessScreen orderNumber={orderNumber} total={total} items={items} />;
+  if (step === "success") return <SuccessScreen orderNumber={actualOrderNumber || orderNumber} total={total} items={items} />;
 
   return (
     <div className="min-h-screen bg-[#FAF8F5]">

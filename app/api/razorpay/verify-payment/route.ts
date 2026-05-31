@@ -86,12 +86,16 @@ export async function POST(request: NextRequest) {
 
       // If we have an internal order linked to this razorpay order, mark it paid
       try {
-        const found = await orderPersistence.getOrderByRazorpayOrderId(razorpay_order_id);
+        const found = await orderPersistence.getOrderByRazorpayId(razorpay_order_id);
         if (found?.order && (found as any).order.id) {
+          console.log(`[Orders] Marking order ${(found as any).order.id} as paid for Razorpay order ${razorpay_order_id}`);
           await orderPersistence.markOrderPaid((found as any).order.id, {
             razorpayOrderId: razorpay_order_id,
             razorpayPaymentId: razorpay_payment_id,
           });
+          console.log(`[Orders] Successfully marked order ${(found as any).order.id} as paid`);
+        } else {
+          console.warn(`[Orders] No internal order found for Razorpay order ${razorpay_order_id}`);
         }
       } catch (e) {
         console.warn('[Orders] failed to mark order paid:', e);
