@@ -10,17 +10,18 @@ import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/lib/store";
 import type { CartItem } from "@/lib/store";
 import { useAuth } from "@/lib/auth-context";
+import { useRazorpay } from "@/lib/use-razorpay";
 import {
   Truck, CreditCard, MapPin, Check, ChevronRight, Shield,
   Tag, Gift, Package, Phone, Mail, User, Home, Building2,
   Smartphone, Banknote, Lock, ArrowLeft, Sparkles, Clock,
-  CheckCircle2, X, Info, Edit2
+  CheckCircle2, X, Info, Edit2, Loader2,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Step = "shipping" | "payment" | "review" | "success";
-type PaymentMethod = "card" | "upi" | "cod" | "netbanking";
+type PaymentMethod = "card" | "upi" | "netbanking";
 
 interface ShippingForm {
   firstName: string; lastName: string; email: string; phone: string;
@@ -164,10 +165,9 @@ function ShippingStep({ form, setForm, errors, onNext, states }: {
 // ─── Payment Step ─────────────────────────────────────────────────────────────
 
 const PAYMENT_METHODS = [
-  { id: "upi",        label: "UPI",                  sub: "GPay, PhonePe, Paytm, BHIM", icon: Smartphone },
-  { id: "card",       label: "Credit / Debit Card",  sub: "Visa, Mastercard, RuPay",    icon: CreditCard },
-  { id: "cod",        label: "Cash on Delivery",     sub: "Pay when your order arrives", icon: Banknote   },
-  { id: "netbanking", label: "Net Banking",           sub: "All major Indian banks",      icon: Building2  },
+  { id: "upi",        label: "UPI",                 sub: "GPay, PhonePe, Paytm, BHIM", icon: Smartphone },
+  { id: "card",       label: "Credit / Debit Card", sub: "Visa, Mastercard, RuPay",    icon: CreditCard },
+  { id: "netbanking", label: "Net Banking",        sub: "All major Indian banks",      icon: Building2  },
 ] as const;
 
 function PaymentStep({ form, setForm, errors, onNext, onBack, formatCard, formatExpiry, total }: {
@@ -267,17 +267,7 @@ function PaymentStep({ form, setForm, errors, onNext, onBack, formatCard, format
             </motion.div>
           )}
 
-          {/* COD info */}
-          {form.method === "cod" && (
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-              className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800 flex items-start gap-2.5">
-              <Info className="h-4 w-4 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">Cash on Delivery</p>
-                <p className="text-xs mt-0.5 text-amber-700">Keep exact change ready. Our delivery partner will collect ₹{total.toLocaleString()} at your door.</p>
-              </div>
-            </motion.div>
-          )}
+          {/* (Cash on Delivery removed) */}
 
           {/* Net banking info */}
           {form.method === "netbanking" && (
@@ -330,7 +320,7 @@ function inputCls(error?: string) {
 
 // ─── Review Step ───────────────────────────────────────────────────────────────
 
-function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping, onEditPayment }: {
+function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping, onEditPayment, isProcessing, paymentError }: {
   shipping: ShippingForm;
   payment: PaymentForm;
   onBack: () => void;
@@ -338,9 +328,13 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
   total: number;
   onEditShipping: () => void;
   onEditPayment: () => void;
+  isProcessing: boolean;
+  paymentError: string;
 }) {
   const methodLabel: Record<string, string> = {
-    upi: "UPI", card: "Credit / Debit Card", cod: "Cash on Delivery", netbanking: "Net Banking"
+    upi: "UPI",
+    card: "Credit / Debit Card",
+    netbanking: "Net Banking",
   };
   return (
     <div className="space-y-4">
@@ -398,11 +392,24 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
         <Button variant="outline" onClick={onBack} className="flex-1 h-12 rounded-xl border-earth/20 gap-2 text-sm">
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>
-        <Button onClick={onPlace}
-          className="flex-[2] bg-terracotta hover:bg-terracotta/90 h-12 text-base font-semibold rounded-xl gap-2 shadow-md hover:shadow-lg transition-all">
-          Place Order · ₹{total.toLocaleString()} <Sparkles className="h-4 w-4" />
+        <Button onClick={onPlace} disabled={isProcessing}
+          className="flex-[2] bg-terracotta hover:bg-terracotta/90 h-12 text-base font-semibold rounded-xl gap-2 shadow-md hover:shadow-lg transition-all disabled:opacity-70">
+          {isProcessing ? (
+            <><Loader2 className="h-4 w-4 animate-spin" /> Processing…</>
+          ) : (
+            <>Pay ₹{total.toLocaleString()} <Sparkles className="h-4 w-4" /></>
+          )}
         </Button>
       </div>
+      {paymentError && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
+          className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700"
+        >
+          <X className="h-4 w-4 shrink-0 mt-0.5" />
+          <p>{paymentError}</p>
+        </motion.div>
+      )}
     </div>
   );
 }
@@ -875,6 +882,7 @@ function SuccessScreen({ orderNumber, total, items }: {
 function CheckoutPage() {
   const { user, loading, openAuth } = useAuth();
   const { items, getTotalPrice, clearCart } = useCart();
+  const { pay } = useRazorpay();
 
   const [step, setStep]           = useState<Step>("shipping");
   const [couponCode, setCouponCode] = useState("");
@@ -886,6 +894,8 @@ function CheckoutPage() {
   const [giftMessage, setGiftMessage] = useState("");
   const [giftWrap, setGiftWrap]     = useState(false);
   const [orderNumber]               = useState(() => `DF${Date.now().toString().slice(-8)}`);
+  const [paymentError, setPaymentError] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const [shipping, setShippingForm] = useState<ShippingForm>({
     firstName: "", lastName: "", email: "", phone: "",
@@ -956,7 +966,82 @@ function CheckoutPage() {
 
   const handleShippingNext = () => { if (validateShipping()) setStep("payment"); };
   const handlePaymentNext  = () => { if (validatePayment())  setStep("review");  };
-  const handlePlaceOrder   = () => { clearCart(); setStep("success"); };
+
+  // ── Real Razorpay payment ─────────────────────────────────────────────────
+  const handlePlaceOrder = async () => {
+    setPaymentError("");
+    setIsProcessing(true);
+
+    // 1) Create internal order record (amounts in paise)
+    try {
+      const itemsPayload = items.map((it) => ({
+        productName: it.product.name,
+        productSlug: it.product.slug,
+        quantity: it.quantity,
+        price: Math.round(it.variant.price * 100),
+        total: Math.round(it.variant.price * 100) * it.quantity,
+        variantDetails: { weight: it.variant.weight, weightUnit: it.variant.weightUnit },
+      }));
+
+      const createRes = await fetch('/api/orders/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guestName: `${shipping.firstName} ${shipping.lastName}`.trim(),
+          guestEmail: shipping.email,
+          guestPhone: `+91${shipping.phone.replace(/\D/g, "").slice(-10)}`,
+          shippingAddress: {
+            line1: shipping.address,
+            line2: shipping.landmark || undefined,
+            city: shipping.city,
+            state: shipping.state,
+            pincode: shipping.pincode,
+            country: 'India',
+          },
+          subtotal: Math.round(subtotal * 100),
+          shippingCost: Math.round(shippingFee * 100),
+          total: Math.round(total * 100),
+          paymentMethod: payment.method,
+          items: itemsPayload,
+        }),
+      });
+      const createData = await createRes.json();
+      if (!createRes.ok || !createData.success) {
+        setIsProcessing(false);
+        setPaymentError(createData.error || 'Failed to create order');
+        return;
+      }
+
+      const internalOrderId = createData.orderId;
+      const receipt = createData.orderNumber || orderNumber;
+
+      // 2) Open Razorpay for the created internal order (amount already in paise)
+      const result = await pay({
+        amount:        createData.total, // already in paise
+        receipt:       receipt,
+        internalOrderId: internalOrderId,
+        customerName:  `${shipping.firstName} ${shipping.lastName}`.trim(),
+        customerEmail: shipping.email,
+        customerPhone: `+91${shipping.phone.replace(/\D/g, "").slice(-10)}`,
+        description:   `ValleyNuts order — ${totalItems} item${totalItems !== 1 ? "s" : ""}`,
+      });
+
+      setIsProcessing(false);
+
+      if (result.success) {
+        clearCart();
+        setStep("success");
+      } else {
+        setPaymentError(result.error || "Payment failed. Please try again.");
+      }
+      return;
+    } catch (err) {
+      console.error('Place order error:', err);
+      setIsProcessing(false);
+      setPaymentError('Network error while creating order.');
+      return;
+    }
+  };
 
   const formatCard = (v: string) =>
     v.replace(/\D/g,"").slice(0,16).replace(/(.{4})/g,"$1 ").trim();
@@ -1089,7 +1174,7 @@ function CheckoutPage() {
               )}
               {step === "review" && (
                 <motion.div key="review" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.2 }}>
-                  <ReviewStep shipping={shipping} payment={payment} onBack={() => setStep("payment")} onPlace={handlePlaceOrder} total={total} onEditShipping={() => setStep("shipping")} onEditPayment={() => setStep("payment")} />
+                  <ReviewStep shipping={shipping} payment={payment} onBack={() => setStep("payment")} onPlace={handlePlaceOrder} total={total} onEditShipping={() => setStep("shipping")} onEditPayment={() => setStep("payment")} isProcessing={isProcessing} paymentError={paymentError} />
                 </motion.div>
               )}
             </AnimatePresence>

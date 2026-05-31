@@ -97,10 +97,10 @@ function defaultOrders(): OrdersFile {
         109900, 4900, 114800, "processing", "completed", "Card", "2024-01-15T08:00:00.000Z"),
       mk(3, "VN-0003", "Amit Kumar", "amit@email.com", "+91 98765 43212", "Bangalore", "Karnataka", "560001",
         [{ id: 4, productName: "Trail Mix 250g", productSlug: "trail-mix", quantity: 3, price: 29900, total: 89700 }],
-        89700, 4900, 94600, "shipped", "pending", "COD", "2024-01-14T12:00:00.000Z"),
+        89700, 4900, 94600, "shipped", "pending", "UPI", "2024-01-14T12:00:00.000Z"),
       mk(4, "VN-0004", "Sneha Gupta", "sneha@email.com", "+91 98765 43213", "Pune", "Maharashtra", "411001",
         [{ id: 5, productName: "Gift Box Premium", productSlug: "gift-box", quantity: 2, price: 149900, total: 299800 }],
-        299800, 0, 299800, "pending", "pending", "COD", "2024-01-14T09:00:00.000Z"),
+        299800, 0, 299800, "pending", "pending", "UPI", "2024-01-14T09:00:00.000Z"),
       mk(5, "VN-0005", "Vikram Singh", "vikram@email.com", "+91 98765 43214", "Jaipur", "Rajasthan", "302001",
         [{ id: 6, productName: "Cashews Premium 500g", productSlug: "cashews", quantity: 2, price: 54900, total: 109800 },
           { id: 7, productName: "Dates Medjool 500g", productSlug: "dates", quantity: 1, price: 39900, total: 39900 }],
@@ -203,6 +203,135 @@ export async function deleteOrder(orderId: number) {
   const before = file.orders.length;
   file.orders = file.orders.filter((o) => o.id !== orderId);
   if (file.orders.length === before) return false;
+  await saveFile(file);
+  return true;
+}
+
+// Create a new order (DB if configured, otherwise file-backed)
+export async function createOrder(payload: {
+  guestName?: string | null;
+  guestEmail?: string | null;
+  guestPhone?: string | null;
+  shippingAddress: StoredOrder['shippingAddress'];
+  subtotal: number;
+  shippingCost: number;
+  total: number;
+  paymentMethod?: string | null;
+  items: StoredOrderItem[];
+}) {
+  if (isDatabaseConfigured && db) {
+    try {
+      const [row] = await db.insert(orders).values({
+        orderNumber: `VN-${Date.now()}`,
+        guestName: payload.guestName ?? null,
+        guestEmail: payload.guestEmail ?? null,
+        guestPhone: payload.guestPhone ?? null,
+        shippingAddress: payload.shippingAddress,
+        subtotal: payload.subtotal,
+        shippingCost: payload.shippingCost,
+        discountAmount: 0,
+        total: payload.total,
+        paymentStatus: 'pending',
+        orderStatus: 'pending',
+        paymentMethod: payload.paymentMethod ?? null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }).returning();
+
+      const order = row as unknown as StoredOrder & { id: number };
+
+      // insert items
+      for (const it of payload.items) {
+        await db.insert(orderItems).values({
+          orderId: order.id,
+          productId: null,
+          variantId: null,
+          productName: it.productName,
+          productSlug: it.productSlug,
+          variantDetails: it.variantDetails ?? null,
+          quantity: it.quantity,
+          price: it.price,
+          total: it.total,
+          createdAt: new Date(),
+        });
+      }
+
+      return { order: { ...order, items: payload.items }, source: 'database' as const };
+    } catch (err) {
+      console.warn('[Orders] DB insert failed, falling back to file persistence:', err);
+      // fall through to file-backed creation
+    }
+  }
+
+  const file = await loadFile();
+  const id = file.nextId++;
+  const orderNumber = `VN-${String(id).padStart(4, '0')}`;
+  const nowTs = now();
+  const newOrder: StoredOrder = {
+    id,
+    orderNumber,
+    guestName: payload.guestName ?? null,
+    guestEmail: payload.guestEmail ?? null,
+    guestPhone: payload.guestPhone ?? null,
+    shippingAddress: payload.shippingAddress,
+    subtotal: payload.subtotal,
+    shippingCost: payload.shippingCost,
+    discountAmount: 0,
+    total: payload.total,
+    paymentStatus: 'pending',
+    orderStatus: 'pending',
+    paymentMethod: payload.paymentMethod ?? null,
+    createdAt: nowTs,
+    updatedAt: nowTs,
+    items: payload.items,
+  };
+  file.orders.unshift(newOrder);
+  await saveFile(file);
+  return { order: newOrder, source: 'file' as const };
+}
+
+export async function getOrderByRazorpayOrderId(razorpayOrderId: string) {
+  if (isDatabaseConfigured && db) {
+    const row = await db.query.orders.findFirst({ where: (orders) => eq(orders.razorpayOrderId, razorpayOrderId), with: { items: true } });
+    return { order: row ?? null, source: 'database' as const };
+  }
+  const file = await loadFile();
+  const order = file.orders.find((o) => (o as any).razorpayOrderId === razorpayOrderId) ?? null;
+  return { order, source: 'file' as const };
+}
+
+export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?: string; razorpayPaymentId?: string }) {
+  if (isDatabaseConfigured && db) {
+    await db.update(orders).set({
+      paymentStatus: 'completed',
+      razorpayOrderId: updates.razorpayOrderId,
+      razorpayPaymentId: updates.razorpayPaymentId,
+      updatedAt: new Date(),
+    }).where(eq(orders.id, orderId));
+    return true;
+  }
+
+  const file = await loadFile();
+  const order = file.orders.find((o) => o.id === orderId);
+  if (!order) return false;
+  (order as any).paymentStatus = 'completed';
+  (order as any).razorpayOrderId = updates.razorpayOrderId;
+  (order as any).razorpayPaymentId = updates.razorpayPaymentId;
+  order.updatedAt = now();
+  await saveFile(file);
+  return true;
+}
+
+export async function setOrderRazorpayId(orderId: number, razorpayOrderId: string) {
+  if (isDatabaseConfigured && db) {
+    await db.update(orders).set({ razorpayOrderId, updatedAt: new Date() }).where(eq(orders.id, orderId));
+    return true;
+  }
+  const file = await loadFile();
+  const order = file.orders.find((o) => o.id === orderId);
+  if (!order) return false;
+  (order as any).razorpayOrderId = razorpayOrderId;
+  order.updatedAt = now();
   await saveFile(file);
   return true;
 }

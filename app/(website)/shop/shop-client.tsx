@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
 import { ProductCard } from "@/components/product-card";
 import { categories, goals, Category, Goal } from "@/lib/data";
 import { useProductStore } from "@/lib/store";
@@ -36,6 +37,8 @@ import {
   Award,
   Star,
   MapPin,
+  PackageX,
+  Leaf,
 } from "lucide-react";
 
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -287,6 +290,7 @@ function ProductRow({ product }: { product: Product }) {
   const { addItem } = useCart();
   const { toast, showToast, hideToast } = useToast();
   const [adding, setAdding] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
 
   const variant = product.variants[0];
   const discount = variant.compareAtPrice
@@ -305,17 +309,34 @@ function ProductRow({ product }: { product: Product }) {
 
   return (
     <>
+      <motion.div
+        whileHover={{ y: -2, boxShadow: "0 10px 40px -10px rgba(0,0,0,0.1)" }}
+        onHoverStart={() => setIsHovered(true)}
+        onHoverEnd={() => setIsHovered(false)}
+        transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] as const }}
+      >
       <Link
         href={`/product/${product.slug}`}
-        className="group flex gap-4 sm:gap-6 bg-white rounded-2xl border border-earth/10 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 overflow-hidden p-3 sm:p-4"
+        className="group flex gap-4 sm:gap-6 bg-white rounded-2xl border border-earth/10 shadow-sm overflow-hidden p-3 sm:p-4"
       >
         {/* Image */}
         <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden shrink-0">
-          <ProductImagePlaceholder category={product.category} />
+          <motion.div 
+            className="w-full h-full"
+            animate={{ scale: isHovered ? 1.05 : 1 }}
+            transition={{ duration: 0.4 }}
+          >
+            <ProductImagePlaceholder category={product.category} />
+          </motion.div>
           {discount > 0 && (
-            <span className="absolute top-1.5 left-1.5 bg-terracotta text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+            <motion.span 
+              className="absolute top-1.5 left-1.5 bg-terracotta text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.2 }}
+            >
               -{discount}%
-            </span>
+            </motion.span>
           )}
         </div>
 
@@ -325,19 +346,34 @@ function ProductRow({ product }: { product: Product }) {
             {/* Badges row */}
             <div className="flex flex-wrap gap-1.5 mb-1.5">
               {product.origin?.toLowerCase().includes("kashmir") && (
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                <motion.span 
+                  className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full"
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.1 }}
+                >
                   🏔️ Kashmir
-                </span>
+                </motion.span>
               )}
               {product.isBestseller && (
-                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                <motion.span 
+                  className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full"
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.15 }}
+                >
                   🔥 Bestseller
-                </span>
+                </motion.span>
               )}
               {product.isNew && (
-                <span className="text-[10px] font-bold text-sage bg-sage/10 border border-sage/30 px-2 py-0.5 rounded-full">
+                <motion.span 
+                  className="text-[10px] font-bold text-sage bg-sage/10 border border-sage/30 px-2 py-0.5 rounded-full"
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2 }}
+                >
                   ✨ New
-                </span>
+                </motion.span>
               )}
             </div>
 
@@ -375,15 +411,18 @@ function ProductRow({ product }: { product: Product }) {
               </div>
               <span className="text-[11px] text-earth font-medium">₹{pricePer100g}/100g</span>
             </div>
-            <button
+            <motion.button
               onClick={handleAdd}
-              className="flex items-center gap-1.5 bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl shadow-sm hover:shadow-md transition-all"
+              className="flex items-center gap-1.5 bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl shadow-sm transition-all"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
             >
               {adding ? <Check className="h-4 w-4" /> : <><ShoppingBag className="h-3.5 w-3.5" /> Add</>}
-            </button>
+            </motion.button>
           </div>
         </div>
       </Link>
+      </motion.div>
 
       <Toast message={toast.message} type={toast.type} isVisible={toast.isVisible} onClose={hideToast} />
     </>
@@ -757,37 +796,95 @@ export default function ShopClient() {
             </div>
 
             {/* Products */}
-            {filteredProducts.length > 0 ? (
-              viewMode === "grid" ? (
-                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-3 sm:gap-4">
-                  {filteredProducts.map((product) => (
-                    <ProductCard key={product.id} product={product} />
-                  ))}
-                </div>
+            <AnimatePresence mode="wait">
+              {filteredProducts.length > 0 ? (
+                viewMode === "grid" ? (
+                  <motion.div 
+                    className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-3 sm:gap-4"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {filteredProducts.map((product, index) => (
+                      <motion.div
+                        key={product.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ 
+                          duration: 0.4, 
+                          delay: index * 0.05,
+                          ease: [0.25, 0.46, 0.45, 0.94] as const
+                        }}
+                      >
+                        <ProductCard product={product} />
+                      </motion.div>
+                    ))}
+                  </motion.div>
+                ) : (
+                  <motion.div 
+                    className="flex flex-col gap-3"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {filteredProducts.map((product, index) => (
+                      <motion.div
+                        key={product.id}
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ 
+                          duration: 0.3, 
+                          delay: index * 0.04,
+                          ease: [0.25, 0.46, 0.45, 0.94] as const
+                        }}
+                      >
+                        <ProductRow product={product} />
+                      </motion.div>
+                    ))}
+                  </motion.div>
+                )
               ) : (
-                <div className="flex flex-col gap-3">
-                  {filteredProducts.map((product) => (
-                    <ProductRow key={product.id} product={product} />
-                  ))}
-                </div>
-              )
-            ) : (
-              /* Empty state */
-              <div className="flex flex-col items-center justify-center py-24 text-center">
-                <div className="text-6xl mb-4">🌰</div>
-                <h3 className="text-xl font-bold text-walnut mb-2">No products found</h3>
-                <p className="text-muted-foreground text-sm mb-6 max-w-xs leading-relaxed">
-                  Try a different search term or remove some filters.
-                </p>
-                <button
-                  onClick={clearFilters}
-                  className="flex items-center gap-2 bg-terracotta hover:bg-terracotta/90 text-white px-6 py-2.5 rounded-xl font-semibold text-sm shadow-md transition-all"
+                /* Enhanced Empty state */
+                <motion.div 
+                  className="flex flex-col items-center justify-center py-24 text-center"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.3 }}
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Clear all filters
-                </button>
-              </div>
-            )}
+                  <motion.div 
+                    className="relative mb-6"
+                    animate={{ y: [0, -8, 0] }}
+                    transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                  >
+                    <div className="w-24 h-24 rounded-full bg-gradient-to-br from-amber-100 to-orange-50 flex items-center justify-center shadow-lg border border-amber-200">
+                      <PackageX className="h-10 w-10 text-amber-600" />
+                    </div>
+                    <motion.div
+                      className="absolute -top-1 -right-1 w-8 h-8 rounded-full bg-terracotta flex items-center justify-center"
+                      animate={{ scale: [1, 1.1, 1] }}
+                      transition={{ duration: 2, repeat: Infinity }}
+                    >
+                      <Leaf className="h-4 w-4 text-white" />
+                    </motion.div>
+                  </motion.div>
+                  <h3 className="text-xl font-bold text-walnut mb-2">No products found</h3>
+                  <p className="text-muted-foreground text-sm mb-6 max-w-xs leading-relaxed">
+                    Try a different search term or remove some filters to discover our premium dry fruits.
+                  </p>
+                  <motion.button
+                    onClick={clearFilters}
+                    className="flex items-center gap-2 bg-terracotta hover:bg-terracotta/90 text-white px-6 py-2.5 rounded-xl font-semibold text-sm shadow-md transition-all"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Clear all filters
+                  </motion.button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

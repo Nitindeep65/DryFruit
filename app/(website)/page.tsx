@@ -27,7 +27,12 @@ const organizationSchema = {
   url: "https://www.valleynuts.shop",
   logo: "https://www.valleynuts.shop/logo.png",
   description:
-    "Premium lab-tested dry fruits sourced directly from Kashmir. Almonds, walnuts, cashews, dates & more.",
+    "Authentic Kashmiri dry fruits — Mamra almonds, walnuts, saffron & apricots — sourced directly from farms across Jammu & Kashmir. Lab-tested, FSSAI certified.",
+  address: {
+    "@type": "PostalAddress",
+    addressRegion: "Jammu & Kashmir",
+    addressCountry: "IN",
+  },
   contactPoint: {
     "@type": "ContactPoint",
     telephone: "+91-98765-43210",
@@ -702,23 +707,43 @@ export default function Home() {
       </section>
 
       {/* Stats Counter */}
-      <section className="py-14 sm:py-16 bg-walnut text-white overflow-hidden relative">
+      <section className="relative bg-walnut text-white overflow-hidden">
+        {/* Top separator line */}
+        <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-terracotta/40 to-transparent" />
+        {/* Bottom separator line */}
+        <div className="absolute bottom-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+
+        {/* Ambient glows */}
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute -top-20 -right-20 w-64 h-64 bg-terracotta/10 rounded-full blur-3xl" />
-          <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-gold/8 rounded-full blur-3xl" />
+          <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-80 h-80 bg-terracotta/8 rounded-full blur-3xl" />
+          <div className="absolute top-1/2 right-1/4 -translate-y-1/2 w-80 h-80 bg-gold/6 rounded-full blur-3xl" />
         </div>
+
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-white/10">
+          <div className="grid grid-cols-2 lg:grid-cols-4">
             {[
-              { value: "50K+",   label: "Happy Customers",    sub: "Across India" },
-              { value: "100%",   label: "Natural & Pure",      sub: "No additives ever" },
-              { value: "4.9★",   label: "Average Rating",      sub: "Verified reviews" },
-              { value: "48h",    label: "Delivery",            sub: "Pan India shipping" },
+              { value: "50K+", label: "Happy Customers", sub: "Across India", icon: "👥" },
+              { value: "100%", label: "Natural & Pure",   sub: "No additives ever", icon: "🌿" },
+              { value: "4.9★", label: "Average Rating",   sub: "Verified reviews", icon: "⭐" },
+              { value: "48h",  label: "Delivery",         sub: "Pan India shipping", icon: "🚚" },
             ].map((stat, idx) => (
-              <div key={idx} className="px-4 sm:px-8 py-6 sm:py-8 text-center first:pl-0 last:pr-0">
-                <p className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-terracotta leading-none mb-1.5 tracking-tight">{stat.value}</p>
-                <p className="text-white font-semibold text-sm sm:text-base mb-0.5">{stat.label}</p>
-                <p className="text-white/40 text-[11px] sm:text-xs">{stat.sub}</p>
+              <div
+                key={idx}
+                className="relative group px-6 sm:px-10 py-10 sm:py-12 text-center border-r border-white/8 last:border-r-0 [&:nth-child(2)]:border-r-white/8 [&:nth-child(1)]:border-r-white/8 max-lg:[&:nth-child(2)]:border-r-0 max-lg:[&:nth-child(3)]:border-t max-lg:[&:nth-child(3)]:border-t-white/8 max-lg:[&:nth-child(4)]:border-t max-lg:[&:nth-child(4)]:border-t-white/8"
+              >
+                {/* Hover shimmer */}
+                <div className="absolute inset-0 bg-gradient-to-b from-terracotta/0 to-terracotta/0 group-hover:from-terracotta/5 group-hover:to-transparent transition-all duration-500 pointer-events-none" />
+
+                {/* Icon pill */}
+                <div className="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-white/6 border border-white/10 mb-4 text-xl group-hover:bg-terracotta/15 group-hover:border-terracotta/30 transition-all duration-300">
+                  {stat.icon}
+                </div>
+
+                <p className="text-4xl sm:text-5xl lg:text-6xl font-black text-terracotta leading-none mb-2 tracking-tight tabular-nums">
+                  {stat.value}
+                </p>
+                <p className="text-white font-semibold text-sm sm:text-base mb-1">{stat.label}</p>
+                <p className="text-white/35 text-[11px] sm:text-xs tracking-wide">{stat.sub}</p>
               </div>
             ))}
           </div>
@@ -726,56 +751,61 @@ export default function Home() {
       </section>
 
       {/* Quality Certifications */}
-      <section className="py-16 sm:py-20 lg:py-28 bg-walnut relative overflow-hidden">
-        {/* Layered background */}
+      <section className="py-20 sm:py-24 lg:py-32 bg-walnut relative overflow-hidden">
+        {/* Rich layered background */}
         <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-terracotta/10 rounded-full blur-3xl" />
-          <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-gold/8 rounded-full blur-3xl" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(180,90,40,0.12)_0%,_transparent_60%)]" />
+          <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-terracotta/8 rounded-full blur-[100px]" />
+          <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-gold/6 rounded-full blur-[100px]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_70%_20%,_rgba(180,90,40,0.1)_0%,_transparent_70%)]" />
+          {/* Subtle grid texture */}
+          <div className="absolute inset-0 opacity-[0.025]" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)", backgroundSize: "60px 60px" }} />
         </div>
 
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid lg:grid-cols-2 gap-14 lg:gap-24 items-center">
+          <div className="grid lg:grid-cols-2 gap-16 lg:gap-20 xl:gap-28 items-center">
 
             {/* Left — content */}
             <div>
               {/* Eyebrow */}
-              <div className="flex items-center gap-3 mb-6">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-px w-6 bg-gold/60" />
-                  <span className="h-px w-3 bg-gold/30" />
-                </div>
-                <span className="text-gold/80 text-xs font-bold tracking-[0.2em] uppercase">Certified Quality</span>
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-gold/10 border border-gold/20 mb-8">
+                <span className="h-1.5 w-1.5 rounded-full bg-gold animate-pulse" />
+                <span className="text-gold text-[11px] font-bold tracking-[0.18em] uppercase">Certifying Quality</span>
               </div>
 
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white leading-[1.1] mb-6">
-                Every Batch<br className="hidden sm:block" /> Tested.
-                <span className="block text-terracotta mt-2">Every Standard Met.</span>
+              <h2 className="text-4xl sm:text-5xl lg:text-[3.25rem] font-extrabold text-white leading-[1.08] mb-5 tracking-tight">
+                Every Batch<br /> Tested.
+                <span className="block text-terracotta mt-1.5">Every Standard Met.</span>
               </h2>
 
-              <p className="text-cream/55 text-sm sm:text-base leading-relaxed mb-10 max-w-md">
+              <p className="text-cream/50 text-sm sm:text-base leading-relaxed mb-10 max-w-[420px]">
                 We source directly from Kashmiri farms and run every batch through independent third-party labs before it ships. Not once. Every. Single. Time.
               </p>
 
-              {/* Quality process steps */}
-              <div className="space-y-3 mb-10">
-                {[
-                  { step: "01", label: "Hand-harvested at peak quality", done: true },
-                  { step: "02", label: "Farm-level quality inspection", done: true },
-                  { step: "03", label: "Independent lab testing for pesticides & heavy metals", done: true },
-                  { step: "04", label: "FSSAI compliance check before dispatch", done: true },
-                ].map((s) => (
-                  <div key={s.step} className="flex items-center gap-4">
-                    <span className="h-6 w-6 rounded-full bg-terracotta/20 border border-terracotta/40 flex items-center justify-center shrink-0">
-                      <span className="text-terracotta text-[10px] font-extrabold">{s.step}</span>
-                    </span>
-                    <p className="text-cream/70 text-sm">{s.label}</p>
-                  </div>
-                ))}
+              {/* Quality process steps — timeline style */}
+              <div className="relative mb-10">
+                {/* Vertical connector line */}
+                <div className="absolute left-[11px] top-5 bottom-5 w-px bg-gradient-to-b from-terracotta/50 via-terracotta/20 to-transparent" />
+                <div className="space-y-4">
+                  {[
+                    { step: "01", label: "Hand-harvested at peak quality" },
+                    { step: "02", label: "Farm-level quality inspection" },
+                    { step: "03", label: "Independent lab testing for pesticides & heavy metals" },
+                    { step: "04", label: "FSSAI compliance check before dispatch" },
+                  ].map((s, i) => (
+                    <div key={s.step} className="flex items-center gap-4 group/step">
+                      <span className="relative h-6 w-6 rounded-full bg-terracotta/20 border border-terracotta/50 flex items-center justify-center shrink-0 group-hover/step:bg-terracotta/35 group-hover/step:border-terracotta/70 transition-all duration-200 z-10">
+                        <span className="text-terracotta text-[9px] font-black">{s.step}</span>
+                      </span>
+                      <div className="flex items-center gap-2.5 flex-1 px-3.5 py-2.5 rounded-xl bg-white/0 group-hover/step:bg-white/5 border border-transparent group-hover/step:border-white/10 transition-all duration-200">
+                        <p className="text-cream/65 text-sm group-hover/step:text-cream/90 transition-colors duration-200">{s.label}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              {/* Cert badges */}
-              <div className="grid grid-cols-2 gap-2.5 mb-9">
+              {/* Cert badges — enhanced */}
+              <div className="grid grid-cols-2 gap-2 mb-9">
                 {[
                   { name: "FSSAI", desc: "Food Safety Authority", icon: "🏛️" },
                   { name: "ISO 22000", desc: "Food Safety Management", icon: "📋" },
@@ -784,21 +814,24 @@ export default function Home() {
                 ].map((cert) => (
                   <div
                     key={cert.name}
-                    className="flex items-center gap-3 px-3.5 py-3 rounded-xl bg-white/6 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-200"
+                    className="group/cert relative flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/5 border border-white/8 hover:bg-white/9 hover:border-white/18 transition-all duration-250 overflow-hidden"
                   >
-                    <span className="text-lg shrink-0">{cert.icon}</span>
+                    <div className="absolute inset-0 bg-gradient-to-br from-white/3 to-transparent opacity-0 group-hover/cert:opacity-100 transition-opacity duration-300 pointer-events-none" />
+                    <div className="h-9 w-9 rounded-xl bg-white/8 border border-white/10 flex items-center justify-center shrink-0 text-base group-hover/cert:bg-terracotta/20 group-hover/cert:border-terracotta/30 transition-all duration-250">
+                      {cert.icon}
+                    </div>
                     <div>
-                      <p className="text-white text-xs font-bold leading-none">{cert.name}</p>
-                      <p className="text-cream/40 text-[10px] mt-0.5 leading-tight">{cert.desc}</p>
+                      <p className="text-white text-xs font-bold leading-none tracking-wide">{cert.name}</p>
+                      <p className="text-cream/35 text-[10px] mt-1 leading-tight">{cert.desc}</p>
                     </div>
                   </div>
                 ))}
               </div>
 
               <Link href="/why-us">
-                <Button className="bg-terracotta hover:bg-terracotta/90 text-white px-6 h-11 rounded-xl text-sm font-semibold shadow-lg shadow-terracotta/20 gap-2">
+                <Button className="group/btn bg-terracotta hover:bg-terracotta/85 text-white px-7 h-12 rounded-2xl text-sm font-semibold shadow-xl shadow-terracotta/25 gap-2.5 transition-all duration-200 hover:shadow-terracotta/40 hover:scale-[1.02]">
                   See Our Quality Process
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 group-hover/btn:translate-x-0.5 transition-transform duration-200" />
                 </Button>
               </Link>
             </div>
@@ -837,22 +870,40 @@ export default function Home() {
               ].map((item) => (
                 <div
                   key={item.label}
-                  className={`relative rounded-2xl p-5 sm:p-6 border overflow-hidden group transition-all duration-300 ${
+                  className={`relative rounded-3xl p-6 sm:p-7 border overflow-hidden group transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl ${
                     item.accent
-                      ? "bg-terracotta/25 border-terracotta/40 hover:bg-terracotta/30"
-                      : "bg-white/6 border-white/10 hover:bg-white/10 hover:border-white/20"
+                      ? "bg-gradient-to-br from-terracotta/30 to-terracotta/15 border-terracotta/40 hover:border-terracotta/60 hover:shadow-terracotta/20"
+                      : "bg-gradient-to-br from-white/8 to-white/3 border-white/10 hover:border-white/22 hover:shadow-black/30"
                   }`}
                 >
-                  {/* Subtle inner glow on accent card */}
+                  {/* Corner accent glow */}
                   {item.accent && (
-                    <div className="absolute inset-0 bg-terracotta/10 blur-xl rounded-2xl pointer-events-none" />
+                    <>
+                      <div className="absolute -top-6 -right-6 w-24 h-24 bg-terracotta/30 rounded-full blur-2xl pointer-events-none" />
+                      <div className="absolute inset-0 bg-gradient-to-br from-terracotta/10 to-transparent pointer-events-none" />
+                    </>
                   )}
-                  <span className="text-2xl sm:text-3xl mb-4 block relative z-10">{item.icon}</span>
-                  <p className="text-2xl sm:text-4xl font-black text-white leading-none mb-1.5 relative z-10 tracking-tight">
+                  {!item.accent && (
+                    <div className="absolute -top-4 -right-4 w-20 h-20 bg-white/5 rounded-full blur-xl pointer-events-none group-hover:bg-white/8 transition-all duration-300" />
+                  )}
+
+                  {/* Icon */}
+                  <div className={`inline-flex items-center justify-center w-11 h-11 rounded-2xl mb-5 text-xl relative z-10 ${
+                    item.accent ? "bg-terracotta/30 border border-terracotta/50" : "bg-white/8 border border-white/12"
+                  }`}>
+                    {item.icon}
+                  </div>
+
+                  <p className="text-3xl sm:text-[2.5rem] font-black text-white leading-none mb-2 relative z-10 tracking-tight">
                     {item.value}
                   </p>
-                  <p className="text-cream/90 text-sm font-semibold relative z-10">{item.label}</p>
-                  <p className="text-cream/40 text-xs mt-1 relative z-10 leading-tight">{item.sub}</p>
+                  <p className={`text-sm font-bold relative z-10 mb-1 ${item.accent ? "text-cream/95" : "text-cream/80"}`}>
+                    {item.label}
+                  </p>
+                  <p className="text-cream/35 text-xs relative z-10 leading-snug">{item.sub}</p>
+
+                  {/* Bottom shimmer line */}
+                  <div className={`absolute bottom-0 left-0 right-0 h-px ${item.accent ? "bg-gradient-to-r from-transparent via-terracotta/60 to-transparent" : "bg-gradient-to-r from-transparent via-white/15 to-transparent"}`} />
                 </div>
               ))}
             </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { AuthModal } from "@/components/auth-modal";
@@ -97,6 +98,7 @@ export default function RootLayout({
           {children}
           <AuthModal />
           <CookieConsent />
+          <Analytics />
         </AuthProvider>
       </body>
     </html>

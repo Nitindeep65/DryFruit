@@ -1,6 +1,7 @@
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { CartDrawer } from "@/components/cart-drawer";
+import { Analytics } from "@vercel/analytics/next";
 
 export default function WebsiteLayout({
   children,
@@ -13,6 +14,7 @@ export default function WebsiteLayout({
       <main className="flex-1">{children}</main>
       <Footer />
       <CartDrawer />
+      <Analytics />
     </div>
   );
 }

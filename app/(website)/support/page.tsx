@@ -9,12 +9,12 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Phone, Mail, MapPin, Clock, Package, Truck, RotateCcw, HelpCircle } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Help & Support – Shipping, Returns & FAQs",
+  title: "Help & Support – Shipping, Returns & FAQs | ValleyNuts",
   description:
-    "Get help with your ValleyNuts order. Track shipments, understand our return policy, read FAQs, or contact our support team. We're here Mon–Sat, 9am–6pm IST.",
+    "Get help with your ValleyNuts Kashmiri dry fruits order. Track shipments, understand our return policy, read FAQs, or contact our support team. Mon–Sat, 9am–6pm IST.",
   alternates: { canonical: "https://www.valleynuts.shop/support" },
   openGraph: {
-    title: "Help & Support | ValleyNuts",
+    title: "Help & Support | ValleyNuts – Kashmiri Dry Fruits",
     description:
       "Shipping info, return policy, FAQs & contact details for ValleyNuts customer support.",
     url: "https://www.valleynuts.shop/support",
@@ -73,8 +73,25 @@ const contactInfo = [
 ];
 
 export default function SupportPage() {
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.answer,
+      },
+    })),
+  };
+
   return (
     <div className="container mx-auto px-4 py-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+      />
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
         <Link href="/" className="hover:text-walnut">Home</Link>

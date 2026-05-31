@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions – ValleyNuts",
+  title: "Terms & Conditions – ValleyNuts | Kashmiri Dry Fruits",
   description:
     "Read the Terms & Conditions for using ValleyNuts. Covers orders, payments, shipping, returns, product quality, and your rights as a customer.",
   alternates: { canonical: "https://www.valleynuts.shop/terms" },
@@ -32,7 +32,7 @@ const sections = [
   {
     id: "payment",
     title: "5. Payment",
-    content: `We accept UPI, credit/debit cards (Visa, Mastercard, RuPay), net banking, and cash on delivery (where available). All online payments are processed through PCI-DSS compliant payment gateways. ValleyNuts does not store your card or bank details. In case of a failed transaction where your account has been debited, please contact us within 48 hours and we will initiate a full refund within 5–7 business days.`,
+    content: `We accept UPI, credit/debit cards (Visa, Mastercard, RuPay), and net banking. All online payments are processed through PCI-DSS compliant payment gateways. ValleyNuts does not store your card or bank details. In case of a failed transaction where your account has been debited, please contact us within 48 hours and we will initiate a full refund within 5–7 business days.`,
   },
   {
     id: "shipping",
@@ -42,7 +42,7 @@ const sections = [
   {
     id: "returns",
     title: "7. Returns, Replacements & Refunds",
-    content: `We have a 7-day return/replacement policy from the date of delivery. You are eligible for a replacement or full refund if: (a) the product received is damaged or tampered with, (b) the product is significantly different from what was ordered, or (c) the product has expired. To initiate a return, please contact valleynuts@valleynuts.shop with your order ID and a photo of the product. Perishable items that have been opened and consumed are not eligible for return unless there is a verifiable quality issue. Refunds are processed to the original payment method within 5–7 business days of approval. Cash on delivery orders will be refunded via bank transfer or UPI.`,
+    content: `We have a 7-day return/replacement policy from the date of delivery. You are eligible for a replacement or full refund if: (a) the product received is damaged or tampered with, (b) the product is significantly different from what was ordered, or (c) the product has expired. To initiate a return, please contact valleynuts@valleynuts.shop with your order ID and a photo of the product. Perishable items that have been opened and consumed are not eligible for return unless there is a verifiable quality issue. Refunds are processed to the original payment method within 5–7 business days of approval.`,
   },
   {
     id: "cancellation",

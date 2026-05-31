@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const defaultVariant = product.variants[0];
   const title = `${product.name} – Buy Online | ValleyNuts`;
-  const description = `${product.shortDescription}. ${product.origin} origin. FSSAI certified. Starting ₹${defaultVariant.price} for ${defaultVariant.weight}${defaultVariant.weightUnit}. Free shipping on ₹499+.`;
+  const description = `${product.shortDescription}. Sourced from ${product.origin}. FSSAI certified, lab-tested. Starting ₹${defaultVariant.price} for ${defaultVariant.weight}${defaultVariant.weightUnit}. Free shipping ₹499+.`;
 
   return {
     title,
@@ -30,9 +30,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       product.name.toLowerCase(),
       `buy ${product.name.toLowerCase()} online`,
       `${product.origin.toLowerCase()} ${product.category}`,
+      `kashmiri ${product.category}`,
+      "kashmiri dry fruits online",
+      "authentic kashmir valley nuts",
       ...product.tags,
-      "dry fruits india",
+      "lab tested dry fruits india",
       "FSSAI certified",
+      "GI tagged kashmir",
     ],
     alternates: {
       canonical: `https://www.valleynuts.shop/product/${slug}`,

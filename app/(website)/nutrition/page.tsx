@@ -8,14 +8,14 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Dry Fruits Nutrition Guide – Health Benefits, Calories & Wellness Tips",
+  title: "Kashmiri Dry Fruits Nutrition Guide – Health Benefits & Wellness Tips",
   description:
-    "Science-backed nutrition guide for dry fruits. Compare calories, protein, fats & fiber in almonds, walnuts, cashews, dates & more. Shop by health goal.",
+    "Science-backed nutrition guide for Kashmiri dry fruits. Discover the health benefits of Mamra almonds, Kashmiri walnuts, saffron, apricots & more. Compare calories, protein & fats. Shop by health goal.",
   alternates: { canonical: "https://www.valleynuts.shop/nutrition" },
   openGraph: {
-    title: "Dry Fruits Nutrition & Wellness Hub | ValleyNuts",
+    title: "Kashmiri Dry Fruits Nutrition & Wellness Guide | ValleyNuts",
     description:
-      "Compare nutrition facts for almonds, walnuts, cashews & more. Find the best dry fruits for fitness, heart health, weight management & kids.",
+      "Health benefits of Kashmiri Mamra almonds, walnuts, saffron & apricots. Find the best J&K dry fruits for fitness, heart health, weight management & kids.",
     url: "https://www.valleynuts.shop/nutrition",
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },

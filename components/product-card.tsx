@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { Heart, ShoppingBag, Star, Eye, Check, MapPin, Zap } from "lucide-react";
 import { Product } from "@/lib/data";
 import { useCart } from "@/lib/store";
@@ -38,9 +39,13 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
 
   return (
     <>
+      <motion.div
+        whileHover={{ y: -4 }}
+        transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] as const }}
+      >
       <Link
         href={`/product/${product.slug}`}
-        className="group relative flex flex-col rounded-2xl overflow-hidden bg-white border border-earth/10 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300"
+        className="group relative flex flex-col rounded-2xl overflow-hidden bg-white border border-earth/10 shadow-sm hover:shadow-xl transition-all duration-300"
       >
         {/* ── Image ─────────────────────────────────────────────────────── */}
         <div className="relative aspect-square overflow-hidden">
@@ -60,59 +65,89 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
           {/* Top-left badges */}
           <div className="absolute top-2.5 left-2.5 flex flex-col gap-1.5 z-10">
             {product.origin?.toLowerCase().includes("kashmir") && (
-              <span className="text-[10px] font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-500 px-2 py-0.5 rounded-full shadow-sm">
+              <motion.span 
+                className="text-[10px] font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-500 px-2 py-0.5 rounded-full shadow-sm"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.1 }}
+              >
                 🏔️ Kashmir
-              </span>
+              </motion.span>
             )}
             {product.isBestseller && (
-              <span className="text-[10px] font-bold text-walnut bg-gradient-to-r from-gold to-amber-400 px-2 py-0.5 rounded-full shadow-sm">
+              <motion.span 
+                className="text-[10px] font-bold text-walnut bg-gradient-to-r from-gold to-amber-400 px-2 py-0.5 rounded-full shadow-sm"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.15 }}
+              >
                 🔥 Bestseller
-              </span>
+              </motion.span>
             )}
             {product.isNew && (
-              <span className="text-[10px] font-bold text-white bg-sage px-2 py-0.5 rounded-full shadow-sm">
+              <motion.span 
+                className="text-[10px] font-bold text-white bg-sage px-2 py-0.5 rounded-full shadow-sm"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.2 }}
+              >
                 ✨ New
-              </span>
+              </motion.span>
             )}
             {discount > 0 && (
-              <span className="text-[10px] font-bold text-white bg-terracotta px-2 py-0.5 rounded-full shadow-sm">
+              <motion.span 
+                className="text-[10px] font-bold text-white bg-terracotta px-2 py-0.5 rounded-full shadow-sm"
+                initial={{ opacity: 0, x: -10 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.25 }}
+              >
                 -{discount}% OFF
-              </span>
+              </motion.span>
             )}
           </div>
 
           {/* Top-right actions — slide in on hover */}
           <div className="absolute top-2.5 right-2.5 flex flex-col gap-1.5 z-10">
-            <button
+            <motion.button
               aria-label="Add to wishlist"
               onClick={(e) => e.preventDefault()}
               className="h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-md flex items-center justify-center opacity-0 translate-x-3 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 hover:scale-110"
+              whileHover={{ scale: 1.15 }}
+              whileTap={{ scale: 0.95 }}
             >
               <Heart className="h-3.5 w-3.5 text-walnut" />
-            </button>
+            </motion.button>
             {showQuickView && (
-              <span
+              <motion.span
                 aria-label="Quick view"
                 className="h-8 w-8 rounded-full bg-white/90 backdrop-blur-sm shadow-md flex items-center justify-center opacity-0 translate-x-3 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300 delay-75 hover:scale-110"
+                whileHover={{ scale: 1.15 }}
               >
                 <Eye className="h-3.5 w-3.5 text-walnut" />
-              </span>
+              </motion.span>
             )}
           </div>
 
           {/* Quick-add overlay — slides up on hover */}
-          <div className="absolute inset-x-0 bottom-0 p-2.5 translate-y-full group-hover:translate-y-0 transition-transform duration-300 z-10">
-            <button
+          <motion.div 
+            className="absolute inset-x-0 bottom-0 p-2.5 z-10"
+            initial={{ y: "100%", opacity: 0 }}
+            whileHover={{ y: 0, opacity: 1 }}
+            transition={{ duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] as const }}
+          >
+            <motion.button
               onClick={handleAddToCart}
               className="w-full flex items-center justify-center gap-2 bg-walnut/90 backdrop-blur-sm text-white text-xs font-semibold py-2.5 rounded-xl hover:bg-walnut transition-colors shadow-lg"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
             >
               {isAdding ? (
                 <><Check className="h-3.5 w-3.5 text-sage" /> Added!</>
               ) : (
                 <><ShoppingBag className="h-3.5 w-3.5" /> Quick Add – ₹{defaultVariant.price}</>
               )}
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         </div>
 
         {/* ── Content ───────────────────────────────────────────────────── */}
@@ -196,6 +231,7 @@ export function ProductCard({ product, showQuickView = true }: ProductCardProps)
           </div>
         </div>
       </Link>
+      </motion.div>
 
       <Toast
         message={toast.message}
