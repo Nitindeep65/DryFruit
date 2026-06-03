@@ -119,11 +119,11 @@ export function Header() {
               >
                 <Image src="/logo.png" alt="ValleyNuts" width={36} height={36} className="w-full h-full object-cover" />
               </motion.div>
-              <div className="hidden sm:flex flex-col leading-none">
-                <span className="text-[17px] font-black text-walnut tracking-tight">
+              <div className="flex flex-col leading-none">
+                <span className="text-[15px] sm:text-[17px] font-black text-walnut tracking-tight">
                   Valley<span className="text-terracotta">Nuts</span>
                 </span>
-                <span className="text-[9px] text-muted-foreground font-medium tracking-widest uppercase">Kashmir · Pure · Direct</span>
+                <span className="text-[8px] sm:text-[9px] text-muted-foreground font-medium tracking-widest uppercase">Kashmir · Pure · Direct</span>
               </div>
             </Link>
 
