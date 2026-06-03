@@ -70,8 +70,8 @@ export function CartDrawer() {
 
         {/* ── Header ── */}
         <SheetHeader className="shrink-0 px-5 pt-5 pb-4 bg-white border-b border-earth/8">
-          <SheetTitle asChild>
-            <div className="flex items-center justify-between">
+          <SheetTitle className="sr-only">Your Cart</SheetTitle>
+          <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-terracotta/15 to-terracotta/5 border border-terracotta/15 flex items-center justify-center">
                   <ShoppingBag className="h-5 w-5 text-terracotta" />
@@ -90,7 +90,6 @@ export function CartDrawer() {
                 </button>
               )}
             </div>
-          </SheetTitle>
         </SheetHeader>
 
         {/* ── Empty state ── */}
