@@ -47,14 +47,14 @@ export async function POST() {
         
         // Create order in our database
         const { order } = await orderPersistence.createOrder({
-          guestName: notes.customer_name || 'Razorpay Customer',
-          guestEmail: notes.customer_email || 'customer@razorpay.com',
-          guestPhone: notes.customer_phone || '+91 0000000000',
+          guestName: String(notes.customer_name || 'Razorpay Customer'),
+          guestEmail: String(notes.customer_email || 'customer@razorpay.com'),
+          guestPhone: String(notes.customer_phone || '+91 0000000000'),
           shippingAddress: {
-            line1: notes.address || 'Address not provided',
-            city: notes.city || 'Unknown',
-            state: notes.state || 'Unknown',
-            pincode: notes.pincode || '000000',
+            line1: String(notes.address || 'Address not provided'),
+            city: String(notes.city || 'Unknown'),
+            state: String(notes.state || 'Unknown'),
+            pincode: String(notes.pincode || '000000'),
             country: 'India',
           },
           subtotal: rzpOrder.amount,
