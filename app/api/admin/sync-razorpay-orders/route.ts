@@ -63,7 +63,7 @@ export async function POST() {
           paymentMethod: 'razorpay',
           items: [{
             id: 1,
-            productName: notes.product_name || 'Razorpay Order',
+            productName: String(notes.product_name || 'Razorpay Order'),
             productSlug: 'razorpay-order',
             quantity: 1,
             price: Number(rzpOrder.amount),
