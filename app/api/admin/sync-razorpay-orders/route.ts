@@ -57,17 +57,17 @@ export async function POST() {
             pincode: String(notes.pincode || '000000'),
             country: 'India',
           },
-          subtotal: rzpOrder.amount,
+          subtotal: Number(rzpOrder.amount),
           shippingCost: 0,
-          total: rzpOrder.amount,
+          total: Number(rzpOrder.amount),
           paymentMethod: 'razorpay',
           items: [{
             id: 1,
             productName: notes.product_name || 'Razorpay Order',
             productSlug: 'razorpay-order',
             quantity: 1,
-            price: rzpOrder.amount,
-            total: rzpOrder.amount,
+            price: Number(rzpOrder.amount),
+            total: Number(rzpOrder.amount),
           }],
         });
 
