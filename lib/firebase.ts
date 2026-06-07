@@ -12,13 +12,19 @@ const firebaseConfig = {
 };
 
 // Validate Firebase configuration
-const isFirebaseConfigured = () => {
-  return !!(
+const isFirebaseConfigValid = () => {
+  const hasRequiredFields = !!(
     firebaseConfig.apiKey &&
     firebaseConfig.projectId &&
-    firebaseConfig.apiKey !== "your-firebase-api-key" &&
-    firebaseConfig.projectId !== "your-project-id"
+    firebaseConfig.apiKey.startsWith('AIza') // Basic validation
   );
+  
+  if (!hasRequiredFields) {
+    console.warn('[Firebase] Configuration missing or invalid. Authentication features will be disabled.');
+    return false;
+  }
+  
+  return true;
 };
 
 // Only initialize Firebase if properly configured
@@ -26,20 +32,24 @@ let app: any = null;
 let auth: any = null;
 let analyticsPromise: Promise<any> | null = null;
 
-if (isFirebaseConfigured()) {
-  // Prevent re-initialising on hot-reload in dev
-  app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-  auth = getAuth(app);
+if (isFirebaseConfigValid()) {
+  try {
+    // Prevent re-initialising on hot-reload in dev
+    app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    auth = getAuth(app);
 
-  // Analytics only runs in the browser (not during SSR/SSG)
-  analyticsPromise = isSupported().then((yes) =>
-    yes ? getAnalytics(app) : null
-  ).catch((err) => {
-    console.warn('[Firebase Analytics] Failed to initialize:', err.message);
-    return null;
-  });
-} else {
-  console.warn('[Firebase] Not initialized - missing or invalid configuration');
+    // Analytics only runs in the browser (not during SSR/SSG)
+    analyticsPromise = isSupported().then((yes) =>
+      yes ? getAnalytics(app) : null
+    ).catch((err) => {
+      console.warn('[Firebase Analytics] Failed to initialize:', err.message);
+      return null;
+    });
+    
+    console.log('[Firebase] Successfully initialized');
+  } catch (error) {
+    console.error('[Firebase] Initialization error:', error);
+  }
 }
 
 export { app, auth, analyticsPromise };
