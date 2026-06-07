@@ -528,6 +528,9 @@ export function AuthModal() {
                 )}
 
               </div>
+
+              {/* reCAPTCHA container (invisible) */}
+              <div id="recaptcha-container" className="hidden" />
             </div>
           </motion.div>
         </>
