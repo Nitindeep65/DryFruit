@@ -74,6 +74,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Track Firebase auth state
   useEffect(() => {
+    // If Firebase is not configured, skip auth state tracking
+    if (!auth) {
+      setLoading(false);
+      return;
+    }
+    
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setLoading(false);
@@ -102,6 +108,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // ── Google sign-in ──────────────────────────────────────────────────────────
   const signInWithGoogle = useCallback(async () => {
+    if (!auth) {
+      setAuthError("Authentication is not configured");
+      return;
+    }
+    
     setAuthError("");
     setAuthStep("loading");
     try {
@@ -119,6 +130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // ── Phone OTP ───────────────────────────────────────────────────────────────
   const sendOtp = useCallback(async (phone: string) => {
+    if (!auth) {
+      setAuthError("Authentication is not configured");
+      return;
+    }
+    
     setAuthError("");
     setAuthStep("loading");
     try {
@@ -162,13 +178,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [confirmation, closeAuth]);
 
   const logout = useCallback(async () => {
+    if (!auth) return;
     await signOut(auth);
   }, []);
 
   const updateUserProfile = useCallback(async ({
     firstName, lastName, email,
   }: { firstName: string; lastName: string; email: string }) => {
-    if (!auth.currentUser) return;
+    if (!auth || !auth.currentUser) return;
     await updateProfile(auth.currentUser, {
       displayName: `${firstName} ${lastName}`.trim(),
     });
