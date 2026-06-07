@@ -203,6 +203,7 @@ export default function AdminLoginPage() {
           © 2024 ValleyNuts. All rights reserved.
         </p>
       </div>
+      </div>
     </>
   );
 }
