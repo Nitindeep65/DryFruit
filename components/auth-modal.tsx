@@ -234,8 +234,8 @@ export function AuthModal() {
                       <div className="flex-1 h-px bg-earth/10" />
                     </div>
 
-                    {/* Phone */}
-                    <motion.button
+                    {/* Phone - Temporarily disabled */}
+                    {/* <motion.button
                       onClick={() => { clearAuthError(); setShowPhone(true); }}
                       className="w-full flex items-center gap-4 border border-earth/15 rounded-2xl px-4 py-3.5 hover:bg-muted/40 hover:border-terracotta/30 hover:shadow-lg transition-all group text-left relative overflow-hidden"
                       whileHover={{ scale: 1.01, y: -2 }}
@@ -258,7 +258,7 @@ export function AuthModal() {
                       >
                         <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-terracotta shrink-0 transition-colors" />
                       </motion.div>
-                    </motion.button>
+                    </motion.button> */}
 
                     {/* Enhanced Trust badges */}
                     <div className="grid grid-cols-3 gap-2 pt-2">

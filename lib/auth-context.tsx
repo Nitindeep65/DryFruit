@@ -144,6 +144,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifier = new RecaptchaVerifier(auth, "recaptcha-container", {
           size: "invisible",
           callback: () => {},
+          'error-callback': (error: any) => {
+            console.error('[reCAPTCHA] Error:', error);
+            setAuthError('reCAPTCHA verification failed. Please refresh and try again.');
+          }
         });
         setRecaptchaVerifier(verifier);
       }
