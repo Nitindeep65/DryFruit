@@ -11,13 +11,35 @@ const firebaseConfig = {
   appId:             process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Prevent re-initialising on hot-reload in dev
-const app  = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+// Validate Firebase configuration
+const isFirebaseConfigured = () => {
+  return !!(
+    firebaseConfig.apiKey &&
+    firebaseConfig.projectId &&
+    firebaseConfig.apiKey !== "your-firebase-api-key" &&
+    firebaseConfig.projectId !== "your-project-id"
+  );
+};
 
-// Analytics only runs in the browser (not during SSR/SSG)
-const analyticsPromise = isSupported().then((yes) =>
-  yes ? getAnalytics(app) : null
-);
+// Only initialize Firebase if properly configured
+let app: any = null;
+let auth: any = null;
+let analyticsPromise: Promise<any> | null = null;
+
+if (isFirebaseConfigured()) {
+  // Prevent re-initialising on hot-reload in dev
+  app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  auth = getAuth(app);
+
+  // Analytics only runs in the browser (not during SSR/SSG)
+  analyticsPromise = isSupported().then((yes) =>
+    yes ? getAnalytics(app) : null
+  ).catch((err) => {
+    console.warn('[Firebase Analytics] Failed to initialize:', err.message);
+    return null;
+  });
+} else {
+  console.warn('[Firebase] Not initialized - missing or invalid configuration');
+}
 
 export { app, auth, analyticsPromise };
