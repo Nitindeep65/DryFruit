@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BestsellersSection } from "@/components/bestsellers-section";
+import { PersonalizedRecommendations } from "@/components/personalized-recommendations";
 import { HeroSection } from "@/components/hero-section";
 import { categories } from "@/lib/data";
 import { 
@@ -633,6 +634,15 @@ export default function Home() {
 
       {/* Bestsellers */}
       <BestsellersSection />
+
+      {/* Personalized Recommendations (for logged-in users) */}
+      <PersonalizedRecommendations type="personalized" limit={4} />
+
+      {/* Trending Products (for everyone) */}
+      <PersonalizedRecommendations type="trending" limit={4} />
+
+      {/* Reorder Quickly (for logged-in users with purchase history) */}
+      <PersonalizedRecommendations type="reorder" limit={4} />
 
       {/* Features - ValleyNuts Difference */}
       <section className="py-16 sm:py-20 lg:py-24 bg-white">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { getProductBySlug, getRelatedProducts } from "@/lib/data";
@@ -12,6 +12,8 @@ import { ProductCard } from "@/components/product-card";
 import { useCart } from "@/lib/store";
 import { ProductImagePlaceholder } from "@/components/image-placeholder";
 import { Toast, useToast } from "@/components/toast";
+import { FrequentlyBoughtTogether } from "@/components/frequently-bought-together";
+import { useTracking } from "@/lib/use-tracking";
 import {
   Heart,
   Share2,
@@ -38,12 +40,24 @@ export default function ProductPageClient({ slug }: Props) {
   const product = getProductBySlug(slug);
   const { addItem } = useCart();
   const { toast, showToast, hideToast } = useToast();
+  const { trackView, trackAddToCart } = useTracking();
 
   const [selectedVariant, setSelectedVariant] = useState(
     product?.variants[0] || null
   );
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
+
+  // Track product view
+  useEffect(() => {
+    if (product) {
+      trackView(product.id, {
+        category: product.category,
+        name: product.name,
+        price: selectedVariant?.price,
+      });
+    }
+  }, [product, selectedVariant, trackView]);
 
   if (!product || !selectedVariant) {
     return (
@@ -77,6 +91,20 @@ export default function ProductPageClient({ slug }: Props) {
   const handleAddToCart = () => {
     setIsAdding(true);
     addItem(product, selectedVariant, quantity);
+    
+    // Track add to cart event
+    trackAddToCart(
+      product.id,
+      selectedVariant.id,
+      quantity,
+      {
+        category: product.category,
+        name: product.name,
+        price: selectedVariant.price,
+        variant: `${selectedVariant.weight}${selectedVariant.weightUnit}`,
+      }
+    );
+    
     setTimeout(() => setIsAdding(false), 1800);
   };
 
@@ -474,6 +502,12 @@ export default function ProductPageClient({ slug }: Props) {
           </Button>
         </div>
       </div>
+
+      {/* Frequently Bought Together Section */}
+      <FrequentlyBoughtTogether 
+        currentProductId={product.id}
+        currentProductName={product.name}
+      />
     </>
   );
 }

@@ -337,3 +337,78 @@ INSERT INTO quality_stats (key, value, label, sub, icon, is_highlighted, sort_or
 -- CTA Section Content
 INSERT INTO cta_content (key, eyebrow, headline, subheadline, cta_text, cta_link, secondary_cta_text, secondary_cta_link) VALUES
 ('main', 'Start Today', 'Your Daily Dose of Kashmir''s Best', 'Premium, lab-tested dry fruits delivered to your door. No middlemen, no markups — just honest nutrition at honest prices.', 'Shop Now', '/shop', '🎁 Gift Someone', '/gifting');
+
+-- ─── RECOMMENDATIONS & USER EVENTS TABLES ─────────────────────────────────────
+
+-- User Events table (track browsing, cart, purchase)
+CREATE TABLE user_events (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  session_id VARCHAR(255), -- For anonymous users
+  event_type VARCHAR(50) NOT NULL, -- 'view', 'add_to_cart', 'purchase', 'wishlist'
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  variant_id INTEGER REFERENCES product_variants(id) ON DELETE CASCADE,
+  quantity INTEGER DEFAULT 1,
+  metadata JSONB, -- Additional context (price, category, etc)
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Product Associations (frequently bought together)
+CREATE TABLE product_associations (
+  id SERIAL PRIMARY KEY,
+  product_id_a INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  product_id_b INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  association_type VARCHAR(50) NOT NULL, -- 'frequently_bought_together', 'viewed_together', 'similar'
+  score DECIMAL(5,4) DEFAULT 0, -- Association strength (0-1)
+  purchase_count INTEGER DEFAULT 0,
+  view_count INTEGER DEFAULT 0,
+  last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(product_id_a, product_id_b, association_type)
+);
+
+-- User Recommendations (personalized)
+CREATE TABLE user_recommendations (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  recommendation_type VARCHAR(50) NOT NULL, -- 'personalized', 'reorder', 'favorites', 'trending'
+  score DECIMAL(5,4) DEFAULT 0,
+  reason VARCHAR(255), -- Why this recommendation (for transparency)
+  generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id, product_id, recommendation_type)
+);
+
+-- Seasonal/Festival Bundles
+CREATE TABLE seasonal_bundles (
+  id SERIAL PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  slug VARCHAR(255) NOT NULL UNIQUE,
+  description TEXT,
+  festival_tag VARCHAR(100), -- 'diwali', 'ramadan', 'christmas', etc
+  product_ids JSONB NOT NULL, -- Array of product IDs in bundle
+  discount_percentage INTEGER DEFAULT 0,
+  is_active BOOLEAN DEFAULT TRUE,
+  start_date TIMESTAMP,
+  end_date TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create indexes for recommendations
+CREATE INDEX idx_user_events_user ON user_events(user_id);
+CREATE INDEX idx_user_events_session ON user_events(session_id);
+CREATE INDEX idx_user_events_product ON user_events(product_id);
+CREATE INDEX idx_user_events_type ON user_events(event_type);
+CREATE INDEX idx_user_events_created ON user_events(created_at DESC);
+
+CREATE INDEX idx_associations_product_a ON product_associations(product_id_a);
+CREATE INDEX idx_associations_product_b ON product_associations(product_id_b);
+CREATE INDEX idx_associations_type ON product_associations(association_type);
+CREATE INDEX idx_associations_score ON product_associations(score DESC);
+
+CREATE INDEX idx_user_recs_user ON user_recommendations(user_id);
+CREATE INDEX idx_user_recs_product ON user_recommendations(product_id);
+CREATE INDEX idx_user_recs_type ON user_recommendations(recommendation_type);
+CREATE INDEX idx_user_recs_score ON user_recommendations(score DESC);
+
+CREATE INDEX idx_seasonal_active ON seasonal_bundles(is_active);
+CREATE INDEX idx_seasonal_festival ON seasonal_bundles(festival_tag);
