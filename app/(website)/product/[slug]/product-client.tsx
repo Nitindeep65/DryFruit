@@ -51,13 +51,13 @@ export default function ProductPageClient({ slug }: Props) {
   // Track product view
   useEffect(() => {
     if (product) {
-      trackView(product.id, {
+      trackView(product.slug, {
         category: product.category,
         name: product.name,
         price: selectedVariant?.price,
       });
     }
-  }, [product, selectedVariant, trackView]);
+  }, [product?.slug]);
 
   if (!product || !selectedVariant) {
     return (
@@ -94,7 +94,7 @@ export default function ProductPageClient({ slug }: Props) {
     
     // Track add to cart event
     trackAddToCart(
-      product.id,
+      product.slug,
       selectedVariant.id,
       quantity,
       {
@@ -505,7 +505,7 @@ export default function ProductPageClient({ slug }: Props) {
 
       {/* Frequently Bought Together Section */}
       <FrequentlyBoughtTogether 
-        currentProductId={product.id}
+        currentProductSlug={product.slug}
         currentProductName={product.name}
       />
     </>

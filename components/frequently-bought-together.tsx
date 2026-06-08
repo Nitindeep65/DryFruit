@@ -25,12 +25,12 @@ interface Product {
 }
 
 interface FrequentlyBoughtTogetherProps {
-  currentProductId: string | number;
+  currentProductSlug: string;
   currentProductName: string;
 }
 
 export function FrequentlyBoughtTogether({
-  currentProductId,
+  currentProductSlug,
   currentProductName,
 }: FrequentlyBoughtTogetherProps) {
   const [recommendations, setRecommendations] = useState<Product[]>([]);
@@ -42,7 +42,7 @@ export function FrequentlyBoughtTogether({
     async function fetchRecommendations() {
       try {
         const response = await fetch(
-          `/api/recommendations?type=frequently_bought_together&productId=${currentProductId}&limit=3`
+          `/api/recommendations?type=frequently_bought_together&productSlug=${currentProductSlug}&limit=3`
         );
         
         if (response.ok) {
