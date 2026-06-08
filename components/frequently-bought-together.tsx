@@ -57,7 +57,7 @@ export function FrequentlyBoughtTogether({
     }
 
     fetchRecommendations();
-  }, [currentProductId]);
+  }, [currentProductSlug]);
 
   const toggleProduct = (productId: number) => {
     setSelectedProducts((prev) => {
