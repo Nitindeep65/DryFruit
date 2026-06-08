@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingCart, Plus } from "lucide-react";
-import { useCart } from "@/lib/cart-context";
+import { useCart } from "@/lib/store";
 import { toast } from "sonner";
 
 interface Product {
@@ -77,17 +77,46 @@ export function FrequentlyBoughtTogether({
     selectedProducts.forEach((productId) => {
       const product = recommendations.find((p) => p.id === productId);
       if (product) {
-        addItem({
-          productId: product.id.toString(),
-          variantId: product.id.toString(), // Using product ID as variant for now
-          name: product.name,
-          slug: product.slug,
-          price: product.price,
-          image: product.images[0] || "",
+        // Convert to Product and ProductVariant format
+        const variant = {
+          id: product.id.toString(),
           weight: product.weight,
           weightUnit: product.weight_unit,
-          grade: product.grade,
-        });
+          grade: product.grade as any,
+          price: product.price / 100, // Convert from paise to rupees
+          compareAtPrice: product.compare_at_price ? product.compare_at_price / 100 : undefined,
+          sku: `SKU-${product.id}`,
+          inStock: true,
+        };
+
+        const productData: any = {
+          id: product.id.toString(),
+          name: product.name,
+          slug: product.slug,
+          images: product.images,
+          shortDescription: product.short_description || "",
+          description: product.short_description || "",
+          category: "nuts" as any,
+          goals: [] as any,
+          variants: [variant],
+          nutritionFacts: {
+            servingSize: "30g",
+            calories: 0,
+            protein: 0,
+            fats: 0,
+            carbs: 0,
+            fiber: 0,
+          },
+          ingredients: [],
+          allergens: [],
+          origin: "",
+          certifications: [],
+          rating: product.rating || 0,
+          reviewCount: 0,
+          tags: [],
+        };
+
+        addItem(productData, variant, 1);
         addedCount++;
       }
     });

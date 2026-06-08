@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ArrowRight, ShoppingCart, Star, Sparkles, Heart, RotateCcw } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useCart } from "@/lib/cart-context";
+import { useCart } from "@/lib/store";
 import { toast } from "sonner";
 
 interface Product {
@@ -108,17 +108,46 @@ export function PersonalizedRecommendations({
   }, [type, user?.uid, limit]);
 
   const handleAddToCart = (product: Product) => {
-    addItem({
-      productId: product.id.toString(),
-      variantId: product.id.toString(),
-      name: product.name,
-      slug: product.slug,
-      price: product.price,
-      image: product.images[0] || "",
+    // Get first variant as default
+    const variant = {
+      id: product.id.toString(),
       weight: product.weight,
       weightUnit: product.weight_unit,
-      grade: product.grade,
-    });
+      grade: product.grade as any,
+      price: product.price / 100, // Convert from paise to rupees
+      compareAtPrice: product.compare_at_price ? product.compare_at_price / 100 : undefined,
+      sku: `SKU-${product.id}`,
+      inStock: true,
+    };
+
+    const productData: any = {
+      id: product.id.toString(),
+      name: product.name,
+      slug: product.slug,
+      images: product.images,
+      shortDescription: product.short_description || "",
+      description: product.short_description || "",
+      category: "nuts" as any,
+      goals: [] as any,
+      variants: [variant],
+      nutritionFacts: {
+        servingSize: "30g",
+        calories: 0,
+        protein: 0,
+        fats: 0,
+        carbs: 0,
+        fiber: 0,
+      },
+      ingredients: [],
+      allergens: [],
+      origin: "",
+      certifications: [],
+      rating: product.rating || 0,
+      reviewCount: 0,
+      tags: [],
+    };
+
+    addItem(productData, variant, 1);
     toast.success(`${product.name} added to cart`);
   };
 
