@@ -30,6 +30,24 @@ async function verifyRecaptcha(token: string, expectedAction: string): Promise<{
     return { valid: true, score: 1.0 };
   }
 
+  // Validate configuration to prevent common mistakes
+  if (RECAPTCHA_PROJECT_ID.startsWith('6L')) {
+    console.error(
+      `[reCAPTCHA] Configuration Error: RECAPTCHA_PROJECT_ID is set to "${RECAPTCHA_PROJECT_ID}", ` +
+      'which looks like a reCAPTCHA Site Key (starts with 6L). It should be your Google Cloud Project ID (e.g., "valleynuts").'
+    );
+    return { valid: false, score: 0, error: 'reCAPTCHA configuration error: invalid project ID' };
+  }
+
+  if (RECAPTCHA_SECRET_KEY.startsWith('6L')) {
+    console.error(
+      `[reCAPTCHA] Configuration Error: RECAPTCHA_SECRET_KEY is set to "${RECAPTCHA_SECRET_KEY.substring(0, 10)}...", ` +
+      'which looks like a legacy reCAPTCHA Secret Key (starts with 6L). For reCAPTCHA Enterprise, ' +
+      'it must be a Google Cloud API Key (typically starting with "AIzaSy").'
+    );
+    return { valid: false, score: 0, error: 'reCAPTCHA configuration error: invalid API key' };
+  }
+
   try {
     const assessmentData: RecaptchaAssessment = {
       event: {
