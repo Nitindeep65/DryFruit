@@ -104,7 +104,6 @@ export const productVariantsRelations = relations(productVariants, ({ one }) => 
     references: [products.id],
   }),
 }));
-
 // Users table
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -229,6 +228,31 @@ export const reviews = pgTable('reviews', {
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 
+export const usersRelations = relations(users, ({ many }) => ({
+  orders: many(orders),
+  cartItems: many(cartItems),
+  reviews: many(reviews),
+}));
+
+export const ordersRelations = relations(orders, ({ one, many }) => ({
+  user: one(users, {
+    fields: [orders.userId],
+    references: [users.id],
+  }),
+  items: many(orderItems),
+}));
+
+export const orderItemsRelations = relations(orderItems, ({ one }) => ({
+  order: one(orders, {
+    fields: [orderItems.orderId],
+    references: [orders.id],
+  }),
+  product: one(products, {
+    fields: [orderItems.productId],
+    references: [products.id],
+  }),
+}));
+
 // Export types
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
@@ -266,6 +290,12 @@ export const heroContent = pgTable('hero_content', {
   imageUrl: varchar('image_url', { length: 500 }),
   badgeText: varchar('badge_text', { length: 100 }),
   isActive: boolean('is_active').default(true),
+  showcase: json('showcase').$type<Array<{
+    productSlug: string;
+    emoji: string;
+    badge: string;
+    color: string;
+  }>>(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
 

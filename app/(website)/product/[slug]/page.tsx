@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { products } from "@/lib/data";
-import { getProductBySlug as dbGetProductBySlug } from "@/lib/persistence/products";
+import { getProductBySlug as dbGetProductBySlug, listProducts } from "@/lib/persistence/products";
 import { convertDBProduct } from "@/lib/product-conversion";
 import ProductPageClient from "./product-client";
 
@@ -21,7 +20,13 @@ async function getDynamicProduct(slug: string) {
 }
 
 export async function generateStaticParams() {
-  return products.map((p) => ({ slug: p.slug }));
+  try {
+    const { products } = await listProducts({ limit: 100 });
+    return products.map((p) => ({ slug: p.slug }));
+  } catch (error) {
+    console.error("Error in generateStaticParams:", error);
+    return [];
+  }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

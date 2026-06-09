@@ -14,7 +14,19 @@ export async function POST() {
         secondary_cta_link VARCHAR(255), image_url VARCHAR(500), badge_text VARCHAR(100),
         is_active BOOLEAN DEFAULT true, updated_at TIMESTAMP DEFAULT NOW())`;
 
+      // Apply DB migration if the showcase column is missing
+      await sql`ALTER TABLE hero_content ADD COLUMN IF NOT EXISTS showcase JSONB`;
+
       const defaults = defaultCmsData();
+      const mainHero = defaults.hero.find(h => h.key === 'main');
+      if (mainHero && mainHero.showcase) {
+        await sql`
+          UPDATE hero_content 
+          SET showcase = ${JSON.stringify(mainHero.showcase)}::jsonb 
+          WHERE key = 'main' AND showcase IS NULL
+        `;
+      }
+
       await writeJsonFile('cms.json', defaults);
 
       return NextResponse.json({

@@ -32,6 +32,9 @@ type OrderRow = {
   address: string;
   city: string;
   products: { name: string; qty: number; price: number }[];
+  subtotal: number;
+  shippingCost: number;
+  discountAmount: number;
   total: number;
   status: string;
   date: string;
@@ -56,6 +59,9 @@ function mapApiOrder(o: Record<string, unknown>): OrderRow {
       qty: i.quantity,
       price: Math.round((i.price || 0) / 100),
     })),
+    subtotal: Math.round(Number(o.subtotal || 0) / 100),
+    shippingCost: Math.round(Number(o.shippingCost || 0) / 100),
+    discountAmount: Math.round(Number(o.discountAmount || 0) / 100),
     total: Math.round(Number(o.total) / 100),
     status: String(o.orderStatus),
     date: o.createdAt ? new Date(String(o.createdAt)).toLocaleDateString("en-IN") : "—",
@@ -275,110 +281,140 @@ export default function OrdersPage() {
                             <DialogTrigger onClick={() => setSelectedOrder(order)} className="inline-flex items-center gap-1 text-xs font-medium text-walnut hover:text-terracotta transition-colors px-2 py-1 rounded hover:bg-muted">
                               <Eye className="h-3.5 w-3.5" /> View
                             </DialogTrigger>
-                            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                            <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto bg-white p-6 rounded-2xl border border-earth/10 shadow-2xl">
                               <DialogHeader>
-                                <DialogTitle className="text-walnut flex items-center gap-2">
+                                <DialogTitle className="text-walnut flex items-center gap-2 text-lg font-bold">
                                   Order Details
-                                  <span className="font-mono text-sm text-muted-foreground">{order.orderNumber}</span>
+                                  <span className="font-mono text-xs text-muted-foreground px-2 py-0.5 bg-muted rounded">{order.orderNumber}</span>
                                 </DialogTitle>
                               </DialogHeader>
                               <div className="space-y-4 pt-2">
                                 {/* Status Timeline */}
-                                <div className="p-4 bg-muted/30 rounded-xl">
-                                  <p className="text-xs font-semibold text-muted-foreground mb-3 uppercase tracking-wider">Order Timeline</p>
-                                  <div className="flex items-center gap-0">
+                                <div className="p-5 bg-[#FDFBF9] border border-earth/10 rounded-2xl shadow-sm">
+                                  <p className="text-xs font-bold text-walnut uppercase tracking-widest mb-4">Order Timeline</p>
+                                  <div className="flex items-center justify-between relative px-2">
+                                    {/* Background Line */}
+                                    <div className="absolute top-4 left-6 right-6 h-0.5 bg-earth/10" />
                                     {statusFlow.map((s, i) => {
                                       const sCfg = statusConfig[s as keyof typeof statusConfig];
                                       const currentIdx = statusFlow.indexOf(order.status);
                                       const isCompleted = i <= currentIdx && order.status !== "cancelled";
                                       const isCurrent = i === currentIdx && order.status !== "cancelled";
                                       return (
-                                        <div key={s} className="flex items-center flex-1">
-                                          <div className="flex flex-col items-center">
-                                            <div className={`h-7 w-7 rounded-full flex items-center justify-center border-2 transition-all ${isCompleted ? "bg-sage border-sage" : "bg-white border-earth/20"}`}>
-                                              <sCfg.icon className={`h-3.5 w-3.5 ${isCompleted ? "text-white" : "text-muted-foreground"}`} />
-                                            </div>
-                                            <p className={`text-[10px] mt-1 font-medium ${isCurrent ? "text-walnut" : "text-muted-foreground"}`}>{sCfg.label}</p>
+                                        <div key={s} className="flex flex-col items-center z-10">
+                                          <div className={`h-8 w-8 rounded-full flex items-center justify-center border-2 transition-all shadow-sm ${isCompleted ? "bg-sage border-sage text-white" : "bg-white border-earth/20 text-muted-foreground"} ${isCurrent ? "ring-4 ring-sage/10 scale-110" : ""}`}>
+                                            <sCfg.icon className="h-4 w-4" />
                                           </div>
-                                          {i < statusFlow.length - 1 && (
-                                            <div className={`flex-1 h-0.5 mx-1 mb-4 ${i < currentIdx && order.status !== "cancelled" ? "bg-sage" : "bg-earth/15"}`} />
-                                          )}
+                                          <p className={`text-[10px] mt-2 font-bold tracking-wide uppercase ${isCurrent ? "text-walnut" : "text-muted-foreground/80"}`}>{sCfg.label}</p>
                                         </div>
                                       );
                                     })}
                                   </div>
                                   {order.status === "cancelled" && (
-                                    <div className="mt-2 flex items-center gap-2 text-red-600 text-xs">
-                                      <XCircle className="h-4 w-4" /> This order was cancelled
+                                    <div className="mt-4 flex items-center gap-2 text-red-600 text-xs bg-red-50 border border-red-100 rounded-lg p-2.5">
+                                      <XCircle className="h-4 w-4 flex-shrink-0" />
+                                      <span className="font-medium">This order was cancelled</span>
                                     </div>
                                   )}
                                 </div>
 
                                 {/* Customer Info */}
-                                <div className="grid grid-cols-2 gap-3">
-                                  <div className="p-4 bg-muted/30 rounded-xl space-y-2">
-                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Customer</p>
-                                    <p className="font-semibold text-walnut">{order.customer}</p>
-                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                      <Mail className="h-3.5 w-3.5" />{order.email}
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                  <div className="p-4 bg-white border border-earth/10 rounded-2xl shadow-sm space-y-3">
+                                    <p className="text-xs font-bold text-walnut uppercase tracking-widest">Customer Profile</p>
+                                    <div>
+                                      <p className="font-semibold text-walnut text-sm">{order.customer}</p>
                                     </div>
-                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                      <Phone className="h-3.5 w-3.5" />{order.phone}
+                                    <div className="space-y-1.5 pt-1.5 border-t border-earth/10">
+                                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                        <Mail className="h-3.5 w-3.5 text-muted-foreground/80" />
+                                        <span className="truncate">{order.email}</span>
+                                      </div>
+                                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                        <Phone className="h-3.5 w-3.5 text-muted-foreground/80" />
+                                        <span>{order.phone}</span>
+                                      </div>
                                     </div>
                                   </div>
-                                  <div className="p-4 bg-muted/30 rounded-xl space-y-2">
-                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Shipping Address</p>
-                                    <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                                      <MapPin className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
-                                      <span>{order.address}</span>
+                                  <div className="p-4 bg-white border border-earth/10 rounded-2xl shadow-sm space-y-3">
+                                    <p className="text-xs font-bold text-walnut uppercase tracking-widest">Shipping Destination</p>
+                                    <div className="flex items-start gap-2 text-xs text-walnut leading-relaxed">
+                                      <MapPin className="h-4 w-4 text-terracotta mt-0.5 flex-shrink-0" />
+                                      <div className="space-y-0.5">
+                                        <p className="font-semibold">{order.customer}</p>
+                                        <p className="text-muted-foreground">{order.address}</p>
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
 
                                 {/* Products */}
-                                <div>
-                                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Items Ordered</p>
-                                  <div className="space-y-2">
+                                <div className="space-y-3">
+                                  <p className="text-xs font-bold text-walnut uppercase tracking-widest">Items Ordered</p>
+                                  <div className="space-y-2 max-h-[180px] overflow-y-auto pr-1">
                                     {order.products.map((product, idx) => (
-                                      <div key={idx} className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
+                                      <div key={idx} className="flex justify-between items-center p-3 bg-white border border-earth/10 rounded-2xl shadow-sm">
                                         <div className="flex items-center gap-3">
-                                          <div className="h-8 w-8 rounded-lg bg-cream border border-earth/10 flex items-center justify-center">
-                                            <Package className="h-4 w-4 text-earth/50" />
+                                          <div className="h-9 w-9 rounded-xl bg-cream border border-earth/10 flex items-center justify-center flex-shrink-0">
+                                            <Package className="h-5 w-5 text-earth/60" />
                                           </div>
                                           <div>
-                                            <p className="text-sm font-medium text-walnut">{product.name}</p>
-                                            <p className="text-xs text-muted-foreground">Qty: {product.qty} × ₹{product.price}</p>
+                                            <p className="text-sm font-semibold text-walnut">{product.name}</p>
+                                            <p className="text-xs text-muted-foreground font-medium mt-0.5">Qty: {product.qty} × ₹{product.price.toLocaleString("en-IN")}</p>
                                           </div>
                                         </div>
-                                        <p className="text-sm font-bold text-walnut">₹{product.price * product.qty}</p>
+                                        <div className="text-right pr-2">
+                                          <p className="text-sm font-bold text-walnut">₹{(product.price * product.qty).toLocaleString("en-IN")}</p>
+                                        </div>
                                       </div>
                                     ))}
                                   </div>
                                 </div>
 
-                                {/* Total */}
-                                <div className="flex justify-between items-center p-4 bg-walnut text-white rounded-xl">
-                                  <div>
-                                    <p className="text-sm text-cream/70">Payment: {order.payment}</p>
-                                    <p className="font-semibold">Total Amount</p>
+                                {/* Total Breakdown */}
+                                <div className="bg-[#FDFBF9] border border-earth/10 rounded-2xl p-5 space-y-2.5 shadow-sm">
+                                  <div className="flex justify-between text-xs text-muted-foreground font-medium">
+                                    <span>Subtotal</span>
+                                    <span className="font-semibold text-walnut">₹{order.subtotal.toLocaleString("en-IN")}</span>
                                   </div>
-                                  <span className="text-2xl font-bold">₹{order.total.toLocaleString()}</span>
+                                  <div className="flex justify-between text-xs text-muted-foreground font-medium">
+                                    <span>Shipping</span>
+                                    <span className="font-semibold text-walnut">
+                                      {order.shippingCost === 0 ? <span className="text-sage font-bold">Free</span> : `₹${order.shippingCost.toLocaleString("en-IN")}`}
+                                    </span>
+                                  </div>
+                                  {order.discountAmount > 0 && (
+                                    <div className="flex justify-between text-xs text-red-600 font-medium">
+                                      <span>Discount</span>
+                                      <span className="font-semibold">-₹{order.discountAmount.toLocaleString("en-IN")}</span>
+                                    </div>
+                                  )}
+                                  <Separator className="bg-earth/10" />
+                                  <div className="flex justify-between items-center pt-1">
+                                    <div>
+                                      <span className="font-extrabold text-walnut text-xs uppercase tracking-wide">Grand Total</span>
+                                      <span className="text-[10px] font-semibold text-muted-foreground block mt-0.5">Payment Status: {order.payment}</span>
+                                    </div>
+                                    <span className="text-xl font-black text-terracotta pr-2">₹{order.total.toLocaleString("en-IN")}</span>
+                                  </div>
                                 </div>
 
                                 {/* Status Update */}
-                                <div className="flex items-center gap-3 p-4 bg-muted/30 rounded-xl">
-                                  <p className="text-sm font-medium text-walnut">Update Status:</p>
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-4 bg-[#FDFBF9] border border-earth/10 rounded-2xl">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-bold text-walnut uppercase tracking-wider">Update Status:</span>
+                                  </div>
                                   <Select value={order.status} onValueChange={(v) => v && updateOrderStatus(order.id, order.orderNumber, v)}>
-                                    <SelectTrigger className="w-44 h-9">
+                                    <SelectTrigger className="w-full sm:w-44 h-9 bg-white border-earth/25 text-xs rounded-lg font-medium text-walnut">
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                       {Object.entries(statusConfig).map(([key, val]) => (
-                                        <SelectItem key={key} value={key}>{val.label}</SelectItem>
+                                        <SelectItem key={key} value={key} className="text-xs font-medium">{val.label}</SelectItem>
                                       ))}
                                     </SelectContent>
                                   </Select>
-                                  <Button size="sm" variant="outline" className="h-9 gap-1.5 ml-auto">
+                                  <Button size="sm" variant="outline" className="h-9 gap-1.5 sm:ml-auto border-earth/20 rounded-lg text-xs font-medium text-walnut hover:bg-muted bg-white">
                                     <Printer className="h-3.5 w-3.5" /> Print Invoice
                                   </Button>
                                 </div>

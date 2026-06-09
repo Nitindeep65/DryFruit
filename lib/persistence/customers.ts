@@ -1,5 +1,5 @@
 import { db, isDatabaseConfigured } from "@/lib/db";
-import { users } from "@/lib/schema";
+import { users, orders } from "@/lib/schema";
 import { readJsonFile, writeJsonFile } from "@/lib/file-store";
 import { eq, desc } from "drizzle-orm";
 
@@ -79,24 +79,121 @@ async function saveFile(data: CustomersFile) {
 
 export async function listCustomers() {
   if (isDatabaseConfigured && db) {
-    const rows = await db.select().from(users).orderBy(desc(users.createdAt));
-    const customers: StoredCustomer[] = rows.map((u) => ({
-      id: u.id,
-      name: u.name || u.email.split("@")[0],
-      email: u.email,
-      phone: u.phone,
-      addressLine1: u.addressLine1,
-      city: u.city,
-      state: u.state,
-      pincode: u.pincode,
-      totalOrders: 0,
-      totalSpent: 0,
-      joinedDate: u.createdAt?.toISOString().slice(0, 10) || now(),
-      lastOrder: u.updatedAt?.toISOString().slice(0, 10) || now(),
-      status: "active",
-      createdAt: u.createdAt?.toISOString() || now(),
-      updatedAt: u.updatedAt?.toISOString() || now(),
-    }));
+    const userRows = await db.select().from(users).orderBy(desc(users.createdAt));
+    const orderRows = await db.select().from(orders);
+
+    // Map to aggregate orders by email
+    const emailAggregates: Record<string, {
+      totalOrders: number;
+      totalSpent: number;
+      lastOrderDate: Date | null;
+      firstOrderDate: Date | null;
+    }> = {};
+
+    for (const o of orderRows) {
+      const email = o.guestEmail?.toLowerCase() || "";
+      if (!email) continue;
+      if (!emailAggregates[email]) {
+        emailAggregates[email] = {
+          totalOrders: 0,
+          totalSpent: 0,
+          lastOrderDate: null,
+          firstOrderDate: null,
+        };
+      }
+      const agg = emailAggregates[email];
+      agg.totalOrders += 1;
+      agg.totalSpent += (o.total || 0) / 100; // total is in paise
+      const orderDate = o.createdAt ? new Date(o.createdAt) : new Date();
+      if (!agg.lastOrderDate || orderDate > agg.lastOrderDate) {
+        agg.lastOrderDate = orderDate;
+      }
+      if (!agg.firstOrderDate || orderDate < agg.firstOrderDate) {
+        agg.firstOrderDate = orderDate;
+      }
+    }
+
+    const customers: StoredCustomer[] = [];
+    const processedEmails = new Set<string>();
+
+    // 1. Registered Users
+    for (const u of userRows) {
+      const email = u.email.toLowerCase();
+      processedEmails.add(email);
+      const agg = emailAggregates[email] || { totalOrders: 0, totalSpent: 0, lastOrderDate: null, firstOrderDate: null };
+      
+      let status: StoredCustomer["status"] = "new";
+      if (agg.totalSpent >= 10000 || agg.totalOrders >= 5) {
+        status = "vip";
+      } else if (agg.totalOrders > 0) {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        if (agg.lastOrderDate && agg.lastOrderDate >= thirtyDaysAgo) {
+          status = "active";
+        } else {
+          status = "inactive";
+        }
+      }
+
+      customers.push({
+        id: u.id,
+        name: u.name || u.email.split("@")[0],
+        email: u.email,
+        phone: u.phone,
+        addressLine1: u.addressLine1,
+        city: u.city,
+        state: u.state,
+        pincode: u.pincode,
+        totalOrders: agg.totalOrders,
+        totalSpent: agg.totalSpent,
+        joinedDate: u.createdAt?.toISOString().slice(0, 10) || now().slice(0, 10),
+        lastOrder: agg.lastOrderDate?.toISOString().slice(0, 10) || u.updatedAt?.toISOString().slice(0, 10) || now().slice(0, 10),
+        status,
+        createdAt: u.createdAt?.toISOString() || now(),
+        updatedAt: u.updatedAt?.toISOString() || now(),
+      });
+    }
+
+    // 2. Guest Customers
+    let virtualId = 100000;
+    for (const [email, agg] of Object.entries(emailAggregates)) {
+      if (processedEmails.has(email)) continue;
+      
+      const representativeOrder = orderRows.find(o => o.guestEmail?.toLowerCase() === email);
+      if (!representativeOrder) continue;
+
+      let status: StoredCustomer["status"] = "new";
+      if (agg.totalSpent >= 10000 || agg.totalOrders >= 5) {
+        status = "vip";
+      } else if (agg.totalOrders > 0) {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        if (agg.lastOrderDate && agg.lastOrderDate >= thirtyDaysAgo) {
+          status = "active";
+        } else {
+          status = "inactive";
+        }
+      }
+
+      customers.push({
+        id: virtualId++,
+        name: representativeOrder.guestName || email.split("@")[0],
+        email: email,
+        phone: representativeOrder.guestPhone || null,
+        addressLine1: (representativeOrder.shippingAddress as any)?.line1 || null,
+        city: (representativeOrder.shippingAddress as any)?.city || null,
+        state: (representativeOrder.shippingAddress as any)?.state || null,
+        pincode: (representativeOrder.shippingAddress as any)?.pincode || null,
+        totalOrders: agg.totalOrders,
+        totalSpent: agg.totalSpent,
+        joinedDate: agg.firstOrderDate?.toISOString().slice(0, 10) || now().slice(0, 10),
+        lastOrder: agg.lastOrderDate?.toISOString().slice(0, 10) || now().slice(0, 10),
+        status,
+        createdAt: agg.firstOrderDate?.toISOString() || now(),
+        updatedAt: agg.lastOrderDate?.toISOString() || now(),
+      });
+    }
+
     return { customers, source: "database" as const };
   }
   const file = await loadFile();

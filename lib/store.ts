@@ -21,154 +21,149 @@ interface ProductStore {
   resetToSeed: () => void;
 }
 
-export const useProductStore = create<ProductStore>()(
-  persist(
-    (set, get) => ({
-      products: seedProducts,
-      isLoading: false,
-      error: null,
+export const useProductStore = create<ProductStore>((set, get) => ({
+  products: [],
+  isLoading: false,
+  error: null,
 
-      fetchProducts: async () => {
-        set({ isLoading: true, error: null });
-        try {
-          const res = await fetch("/api/products");
-          const data = await res.json();
-          
-          if (data.success && data.products) {
-            const converted = data.products.map(convertDBProduct);
-            set({ products: converted, isLoading: false, error: null });
-            return true;
-          }
-          set({ isLoading: false, error: data.error || "Failed to load products" });
-          return false;
-        } catch (err) {
-          console.error("Failed to fetch products:", err);
-          set({ isLoading: false, error: "Failed to load products" });
-          return false;
-        }
-      },
-
-      addProduct: async (product) => {
-        try {
-          const res = await fetch("/api/products", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              slug: product.slug,
-              name: product.name,
-              shortDescription: product.shortDescription,
-              description: product.description,
-              category: product.category,
-              origin: product.origin,
-              images: product.images,
-              isBestseller: product.isBestseller,
-              isNew: product.isNew,
-              nutritionFacts: product.nutritionFacts,
-              ingredients: product.ingredients,
-              allergens: product.allergens,
-              certifications: product.certifications,
-              goals: product.goals,
-              rating: product.rating.toString(),
-              reviewCount: product.reviewCount,
-              tags: product.tags,
-              pairsWith: product.pairsWith,
-              variants: product.variants.map((v) => ({
-                sku: v.sku,
-                weight: v.weight,
-                weightUnit: v.weightUnit,
-                grade: v.grade,
-                price: v.price,
-                compareAtPrice: v.compareAtPrice,
-                inStock: v.inStock,
-              })),
-            }),
-          });
-          
-          const data = await res.json();
-          if (data.success) {
-            await get().fetchProducts();
-            return true;
-          }
-          set({ error: data.error || "Failed to add product" });
-          return false;
-        } catch (err) {
-          console.error("Failed to add product:", err);
-          set({ error: "Failed to add product" });
-          return false;
-        }
-      },
-
-      updateProduct: async (id, updates) => {
-        try {
-          const product = get().products.find((p) => p.id === id);
-          if (!product) return false;
-          
-          const res = await fetch(`/api/products/${product.slug}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              ...updates,
-              variants: updates.variants?.map((v) => ({
-                sku: v.sku,
-                weight: v.weight,
-                weightUnit: v.weightUnit,
-                grade: v.grade,
-                price: v.price,
-                compareAtPrice: v.compareAtPrice,
-                inStock: v.inStock,
-              })),
-            }),
-          });
-          
-          const data = await res.json();
-          if (data.success) {
-            await get().fetchProducts(); // Refresh list
-            return true;
-          }
-          set({ error: data.error || "Failed to update product" });
-          return false;
-        } catch (err) {
-          console.error("Failed to update product:", err);
-          set({ error: "Failed to update product" });
-          return false;
-        }
-      },
-
-      deleteProduct: async (id) => {
-        try {
-          const product = get().products.find((p) => p.id === id);
-          if (!product) return false;
-          
-          const res = await fetch(`/api/products/${product.slug}`, {
-            method: "DELETE",
-          });
-          
-          const data = await res.json();
-          if (data.success) {
-            await get().fetchProducts(); // Refresh list
-            return true;
-          }
-          set({ error: data.error || "Failed to delete product" });
-          return false;
-        } catch (err) {
-          console.error("Failed to delete product:", err);
-          set({ error: "Failed to delete product" });
-          return false;
-        }
-      },
-
-      deleteProducts: async (ids) => {
-        for (const id of ids) {
-          await get().deleteProduct(id);
-        }
+  fetchProducts: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const res = await fetch("/api/products");
+      const data = await res.json();
+      
+      if (data.success && data.products) {
+        const converted = data.products.map(convertDBProduct);
+        set({ products: converted, isLoading: false, error: null });
         return true;
-      },
+      }
+      set({ isLoading: false, error: data.error || "Failed to load products" });
+      return false;
+    } catch (err) {
+      console.error("Failed to fetch products:", err);
+      set({ isLoading: false, error: "Failed to load products" });
+      return false;
+    }
+  },
 
-      resetToSeed: () => set({ products: seedProducts }),
-    }),
-    { name: "valleynuts-products" }
-  )
-);
+  addProduct: async (product) => {
+    try {
+      const res = await fetch("/api/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: product.slug,
+          name: product.name,
+          shortDescription: product.shortDescription,
+          description: product.description,
+          category: product.category,
+          origin: product.origin,
+          images: product.images,
+          isBestseller: product.isBestseller,
+          isNew: product.isNew,
+          nutritionFacts: product.nutritionFacts,
+          ingredients: product.ingredients,
+          allergens: product.allergens,
+          certifications: product.certifications,
+          goals: product.goals,
+          rating: product.rating.toString(),
+          reviewCount: product.reviewCount,
+          tags: product.tags,
+          pairsWith: product.pairsWith,
+          variants: product.variants.map((v) => ({
+            sku: v.sku,
+            weight: v.weight,
+            weightUnit: v.weightUnit,
+            grade: v.grade,
+            price: v.price,
+            compareAtPrice: v.compareAtPrice,
+            inStock: v.inStock,
+          })),
+        }),
+      });
+      
+      const data = await res.json();
+      if (data.success) {
+        await get().fetchProducts();
+        return true;
+      }
+      set({ error: data.error || "Failed to add product" });
+      return false;
+    } catch (err) {
+      console.error("Failed to add product:", err);
+      set({ error: "Failed to add product" });
+      return false;
+    }
+  },
+
+  updateProduct: async (id, updates) => {
+    try {
+      const product = get().products.find((p) => p.id === id);
+      if (!product) return false;
+      
+      const res = await fetch(`/api/products/${product.slug}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...updates,
+          variants: updates.variants?.map((v) => ({
+            sku: v.sku,
+            weight: v.weight,
+            weightUnit: v.weightUnit,
+            grade: v.grade,
+            price: v.price,
+            compareAtPrice: v.compareAtPrice,
+            inStock: v.inStock,
+          })),
+        }),
+      });
+      
+      const data = await res.json();
+      if (data.success) {
+        await get().fetchProducts(); // Refresh list
+        return true;
+      }
+      set({ error: data.error || "Failed to update product" });
+      return false;
+    } catch (err) {
+      console.error("Failed to update product:", err);
+      set({ error: "Failed to update product" });
+      return false;
+    }
+  },
+
+  deleteProduct: async (id) => {
+    try {
+      const product = get().products.find((p) => p.id === id);
+      if (!product) return false;
+      
+      const res = await fetch(`/api/products/${product.slug}`, {
+        method: "DELETE",
+      });
+      
+      const data = await res.json();
+      if (data.success) {
+        await get().fetchProducts(); // Refresh list
+        return true;
+      }
+      set({ error: data.error || "Failed to delete product" });
+      return false;
+    } catch (err) {
+      console.error("Failed to delete product:", err);
+      set({ error: "Failed to delete product" });
+      return false;
+    }
+  },
+
+  deleteProducts: async (ids) => {
+    for (const id of ids) {
+      await get().deleteProduct(id);
+    }
+    return true;
+  },
+
+  resetToSeed: () => {},
+}));
 
 export interface CartItem {
   product: Product;

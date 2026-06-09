@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { getProductsByCategory } from "@/lib/data";
+import { listProducts } from "@/lib/persistence/products";
 import {
   Gift,
   Star,
@@ -83,8 +83,14 @@ const pricingTiers = [
   { qty: "50+ boxes", discount: "18%", label: "Large Bulk", color: "border-sage/40 bg-sage/5", highlight: true },
 ];
 
-export default function GiftingPage() {
-  const giftBoxes = getProductsByCategory("gift-boxes");
+export default async function GiftingPage() {
+  let giftBoxes: any[] = [];
+  try {
+    const { products } = await listProducts({ category: "gift-boxes" as any });
+    giftBoxes = products;
+  } catch (error) {
+    console.error("Error fetching gift-boxes from db:", error);
+  }
 
   return (
     <div className="flex flex-col bg-[#FAF8F5]">
@@ -268,7 +274,7 @@ export default function GiftingPage() {
 
                     {/* Contents */}
                     <div className="flex flex-wrap gap-1.5 mb-5">
-                      {box.ingredients.map((ing) => (
+                      {(box.ingredients as string[] || []).map((ing: string) => (
                         <span key={ing} className="text-xs font-medium text-earth bg-earth/8 border border-earth/15 px-2.5 py-1 rounded-full">
                           {ing}
                         </span>
@@ -277,7 +283,7 @@ export default function GiftingPage() {
 
                     {/* Variants */}
                     <div className="flex flex-wrap gap-2 mb-5">
-                      {box.variants.map((v) => (
+                      {(box.variants as any[] || []).map((v: any) => (
                         <span key={v.id} className="text-xs font-semibold text-walnut bg-cream border border-earth/20 px-3 py-1.5 rounded-xl">
                           {v.weight}{v.weightUnit} — ₹{v.price}
                         </span>

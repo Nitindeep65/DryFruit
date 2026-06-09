@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
-import { products } from "@/lib/data";
+import { listProducts } from "@/lib/persistence/products";
 
 const siteUrl = "https://www.valleynuts.shop";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: siteUrl,
@@ -49,7 +49,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  const productPages: MetadataRoute.Sitemap = products.map((product) => ({
+  let dbProducts: any[] = [];
+  try {
+    const { products } = await listProducts({ limit: 200 });
+    dbProducts = products;
+  } catch (error) {
+    console.error("Error generating sitemap products:", error);
+  }
+
+  const productPages: MetadataRoute.Sitemap = dbProducts.map((product) => ({
     url: `${siteUrl}/product/${product.slug}`,
     lastModified: new Date(),
     changeFrequency: "weekly" as const,

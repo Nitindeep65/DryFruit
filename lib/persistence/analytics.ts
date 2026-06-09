@@ -1,6 +1,6 @@
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { orders, orderItems, products, users } from "@/lib/schema";
-import { eq, gte, sql as drizzleSql } from "drizzle-orm";
+import { eq, gte, desc, sql as drizzleSql } from "drizzle-orm";
 import * as orderPersistence from "./orders";
 import * as productPersistence from "./products";
 import * as customerPersistence from "./customers";
@@ -67,7 +67,17 @@ export async function getAnalytics(days = 30) {
         total: drizzleSql`SUM(${orders.total})`.mapWith(Number),
       }).from(orders);
       const totalRevenue = (revenueResult[0]?.total || 0) / 100;
-      const totalCustomers = await db.$count(users);
+
+      // Get unique customer emails across registered users and guest checkouts
+      const dbUsers = await db.select({ email: users.email }).from(users);
+      const dbOrders = await db.select({ guestEmail: orders.guestEmail }).from(orders);
+      const uniqueEmails = new Set<string>();
+      dbUsers.forEach(u => uniqueEmails.add(u.email.toLowerCase()));
+      dbOrders.forEach(o => {
+        if (o.guestEmail) uniqueEmails.add(o.guestEmail.toLowerCase());
+      });
+      const totalCustomers = uniqueEmails.size;
+
       const totalProducts = await db.$count(products);
 
       const ordersByStatus = await db.select({
@@ -75,14 +85,11 @@ export async function getAnalytics(days = 30) {
         count: drizzleSql`COUNT(*)`.mapWith(Number),
       }).from(orders).groupBy(orders.orderStatus);
 
-      const recentOrders = await db.select({
-        id: orders.id,
-        orderNumber: orders.orderNumber,
-        total: orders.total,
-        status: orders.orderStatus,
-        createdAt: orders.createdAt,
-        customerName: orders.guestName,
-      }).from(orders).orderBy(drizzleSql`${orders.createdAt} DESC`).limit(5);
+      const recentOrders = await db.query.orders.findMany({
+        orderBy: desc(orders.createdAt),
+        limit: 5,
+        with: { items: true },
+      });
 
       const topProducts = await db.select({
         name: orderItems.productName,
@@ -90,11 +97,34 @@ export async function getAnalytics(days = 30) {
         revenue: drizzleSql`SUM(${orderItems.total})`.mapWith(Number),
       }).from(orderItems).groupBy(orderItems.productName).orderBy(drizzleSql`SUM(${orderItems.quantity}) DESC`).limit(5);
 
-      const revenueByDay = await db.select({
+      const revenueByDayRaw = await db.select({
         date: drizzleSql`DATE(${orders.createdAt})`,
         revenue: drizzleSql`SUM(${orders.total})`.mapWith(Number),
         orders: drizzleSql`COUNT(*)`.mapWith(Number),
       }).from(orders).where(gte(orders.createdAt, startDate)).groupBy(drizzleSql`DATE(${orders.createdAt})`);
+
+      // Pad revenue data for the chart so it is a continuous time-series
+      const dateMap: Record<string, { date: string; revenue: number; orders: number }> = {};
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dateStr = d.toISOString().slice(0, 10);
+        dateMap[dateStr] = { date: dateStr, revenue: 0, orders: 0 };
+      }
+
+      for (const row of revenueByDayRaw) {
+        if (row.date) {
+          const formattedDate = new Date(row.date as any).toISOString().slice(0, 10);
+          if (dateMap[formattedDate]) {
+            dateMap[formattedDate].revenue = row.revenue / 100;
+            dateMap[formattedDate].orders = row.orders;
+          } else {
+            dateMap[formattedDate] = { date: formattedDate, revenue: row.revenue / 100, orders: row.orders };
+          }
+        }
+      }
+
+      const revenueByDay = Object.values(dateMap).sort((a, b) => a.date.localeCompare(b.date));
 
       const lowStockProducts = await db.select({
         id: products.id,
@@ -128,12 +158,16 @@ export async function getAnalytics(days = 30) {
         },
         ordersByStatus,
         recentOrders: recentOrders.map((o) => ({
-          ...o,
+          id: o.id,
+          orderNumber: o.orderNumber,
           total: o.total / 100,
-          customerName: o.customerName || "Guest",
+          status: o.orderStatus ?? "pending",
+          customerName: o.guestName || "Guest",
+          createdAt: o.createdAt?.toISOString() || new Date().toISOString(),
+          firstProduct: o.items?.[0]?.productName || "—",
         })),
         topProducts: topProducts.map((p) => ({ ...p, revenue: p.revenue / 100 })),
-        revenueByDay: revenueByDay.map((d) => ({ ...d, revenue: d.revenue / 100 })),
+        revenueByDay,
         lowStockProducts,
         categoryBreakdown,
         source: "database" as const,

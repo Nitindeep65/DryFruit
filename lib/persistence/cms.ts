@@ -43,6 +43,11 @@ export function defaultCmsData(): CmsData {
         imageUrl: "/hero/hero.jpg",
         badgeText: "FSSAI Certified",
         isActive: true,
+        showcase: [
+          { productSlug: "kashmiri-almonds", emoji: "🥜", badge: "Bestseller", color: "from-amber-400/20 to-orange-300/10" },
+          { productSlug: "kashmiri-walnuts", emoji: "🌰", badge: "Premium", color: "from-stone-400/20 to-amber-300/10" },
+          { productSlug: "premium-cashews", emoji: "🌸", badge: "Pure", color: "from-purple-400/20 to-pink-300/10" }
+        ],
         updatedAt: ts(),
       },
     ],

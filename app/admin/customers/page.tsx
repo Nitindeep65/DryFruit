@@ -239,7 +239,7 @@ export default function CustomersPage() {
                           <DialogTrigger className="text-xs font-medium text-walnut hover:text-terracotta transition-colors px-2 py-1 rounded hover:bg-muted">
                             View Profile
                           </DialogTrigger>
-                          <DialogContent className="max-w-lg">
+                          <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
                             <DialogHeader>
                               <DialogTitle className="text-walnut">Customer Profile</DialogTitle>
                             </DialogHeader>

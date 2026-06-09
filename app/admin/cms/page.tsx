@@ -25,15 +25,35 @@ interface CmsContent {
   cta: any[];
 }
 
+const defaultShowcase = [
+  { productSlug: "kashmiri-almonds", emoji: "🥜", badge: "Bestseller", color: "from-amber-400/20 to-orange-300/10" },
+  { productSlug: "kashmiri-walnuts", emoji: "🌰", badge: "Premium", color: "from-stone-400/20 to-amber-300/10" },
+  { productSlug: "premium-cashews", emoji: "🌸", badge: "Pure", color: "from-purple-400/20 to-pink-300/10" }
+];
+
 export default function CmsAdminPage() {
   const [content, setContent] = useState<CmsContent | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("hero");
+  const [productsList, setProductsList] = useState<any[]>([]);
 
   useEffect(() => {
     fetchContent();
+    fetchProducts();
   }, []);
+
+  async function fetchProducts() {
+    try {
+      const res = await fetch("/api/products");
+      const data = await res.json();
+      if (data.success) {
+        setProductsList(data.products || []);
+      }
+    } catch (err) {
+      console.error("Error fetching products:", err);
+    }
+  }
 
   async function fetchContent() {
     setIsLoading(true);
@@ -300,6 +320,110 @@ export default function CmsAdminPage() {
                         onBlur={(e) => saveContent("hero", item.id, { imageUrl: e.target.value })}
                         placeholder="/hero/hero.jpg"
                       />
+                    </div>
+                  </div>
+
+                  {/* Showcase Products Section */}
+                  <div className="border-t border-earth/15 pt-5 mt-5 space-y-4">
+                    <div>
+                      <h4 className="text-sm font-semibold text-walnut">Showcase Products (Carousel)</h4>
+                      <p className="text-xs text-muted-foreground">Select and configure the 3 rotating cards in the Hero section</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      {[0, 1, 2].map((idx) => {
+                        const showcaseList = item.showcase && Array.isArray(item.showcase) && item.showcase.length > 0
+                          ? item.showcase
+                          : defaultShowcase;
+                        const showcaseItem = showcaseList[idx] || {
+                          productSlug: "",
+                          emoji: "",
+                          badge: "",
+                          color: ""
+                        };
+                        
+                        return (
+                          <div key={idx} className="bg-muted/30 border border-earth/10 rounded-2xl p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-terracotta uppercase">Card {idx + 1}</span>
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[10px] font-bold text-muted-foreground uppercase">Product</Label>
+                              <select
+                                className="w-full text-sm bg-background border border-input rounded-md px-3 h-9"
+                                defaultValue={showcaseItem.productSlug || ""}
+                                onChange={(e) => {
+                                  const updatedShowcase = [...showcaseList];
+                                  updatedShowcase[idx] = {
+                                    ...showcaseItem,
+                                    productSlug: e.target.value
+                                  };
+                                  saveContent("hero", item.id, { showcase: updatedShowcase });
+                                }}
+                              >
+                                <option value="">-- Select Product --</option>
+                                {productsList.map((p: any) => (
+                                  <option key={p.id} value={p.slug}>
+                                    {p.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <Label className="text-[10px] font-bold text-muted-foreground uppercase">Emoji</Label>
+                                <Input
+                                  defaultValue={showcaseItem.emoji || ""}
+                                  onBlur={(e) => {
+                                    const updatedShowcase = [...showcaseList];
+                                    updatedShowcase[idx] = {
+                                      ...showcaseItem,
+                                      emoji: e.target.value
+                                    };
+                                    saveContent("hero", item.id, { showcase: updatedShowcase });
+                                  }}
+                                  placeholder="🥜"
+                                />
+                              </div>
+
+                              <div className="space-y-1">
+                                <Label className="text-[10px] font-bold text-muted-foreground uppercase">Badge</Label>
+                                <Input
+                                  defaultValue={showcaseItem.badge || ""}
+                                  onBlur={(e) => {
+                                    const updatedShowcase = [...showcaseList];
+                                    updatedShowcase[idx] = {
+                                      ...showcaseItem,
+                                      badge: e.target.value
+                                    };
+                                    saveContent("hero", item.id, { showcase: updatedShowcase });
+                                  }}
+                                  placeholder="Bestseller"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label className="text-[10px] font-bold text-muted-foreground uppercase">Color Gradient</Label>
+                              <Input
+                                defaultValue={showcaseItem.color || ""}
+                                onBlur={(e) => {
+                                  const updatedShowcase = [...showcaseList];
+                                  updatedShowcase[idx] = {
+                                    ...showcaseItem,
+                                    color: e.target.value
+                                  };
+                                  saveContent("hero", item.id, { showcase: updatedShowcase });
+                                }}
+                                placeholder="from-amber-400/20 to-orange-300/10"
+                                className="text-xs font-mono"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </CardContent>

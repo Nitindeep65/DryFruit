@@ -311,7 +311,7 @@ export default function ProductsPage() {
             <Plus className="h-3.5 w-3.5" /> Add Product
           </Button>
           <Dialog open={isDialogOpen} onOpenChange={(open) => { if (!open) closeDialog(); }}>
-            <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+            <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle className="text-walnut text-base">
                   {editingProduct ? "Edit Product" : "Add New Product"}

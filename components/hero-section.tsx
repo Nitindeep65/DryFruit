@@ -66,15 +66,16 @@ const tickerItems = [
 
 const rotatingWords = ["Almonds", "Walnuts", "Saffron", "Dates", "Honey"];
 
-const productShowcase = [
-  { emoji: "🥜", name: "Mamra Almonds", weight: "250g", price: "₹899", badge: "Bestseller", color: "from-amber-400/20 to-orange-300/10" },
-  { emoji: "🌰", name: "Kashmiri Walnuts", weight: "500g", price: "₹1,299", badge: "Premium", color: "from-stone-400/20 to-amber-300/10" },
-  { emoji: "🌸", name: "Kashmiri Saffron", weight: "1g", price: "₹499", badge: "Pure", color: "from-purple-400/20 to-pink-300/10" },
+const defaultShowcase = [
+  { slug: "kashmiri-almonds", emoji: "🥜", name: "Mamra Almonds", weight: "250g", price: "₹899", badge: "Bestseller", color: "from-amber-400/20 to-orange-300/10" },
+  { slug: "kashmiri-walnuts", emoji: "🌰", name: "Kashmiri Walnuts", weight: "500g", price: "₹1,299", badge: "Premium", color: "from-stone-400/20 to-amber-300/10" },
+  { slug: "kashmiri-saffron", emoji: "🌸", name: "Kashmiri Saffron", weight: "1g", price: "₹499", badge: "Pure", color: "from-purple-400/20 to-pink-300/10" },
 ];
 
 export function HeroSection() {
   const [hero, setHero] = useState<HeroContent>(defaultHero);
   const [wordIndex, setWordIndex] = useState(0);
+  const [showcaseProducts, setShowcaseProducts] = useState<any[]>(defaultShowcase);
   const [activeProduct, setActiveProduct] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -91,16 +92,50 @@ export function HeroSection() {
   useEffect(() => {
     async function fetchContent() {
       try {
-        const res = await fetch("/api/cms?section=hero");
-        const data = await res.json();
-        if (data.success) {
+        const [cmsRes, productsRes] = await Promise.all([
+          fetch("/api/cms?section=hero"),
+          fetch("/api/products")
+        ]);
+        const cmsData = await cmsRes.json();
+        const productsData = await productsRes.json();
+
+        if (cmsData.success) {
           const heroData =
-            data.data.hero?.find((h: HeroContent) => h.key === "main" && h.isActive) ||
-            data.data.hero?.[0];
-          if (heroData) setHero(heroData);
+            cmsData.data.hero?.find((h: any) => h.key === "main" && h.isActive) ||
+            cmsData.data.hero?.[0];
+          if (heroData) {
+            setHero(heroData);
+
+            if (heroData.showcase && Array.isArray(heroData.showcase) && heroData.showcase.length > 0) {
+              const dbProducts = productsData.success ? (productsData.products || []) : [];
+              const resolved = heroData.showcase.map((item: any) => {
+                const dbProduct = dbProducts.find((p: any) => p.slug === item.productSlug);
+                if (dbProduct) {
+                  const variant = dbProduct.variants?.[0];
+                  const weightStr = variant ? `${variant.weight}${variant.weightUnit || 'g'}` : "250g";
+                  const priceStr = variant ? `₹${Math.round(variant.price / 100)}` : "₹0";
+
+                  return {
+                    slug: dbProduct.slug,
+                    emoji: item.emoji || "📦",
+                    name: dbProduct.name,
+                    weight: weightStr,
+                    price: priceStr,
+                    badge: item.badge || "Premium",
+                    color: item.color || "from-amber-400/20 to-orange-300/10"
+                  };
+                }
+                return defaultShowcase.find((ds) => ds.slug === item.productSlug) || null;
+              }).filter(Boolean);
+
+              if (resolved.length > 0) {
+                setShowcaseProducts(resolved);
+              }
+            }
+          }
         }
-      } catch {
-        /* use defaults */
+      } catch (err) {
+        console.error("Error loading hero content:", err);
       }
     }
     fetchContent();
@@ -116,11 +151,12 @@ export function HeroSection() {
 
   // Rotate product showcase
   useEffect(() => {
+    if (showcaseProducts.length === 0) return;
     const interval = setInterval(() => {
-      setActiveProduct((i) => (i + 1) % productShowcase.length);
+      setActiveProduct((i) => (i + 1) % showcaseProducts.length);
     }, 3500);
     return () => clearInterval(interval);
-  }, []);
+  }, [showcaseProducts.length]);
 
   return (
     <section
@@ -390,7 +426,7 @@ export function HeroSection() {
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeProduct}
-                    className={`relative rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-br ${productShowcase[activeProduct].color} backdrop-blur-xl p-6 shadow-2xl`}
+                    className={`relative rounded-3xl overflow-hidden border border-white/15 bg-gradient-to-br ${showcaseProducts[activeProduct]?.color || "from-amber-400/20 to-orange-300/10"} backdrop-blur-xl p-6 shadow-2xl`}
                     style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(24px)" }}
                     initial={{ opacity: 0, scale: 0.92, y: 20 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -399,7 +435,7 @@ export function HeroSection() {
                   >
                     {/* Badge */}
                     <span className="inline-flex items-center gap-1 bg-terracotta text-white text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider mb-4">
-                      <Sparkles className="h-2.5 w-2.5" /> {productShowcase[activeProduct].badge}
+                      <Sparkles className="h-2.5 w-2.5" /> {showcaseProducts[activeProduct]?.badge || "Bestseller"}
                     </span>
 
                     {/* Emoji */}
@@ -408,17 +444,17 @@ export function HeroSection() {
                       animate={{ y: [0, -6, 0], rotate: [0, 2, -2, 0] }}
                       transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
                     >
-                      {productShowcase[activeProduct].emoji}
+                      {showcaseProducts[activeProduct]?.emoji || "🥜"}
                     </motion.div>
 
                     <h3 className="text-white font-bold text-lg lg:text-xl mb-1">
-                      {productShowcase[activeProduct].name}
+                      {showcaseProducts[activeProduct]?.name}
                     </h3>
-                    <p className="text-white/50 text-sm mb-4">{productShowcase[activeProduct].weight}</p>
+                    <p className="text-white/50 text-sm mb-4">{showcaseProducts[activeProduct]?.weight}</p>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-2xl font-black text-terracotta">{productShowcase[activeProduct].price}</span>
-                      <Link href="/shop">
+                      <span className="text-2xl font-black text-terracotta">{showcaseProducts[activeProduct]?.price}</span>
+                      <Link href={`/product/${showcaseProducts[activeProduct]?.slug || ''}`}>
                         <motion.button
                           className="flex items-center gap-1.5 bg-white text-walnut text-xs font-bold px-4 py-2 rounded-full hover:bg-cream transition-colors"
                           whileHover={{ scale: 1.05 }}
@@ -443,7 +479,7 @@ export function HeroSection() {
 
                 {/* Product dots */}
                 <div className="flex justify-center gap-2 mt-3">
-                  {productShowcase.map((_, i) => (
+                  {showcaseProducts.map((_, i) => (
                     <button
                       key={i}
                       onClick={() => setActiveProduct(i)}
