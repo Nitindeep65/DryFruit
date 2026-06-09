@@ -3,13 +3,13 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { getProductBySlug, getRelatedProducts } from "@/lib/data";
+import { Product } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { ProductCard } from "@/components/product-card";
-import { useCart } from "@/lib/store";
+import { useCart, useProductStore } from "@/lib/store";
 import { ProductImagePlaceholder } from "@/components/image-placeholder";
 import { Toast, useToast } from "@/components/toast";
 import { FrequentlyBoughtTogether } from "@/components/frequently-bought-together";
@@ -33,17 +33,16 @@ import {
 } from "lucide-react";
 
 interface Props {
-  slug: string;
+  product: Product;
 }
 
-export default function ProductPageClient({ slug }: Props) {
-  const product = getProductBySlug(slug);
+export default function ProductPageClient({ product }: Props) {
   const { addItem } = useCart();
   const { toast, showToast, hideToast } = useToast();
   const { trackView, trackAddToCart } = useTracking();
 
   const [selectedVariant, setSelectedVariant] = useState(
-    product?.variants[0] || null
+    product.variants[0]
   );
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
@@ -78,7 +77,8 @@ export default function ProductPageClient({ slug }: Props) {
     );
   }
 
-  const relatedProducts = getRelatedProducts(product.id);
+  const storeProducts = useProductStore((state) => state.products);
+  const relatedProducts = storeProducts.filter(p => product.pairsWith?.includes(p.id));
   const pricePer100g = Math.round(
     (selectedVariant.price / selectedVariant.weight) * 100
   );

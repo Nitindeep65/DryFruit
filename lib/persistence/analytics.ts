@@ -103,6 +103,18 @@ export async function getAnalytics(days = 30) {
         inStock: products.inStock,
       }).from(products).where(eq(products.inStock, false)).limit(5);
 
+      const categoryCounts = await db.select({
+        category: products.category,
+        count: drizzleSql`COUNT(*)`.mapWith(Number),
+      }).from(products).groupBy(products.category);
+
+      const totalCat = categoryCounts.reduce((a, b) => a + b.count, 0) || 1;
+      const categoryBreakdown = categoryCounts.map((c) => ({
+        name: c.category.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()),
+        value: Math.round((c.count / totalCat) * 100),
+        color: CATEGORY_COLORS[c.category] || "#C17F59",
+      }));
+
       const pendingOrders = ordersByStatus.find((s) => s.status === "pending")?.count || 0;
 
       return {
@@ -123,6 +135,7 @@ export async function getAnalytics(days = 30) {
         topProducts: topProducts.map((p) => ({ ...p, revenue: p.revenue / 100 })),
         revenueByDay: revenueByDay.map((d) => ({ ...d, revenue: d.revenue / 100 })),
         lowStockProducts,
+        categoryBreakdown,
         source: "database" as const,
       };
     } catch (e) {

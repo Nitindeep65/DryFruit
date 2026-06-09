@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { ProductCard } from "@/components/product-card";
 import { categories, goals, Category, Goal } from "@/lib/data";
@@ -322,11 +323,21 @@ function ProductRow({ product }: { product: Product }) {
         {/* Image */}
         <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden shrink-0">
           <motion.div 
-            className="w-full h-full"
+            className="w-full h-full relative"
             animate={{ scale: isHovered ? 1.05 : 1 }}
             transition={{ duration: 0.4 }}
           >
-            <ProductImagePlaceholder category={product.category} />
+            {product.images?.[0] ? (
+              <Image
+                src={product.images[0]}
+                alt={product.name}
+                fill
+                className="object-cover"
+                sizes="(max-width: 640px) 100px, 150px"
+              />
+            ) : (
+              <ProductImagePlaceholder category={product.category} />
+            )}
           </motion.div>
           {discount > 0 && (
             <motion.span 

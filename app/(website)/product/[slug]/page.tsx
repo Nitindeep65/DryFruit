@@ -1,10 +1,23 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getProductBySlug, products } from "@/lib/data";
+import { products } from "@/lib/data";
+import { getProductBySlug as dbGetProductBySlug } from "@/lib/persistence/products";
+import { convertDBProduct } from "@/lib/product-conversion";
 import ProductPageClient from "./product-client";
 
 interface Props {
   params: Promise<{ slug: string }>;
+}
+
+async function getDynamicProduct(slug: string) {
+  try {
+    const result = await dbGetProductBySlug(slug);
+    if (!result) return null;
+    return convertDBProduct(result.product as any);
+  } catch (error) {
+    console.error("Error fetching product by slug:", error);
+    return null;
+  }
 }
 
 export async function generateStaticParams() {
@@ -13,7 +26,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await getDynamicProduct(slug);
 
   if (!product) {
     return { title: "Product Not Found" };
@@ -66,7 +79,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await getDynamicProduct(slug);
 
   if (!product) notFound();
 
@@ -113,7 +126,7 @@ export default async function ProductPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
       />
-      <ProductPageClient slug={slug} />
+      <ProductPageClient product={product} />
     </>
   );
 }

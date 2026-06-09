@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Script from "next/script";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,19 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Lock, Mail, Eye, EyeOff, Shield, AlertCircle } from "lucide-react";
 import { setAuthToken } from "@/lib/cookies";
 
-// Declare grecaptcha type for TypeScript
-declare global {
-  interface Window {
-    grecaptcha: {
-      enterprise: {
-        ready: (callback: () => void) => void;
-        execute: (siteKey: string, options: { action: string }) => Promise<string>;
-      };
-    };
-  }
-}
 
-const RECAPTCHA_SITE_KEY = '6LdmlxEtAAAAAK1-NFH_5OG3rpNB2n5aWKPuSQLM';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -32,7 +19,6 @@ export default function AdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [recaptchaLoaded, setRecaptchaLoaded] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,40 +26,28 @@ export default function AdminLoginPage() {
     setIsLoading(true);
 
     try {
-      // Generate reCAPTCHA token
-      if (!recaptchaLoaded || !window.grecaptcha) {
-        throw new Error("reCAPTCHA not loaded. Please refresh the page.");
-      }
-
-      await window.grecaptcha.enterprise.ready(async () => {
-        const token = await window.grecaptcha.enterprise.execute(RECAPTCHA_SITE_KEY, {
-          action: 'LOGIN'
-        });
-
-        // Send login request with reCAPTCHA token
-        const response = await fetch('/api/admin/login', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email,
-            password,
-            recaptchaToken: token,
-          }),
-        });
-
-        const data = await response.json();
-
-        if (response.ok && data.success) {
-          // Store auth token in cookie (7 days expiry)
-          setAuthToken(data.token);
-          router.push("/admin");
-        } else {
-          setError(data.error || "Invalid email or password");
-          setIsLoading(false);
-        }
+      // Send login request
+      const response = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
       });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        // Store auth token in cookie (7 days expiry)
+        setAuthToken(data.token);
+        router.push("/admin");
+      } else {
+        setError(data.error || "Invalid email or password");
+        setIsLoading(false);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred. Please try again.");
       setIsLoading(false);
@@ -82,13 +56,6 @@ export default function AdminLoginPage() {
 
   return (
     <>
-      {/* Load reCAPTCHA Enterprise script */}
-      <Script
-        src={`https://www.google.com/recaptcha/enterprise.js?render=${RECAPTCHA_SITE_KEY}`}
-        strategy="lazyOnload"
-        onLoad={() => setRecaptchaLoaded(true)}
-        onError={() => setError("Failed to load reCAPTCHA. Please refresh the page.")}
-      />
 
       <div className="min-h-screen bg-gradient-to-br from-walnut via-walnut/95 to-earth flex items-center justify-center p-4">
       <div className="w-full max-w-md">

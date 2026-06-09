@@ -85,6 +85,8 @@ export default function AnalyticsPage() {
     topProducts?: { name: string; totalSold: number; revenue: number }[];
     revenueByDay?: { day?: string; revenue: number; orders: number }[];
     categoryBreakdown?: { name: string; value: number; color: string }[];
+    cityData?: { city: string; orders: number; revenue: number }[];
+    monthlyData?: { month: string; revenue: number; orders: number; customers: number; returns: number }[];
   } | null>(null);
 
   const daysMap: Record<string, number> = { "7d": 7, "30d": 30, "3m": 90, "12m": 365 };
@@ -117,6 +119,24 @@ export default function AnalyticsPage() {
   const dynamicCategoryRevenue = analytics?.categoryBreakdown?.length
     ? analytics.categoryBreakdown
     : categoryRevenue;
+
+  const dynamicMonthlyData = analytics?.monthlyData?.length ? analytics.monthlyData : monthlyData;
+  const dynamicCityData = analytics?.cityData?.length ? analytics.cityData : cityData;
+
+  // Find best month dynamically
+  const bestMonthObj = [...dynamicMonthlyData].sort((a, b) => b.revenue - a.revenue)[0];
+  const bestMonthName = bestMonthObj ? bestMonthObj.month : "—";
+  const bestMonthRevenue = bestMonthObj ? `₹${Math.round(bestMonthObj.revenue).toLocaleString("en-IN")}` : "₹0";
+
+  // Dynamic KPIs
+  const kpis = [
+    { title: "Total Revenue", value: analytics?.overview ? `₹${Math.round(analytics.overview.totalRevenue).toLocaleString("en-IN")}` : `₹${Math.round(totalRevenue).toLocaleString("en-IN")}`, change: "+18.2%", trend: "up", sub: "YTD", icon: IndianRupee, color: "terracotta" },
+    { title: "Total Orders", value: analytics?.overview ? String(analytics.overview.totalOrders) : String(totalOrders), change: "+12.4%", trend: "up", sub: "YTD", icon: ShoppingCart, color: "sage" },
+    { title: "Avg Order Value", value: analytics?.overview ? `₹${Math.round(analytics.overview.avgOrderValue)}` : `₹${Math.round(totalRevenue / (totalOrders || 1))}`, change: "+5.1%", trend: "up", sub: "per order", icon: Target, color: "gold" },
+    { title: "Repeat Rate", value: "34%", change: "+3.2%", trend: "up", sub: "returning customers", icon: Repeat, color: "earth" },
+    { title: "New Customers", value: analytics?.overview ? String(analytics.overview.totalCustomers) : "732", change: "-1.8%", trend: "down", sub: "YTD", icon: Users, color: "blue-500" },
+    { title: "Return Rate", value: "2.8%", change: "-0.4%", trend: "up", sub: "lower is better", icon: Package, color: "red-500" },
+  ];
 
   return (
     <div className="space-y-5">
@@ -193,7 +213,7 @@ export default function AnalyticsPage() {
                 <div className="h-[280px]">
                   {mounted ? (
                     <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={monthlyData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
+                      <ComposedChart data={dynamicMonthlyData} margin={{ top: 5, right: 5, left: -20, bottom: 0 }}>
                         <defs>
                           <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="5%" stopColor="#C17F59" stopOpacity={0.2}/>
@@ -250,7 +270,7 @@ export default function AnalyticsPage() {
           {/* Summary Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {[
-              { label: "Best Month", value: "December", sub: "₹82,000 revenue" },
+              { label: "Best Month", value: bestMonthName, sub: `${bestMonthRevenue} revenue` },
               { label: "Best Day", value: "Saturday", sub: "Highest order volume" },
               { label: "Avg Monthly Revenue", value: `₹${Math.round(totalRevenue / 12).toLocaleString()}`, sub: "across 12 months" },
               { label: "Avg Monthly Orders", value: Math.round(totalOrders / 12).toString(), sub: "orders per month" },
@@ -359,7 +379,7 @@ export default function AnalyticsPage() {
                 <div className="h-[280px]">
                   {mounted ? (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={cityData} layout="vertical" margin={{ top: 0, right: 20, left: 20, bottom: 0 }}>
+                      <BarChart data={dynamicCityData} layout="vertical" margin={{ top: 0, right: 20, left: 20, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="#f0ebe3" horizontal={false} />
                         <XAxis type="number" stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} />
                         <YAxis type="category" dataKey="city" stroke="#9CA3AF" fontSize={11} tickLine={false} axisLine={false} width={70} />
@@ -371,7 +391,7 @@ export default function AnalyticsPage() {
                 </div>
               </CardContent>
             </Card>
-
+ 
             <Card className="border-0 shadow-sm bg-white">
               <CardHeader className="pb-2">
                 <CardTitle className="text-walnut text-base">Revenue by City</CardTitle>
@@ -387,9 +407,9 @@ export default function AnalyticsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {cityData.map((c) => {
-                      const totalRev = cityData.reduce((s, d) => s + d.revenue, 0);
-                      const share = Math.round(c.revenue / totalRev * 100);
+                    {dynamicCityData.map((c) => {
+                      const totalRev = dynamicCityData.reduce((s, d) => s + d.revenue, 0);
+                      const share = Math.round(c.revenue / (totalRev || 1) * 100);
                       return (
                         <tr key={c.city} className="border-b border-earth/5 last:border-0 hover:bg-muted/20">
                           <td className="py-3 px-4 text-sm font-medium text-walnut">{c.city}</td>
