@@ -225,7 +225,7 @@ function AccountContent() {
             <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-2 border-white/20 overflow-hidden flex items-center justify-center bg-white/10 shrink-0">
               {isGoogleUser && user.photoURL ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" />
+                <img src={user.photoURL} alt="avatar" loading="lazy" className="h-full w-full object-cover" />
               ) : (
                 <span className="text-2xl sm:text-3xl font-bold text-white">
                   {(user.displayName?.[0] ?? user.phoneNumber?.[3] ?? "U").toUpperCase()}

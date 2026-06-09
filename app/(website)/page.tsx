@@ -5,9 +5,18 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { BestsellersSection } from "@/components/bestsellers-section";
-import { PersonalizedRecommendations } from "@/components/personalized-recommendations";
 import { HeroSection } from "@/components/hero-section";
+import dynamic from "next/dynamic";
+
+const BestsellersSection = dynamic(() => import("@/components/bestsellers-section").then((mod) => mod.BestsellersSection), {
+  ssr: true,
+  loading: () => <div className="h-[400px] w-full animate-pulse bg-earth/5 rounded-3xl my-8" />,
+});
+
+const PersonalizedRecommendations = dynamic(() => import("@/components/personalized-recommendations").then((mod) => mod.PersonalizedRecommendations), {
+  ssr: true,
+  loading: () => <div className="h-[350px] w-full animate-pulse bg-earth/5 rounded-3xl my-8" />,
+});
 import { categories } from "@/lib/data";
 import { 
   ArrowRight, Shield, Truck, Award, Leaf, 

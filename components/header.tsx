@@ -371,7 +371,7 @@ export function Header() {
                   >
                     {isGoogleUser && user.photoURL ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" />
+                      <img src={user.photoURL} alt="avatar" loading="lazy" className="h-full w-full object-cover" />
                     ) : (
                       <span className="text-sm font-black text-walnut bg-terracotta/10 w-full h-full flex items-center justify-center">
                         {(user.displayName?.[0] ?? user.phoneNumber?.[3] ?? "U").toUpperCase()}
@@ -395,7 +395,7 @@ export function Header() {
                             <div className="h-11 w-11 rounded-full border-2 border-white/30 overflow-hidden flex items-center justify-center bg-white/20 shrink-0">
                               {isGoogleUser && user.photoURL ? (
                                 // eslint-disable-next-line @next/next/no-img-element
-                                <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" />
+                                <img src={user.photoURL} alt="avatar" loading="lazy" className="h-full w-full object-cover" />
                               ) : (
                                 <span className="text-base font-black text-white">
                                   {(user.displayName?.[0] ?? user.phoneNumber?.[3] ?? "U").toUpperCase()}
@@ -605,7 +605,7 @@ export function Header() {
                           <div className="flex items-center gap-3 p-3 bg-gradient-to-r from-walnut/5 to-earth/5 rounded-2xl border border-walnut/10">
                             <div className="h-10 w-10 rounded-full border-2 border-terracotta/30 overflow-hidden flex items-center justify-center bg-terracotta/10 shrink-0">
                               {isGoogleUser && user.photoURL
-                                ? <img src={user.photoURL} alt="avatar" className="h-full w-full object-cover" />
+                                ? <img src={user.photoURL} alt="avatar" loading="lazy" className="h-full w-full object-cover" />
                                 : <span className="text-sm font-black text-terracotta">{(user.displayName?.[0] ?? user.phoneNumber?.[3] ?? "U").toUpperCase()}</span>
                               }
                             </div>

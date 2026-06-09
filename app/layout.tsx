@@ -3,8 +3,15 @@ import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
-import { AuthModal } from "@/components/auth-modal";
-import { CookieConsent } from "@/components/cookie-consent";
+import dynamic from "next/dynamic";
+
+const AuthModal = dynamic(() => import("@/components/auth-modal").then((mod) => mod.AuthModal), {
+  ssr: false,
+});
+
+const CookieConsent = dynamic(() => import("@/components/cookie-consent").then((mod) => mod.CookieConsent), {
+  ssr: false,
+});
 
 const inter = Inter({
   variable: "--font-sans",

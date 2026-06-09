@@ -1,7 +1,11 @@
 import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
-import { CartDrawer } from "@/components/cart-drawer";
 import { Analytics } from "@vercel/analytics/next";
+import dynamic from "next/dynamic";
+
+const CartDrawer = dynamic(() => import("@/components/cart-drawer").then((mod) => mod.CartDrawer), {
+  ssr: false,
+});
 
 export default function WebsiteLayout({
   children,
