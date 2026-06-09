@@ -75,9 +75,16 @@ CREATE INDEX IF NOT EXISTS idx_seasonal_active ON seasonal_bundles(is_active);
 CREATE INDEX IF NOT EXISTS idx_seasonal_festival ON seasonal_bundles(festival_tag);
 
 -- Insert some sample associations for testing (optional)
--- Kashmiri Almonds + Kashmiri Walnuts
+-- Kashmiri Walnuts + Kashmiri Almonds
 INSERT INTO product_associations (product_id_a, product_id_b, association_type, score, purchase_count)
-VALUES (1, 2, 'frequently_bought_together', 0.85, 150)
+SELECT 
+  (SELECT id FROM products WHERE slug = 'kashmiri-walnuts' LIMIT 1),
+  (SELECT id FROM products WHERE slug = 'kashmiri-almonds' LIMIT 1),
+  'frequently_bought_together', 
+  0.85, 
+  150
+WHERE EXISTS (SELECT 1 FROM products WHERE slug = 'kashmiri-walnuts')
+  AND EXISTS (SELECT 1 FROM products WHERE slug = 'kashmiri-almonds')
 ON CONFLICT (product_id_a, product_id_b, association_type) DO NOTHING;
 
 -- Kashmiri Almonds + Dates
