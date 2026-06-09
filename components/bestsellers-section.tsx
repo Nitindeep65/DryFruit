@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -287,10 +287,10 @@ const liveActivity = [
 function LiveActivityTicker() {
   const [idx, setIdx] = useState(0);
 
-  useState(() => {
+  useEffect(() => {
     const t = setInterval(() => setIdx(i => (i + 1) % liveActivity.length), 2800);
     return () => clearInterval(t);
-  });
+  }, []);
 
   return (
     <div className="flex items-center gap-2 overflow-hidden h-6">

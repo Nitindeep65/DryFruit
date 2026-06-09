@@ -5,7 +5,6 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/lib/store";
 import type { CartItem } from "@/lib/store";
@@ -13,13 +12,13 @@ import { useAuth } from "@/lib/auth-context";
 import { useRazorpay } from "@/lib/use-razorpay";
 import {
   Truck, CreditCard, MapPin, Check, ChevronRight, Shield,
-  Tag, Gift, Package, Phone, Mail, User, Home, Building2,
-  Smartphone, Banknote, Lock, ArrowLeft, Sparkles, Clock,
-  CheckCircle2, X, Info, Edit2, Loader2,
+  Tag, Gift, Package, Phone, Mail, User, Home,
+  Lock, ArrowLeft, Sparkles, Clock,
+  CheckCircle2, X, Info, Edit2, Loader2, ShoppingBag,
+  Star, Zap, ArrowRight,
 } from "lucide-react";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
+// ─── Types ─────────────────────────────────────────────────────────────────────
 type Step = "shipping" | "payment" | "review" | "success";
 type PaymentMethod = "razorpay";
 
@@ -28,10 +27,7 @@ interface ShippingForm {
   address: string; landmark: string; city: string; state: string; pincode: string;
   saveAddress: boolean;
 }
-
-interface PaymentForm {
-  method: PaymentMethod;
-}
+interface PaymentForm { method: PaymentMethod; }
 
 const INDIAN_STATES = [
   "Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat",
@@ -42,204 +38,284 @@ const INDIAN_STATES = [
 ];
 
 const CATEGORY_EMOJI: Record<string, string> = {
-  nuts: "🥜",
-  "dried-fruits": "🍇",
-  seeds: "🌱",
-  mixes: "🥗",
-  "nut-butters": "🫙",
-  "gift-boxes": "🎁",
+  nuts: "🥜", "dried-fruits": "🍇", seeds: "🌱",
+  mixes: "🥗", "nut-butters": "🫙", "gift-boxes": "🎁",
 };
 
-const STEPS: { id: Step; label: string; icon: typeof MapPin }[] = [
-  { id: "shipping", label: "Shipping", icon: MapPin },
-  { id: "payment", label: "Payment", icon: CreditCard },
-  { id: "review", label: "Review", icon: CheckCircle2 },
+const STEPS: { id: Step; label: string; sub: string; icon: typeof MapPin }[] = [
+  { id: "shipping", label: "Shipping",  sub: "Address",       icon: MapPin },
+  { id: "payment",  label: "Payment",   sub: "Method",        icon: CreditCard },
+  { id: "review",   label: "Review",    sub: "& Place Order", icon: CheckCircle2 },
 ];
 
+const VALID_COUPONS: Record<string, { type: "percent" | "flat"; value: number; label: string }> = {
+  FIRST10:  { type: "percent", value: 10, label: "10% off your first order" },
+  SAVE50:   { type: "flat",    value: 50, label: "₹50 flat discount" },
+  HEALTH20: { type: "percent", value: 20, label: "20% off health packs" },
+};
+
+// ─── Field Helper ───────────────────────────────────────────────────────────────
+function Field({ label, icon: Icon, error, required, children }: {
+  label: string; icon?: React.ElementType; error?: string;
+  required?: boolean; children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-xs font-bold text-walnut/60 uppercase tracking-wide flex items-center gap-1.5">
+        {Icon && <Icon className="h-3 w-3" />}
+        {label}{required && <span className="text-terracotta">*</span>}
+      </label>
+      {children}
+      <AnimatePresence>
+        {error && (
+          <motion.p
+            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            className="text-[11px] text-red-500 flex items-center gap-1"
+          >
+            <Info className="h-3 w-3 shrink-0" /> {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function inputCls(error?: string) {
+  return `h-10 text-sm rounded-xl border-earth/20 focus:border-terracotta bg-white/80 transition-colors ${
+    error ? "border-red-400 bg-red-50/30 focus:border-red-400" : "focus:ring-1 focus:ring-terracotta/20"
+  }`;
+}
+
+// ─── Step Header Card ───────────────────────────────────────────────────────────
+function StepCard({ icon: Icon, title, sub, children }: {
+  icon: React.ElementType; title: string; sub: string; children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-white rounded-3xl border border-earth/10 shadow-sm overflow-hidden">
+      {/* Top accent */}
+      <div className="h-0.5 bg-gradient-to-r from-terracotta via-amber-400 to-transparent" />
+      <div className="px-6 py-4 border-b border-earth/8 flex items-center gap-3.5">
+        <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-terracotta/15 to-amber-100/40 border border-terracotta/15 flex items-center justify-center">
+          <Icon className="h-5 w-5 text-terracotta" />
+        </div>
+        <div>
+          <h2 className="text-base font-extrabold text-walnut leading-none">{title}</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>
+        </div>
+      </div>
+      <div className="p-6">{children}</div>
+    </div>
+  );
+}
+
+// ─── Shipping Step ──────────────────────────────────────────────────────────────
 function ShippingStep({ form, setForm, errors, onNext, states }: {
-  form: ShippingForm;
-  setForm: (f: ShippingForm) => void;
-  errors: Partial<ShippingForm>;
-  onNext: () => void;
-  states: string[];
+  form: ShippingForm; setForm: (f: ShippingForm) => void;
+  errors: Partial<ShippingForm>; onNext: () => void; states: string[];
 }) {
   const f = (field: keyof ShippingForm, value: string | boolean) =>
     setForm({ ...form, [field]: value });
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-earth/10 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-earth/8 flex items-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-terracotta/10 flex items-center justify-center">
-            <MapPin className="h-4 w-4 text-terracotta" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-walnut">Shipping Address</h2>
-            <p className="text-xs text-muted-foreground">Where should we deliver your order?</p>
-          </div>
-        </div>
-        <div className="p-5 space-y-4">
+      <StepCard icon={MapPin} title="Shipping Address" sub="Where should we deliver your order?">
+        <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <Field label="First Name" icon={User} error={errors.firstName as string}>
-              <Input value={form.firstName} onChange={e => f("firstName", e.target.value)} placeholder="Rahul" className={inputCls(errors.firstName as string)} />
+            <Field label="First Name" icon={User} error={errors.firstName as string} required>
+              <Input value={form.firstName} onChange={e => f("firstName", e.target.value)}
+                placeholder="Rahul" className={inputCls(errors.firstName as string)} />
             </Field>
-            <Field label="Last Name" error={errors.lastName as string}>
-              <Input value={form.lastName} onChange={e => f("lastName", e.target.value)} placeholder="Sharma" className={inputCls(errors.lastName as string)} />
+            <Field label="Last Name" error={errors.lastName as string} required>
+              <Input value={form.lastName} onChange={e => f("lastName", e.target.value)}
+                placeholder="Sharma" className={inputCls(errors.lastName as string)} />
             </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Email" icon={Mail} error={errors.email as string}>
-              <Input type="email" value={form.email} onChange={e => f("email", e.target.value)} placeholder="rahul@email.com" className={inputCls(errors.email as string)} />
+            <Field label="Email" icon={Mail} error={errors.email as string} required>
+              <Input type="email" value={form.email} onChange={e => f("email", e.target.value)}
+                placeholder="rahul@email.com" className={inputCls(errors.email as string)} />
             </Field>
-            <Field label="Phone" icon={Phone} error={errors.phone as string}>
-              <Input value={form.phone} onChange={e => f("phone", e.target.value)} placeholder="+91 98765 43210" className={inputCls(errors.phone as string)} />
+            <Field label="Phone" icon={Phone} error={errors.phone as string} required>
+              <Input value={form.phone} onChange={e => f("phone", e.target.value)}
+                placeholder="+91 98765 43210" className={inputCls(errors.phone as string)} />
             </Field>
           </div>
 
-          <Field label="Street Address" icon={Home} error={errors.address as string}>
-            <Input value={form.address} onChange={e => f("address", e.target.value)} placeholder="House no., Street, Area" className={inputCls(errors.address as string)} />
+          <Field label="Street Address" icon={Home} error={errors.address as string} required>
+            <Input value={form.address} onChange={e => f("address", e.target.value)}
+              placeholder="House no., Street, Area" className={inputCls(errors.address as string)} />
           </Field>
 
           <Field label="Landmark (optional)">
-            <Input value={form.landmark} onChange={e => f("landmark", e.target.value)} placeholder="Near metro station, mall, etc." className="h-9 text-sm border-earth/20 focus:border-terracotta" />
+            <Input value={form.landmark} onChange={e => f("landmark", e.target.value)}
+              placeholder="Near metro station, mall, etc."
+              className="h-10 text-sm rounded-xl border-earth/20 focus:border-terracotta bg-white/80" />
           </Field>
 
           <div className="grid grid-cols-3 gap-3">
-            <Field label="City" error={errors.city as string}>
-              <Input value={form.city} onChange={e => f("city", e.target.value)} placeholder="Mumbai" className={inputCls(errors.city as string)} />
+            <Field label="City" error={errors.city as string} required>
+              <Input value={form.city} onChange={e => f("city", e.target.value)}
+                placeholder="Mumbai" className={inputCls(errors.city as string)} />
             </Field>
-            <Field label="State" error={errors.state as string}>
-              <select value={form.state} onChange={e => f("state", e.target.value)} className={`w-full h-9 rounded-lg border text-sm px-3 bg-white focus:outline-none focus:ring-1 focus:ring-terracotta ${errors.state ? "border-red-400" : "border-earth/20 focus:border-terracotta"}`}>
+            <Field label="State" error={errors.state as string} required>
+              <select
+                value={form.state} onChange={e => f("state", e.target.value)}
+                className={`w-full h-10 rounded-xl border text-sm px-3 bg-white/80 focus:outline-none focus:ring-1 focus:ring-terracotta/20 transition-colors ${
+                  errors.state ? "border-red-400 bg-red-50/30" : "border-earth/20 focus:border-terracotta"
+                }`}
+              >
                 <option value="">Select</option>
                 {states.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
-            <Field label="PIN Code" error={errors.pincode as string}>
-              <Input value={form.pincode} onChange={e => f("pincode", e.target.value.replace(/\D/g, "").slice(0,6))} placeholder="400001" className={inputCls(errors.pincode as string)} />
+            <Field label="PIN Code" error={errors.pincode as string} required>
+              <Input value={form.pincode}
+                onChange={e => f("pincode", e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="400001" className={inputCls(errors.pincode as string)} />
             </Field>
           </div>
 
-          <label className="flex items-center gap-2.5 cursor-pointer group">
-            <div onClick={() => f("saveAddress", !form.saveAddress)} className={`h-4 w-4 rounded border-2 flex items-center justify-center transition-colors ${form.saveAddress ? "bg-terracotta border-terracotta" : "border-earth/30 group-hover:border-terracotta/50"}`}>
-              {form.saveAddress && <Check className="h-2.5 w-2.5 text-white" />}
+          {/* Save address toggle */}
+          <label className="flex items-center gap-3 cursor-pointer group p-3 rounded-2xl hover:bg-cream/40 transition-colors">
+            <div
+              onClick={() => f("saveAddress", !form.saveAddress)}
+              className={`h-5 w-5 rounded-lg border-2 flex items-center justify-center transition-all ${
+                form.saveAddress
+                  ? "bg-terracotta border-terracotta shadow-md shadow-terracotta/25"
+                  : "border-earth/30 group-hover:border-terracotta/50"
+              }`}
+            >
+              {form.saveAddress && <Check className="h-3 w-3 text-white" />}
             </div>
-            <span className="text-sm text-muted-foreground">Save this address for future orders</span>
+            <div>
+              <p className="text-sm font-semibold text-walnut">Save this address</p>
+              <p className="text-[11px] text-muted-foreground">For faster checkout next time</p>
+            </div>
           </label>
         </div>
-      </div>
+      </StepCard>
 
-      <div className="bg-sage/8 border border-sage/20 rounded-xl px-4 py-3 flex items-center gap-3">
-        <Clock className="h-4 w-4 text-sage shrink-0" />
+      {/* Delivery estimate banner */}
+      <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-cream/60 border border-amber-200/60">
+        <div className="h-9 w-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+          <Clock className="h-4 w-4 text-amber-600" />
+        </div>
         <div>
-          <p className="text-sm font-medium text-walnut">Estimated Delivery: 3–5 business days</p>
-          <p className="text-xs text-muted-foreground">Express delivery (1–2 days) available at checkout</p>
+          <p className="text-sm font-bold text-walnut">Estimated Delivery: 3–5 business days</p>
+          <p className="text-xs text-muted-foreground">Express (1–2 day) delivery available at next step</p>
+        </div>
+        <div className="ml-auto">
+          <span className="text-[10px] font-black text-amber-600 bg-amber-100 border border-amber-200 rounded-full px-2.5 py-1 uppercase tracking-wide">Standard</span>
         </div>
       </div>
 
-      <Button onClick={onNext} className="w-full bg-terracotta hover:bg-terracotta/90 h-12 text-base font-semibold rounded-xl gap-2 shadow-md hover:shadow-lg transition-all">
-        Continue to Payment <ChevronRight className="h-4 w-4" />
-      </Button>
+      {/* CTA */}
+      <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}>
+        <Button onClick={onNext}
+          className="w-full h-14 text-base font-black rounded-2xl gap-2.5 shadow-lg shadow-terracotta/25 relative overflow-hidden group"
+          style={{ background: "linear-gradient(135deg, #c2410c 0%, #a83d12 50%, #92370f 100%)" }}
+        >
+          <motion.div
+            className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent skew-x-12"
+            animate={{ x: ["-120%", "220%"] }}
+            transition={{ duration: 3, repeat: Infinity, repeatDelay: 4, ease: "linear" }}
+          />
+          <span className="relative flex items-center gap-2.5">
+            Continue to Payment <ChevronRight className="h-5 w-5" />
+          </span>
+        </Button>
+      </motion.div>
     </div>
   );
 }
 
-const PAYMENT_METHODS = [
-  { id: "razorpay", label: "Pay Online (Razorpay)", sub: "Secure checkout via Razorpay", icon: CreditCard },
-];
-
-const VALID_COUPONS: Record<string, { type: "percent" | "flat"; value: number; label: string }> = {
-  FIRST10: { type: "percent", value: 10, label: "10% off your first order" },
-  SAVE50:  { type: "flat", value: 50, label: "₹50 flat discount" },
-  HEALTH20:{ type: "percent", value: 20, label: "20% off health packs" },
-};
-
+// ─── Payment Step ───────────────────────────────────────────────────────────────
 function PaymentStep({ onNext, onBack, total }: {
   onNext: () => void; onBack: () => void; total: number;
 }) {
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl border border-earth/10 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-earth/8 flex items-center gap-3">
-          <div className="h-8 w-8 rounded-lg bg-terracotta/10 flex items-center justify-center">
-            <CreditCard className="h-4 w-4 text-terracotta" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-walnut">Payment Method</h2>
-            <p className="text-xs text-muted-foreground">All transactions are 256-bit SSL encrypted</p>
-          </div>
-          <div className="ml-auto flex items-center gap-1 text-xs text-sage">
-            <Lock className="h-3 w-3" /> Secure
-          </div>
-        </div>
-        <div className="p-5 space-y-4">
-          <div className="flex items-center gap-3 p-3.5 rounded-xl border-2 border-earth/15 bg-white">
-            <div className="h-8 w-8 rounded-lg flex items-center justify-center bg-cream">
-              <CreditCard className="h-4 w-4 text-terracotta" />
+      <StepCard icon={CreditCard} title="Payment Method" sub="All transactions are 256-bit SSL encrypted">
+        <div className="space-y-4">
+          {/* Razorpay card — selected state */}
+          <div className="relative overflow-hidden rounded-2xl border-2 border-terracotta/40 bg-gradient-to-br from-terracotta/4 to-amber-50/60 p-4">
+            {/* Selected indicator */}
+            <div className="absolute top-3 right-3 h-5 w-5 rounded-full bg-terracotta flex items-center justify-center">
+              <Check className="h-3 w-3 text-white" />
             </div>
-            <div>
-              <p className="text-sm font-semibold text-walnut">Pay Online (Razorpay)</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Secure checkout via Razorpay. No manual payment fields are collected here.</p>
+            <div className="flex items-center gap-4">
+              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/25">
+                <CreditCard className="h-6 w-6 text-white" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-extrabold text-walnut">Pay Online via Razorpay</p>
+                <p className="text-xs text-muted-foreground mt-0.5">No card details stored on our end</p>
+                {/* Payment method pills */}
+                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                  {["UPI", "Cards", "Net Banking", "Wallets", "EMI"].map(m => (
+                    <span key={m} className="text-[9px] font-bold text-walnut/60 bg-muted/80 border border-earth/12 rounded-full px-2 py-0.5">{m}</span>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
+
+          {/* Security assurance */}
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { icon: Shield, label: "256-bit SSL", color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-100" },
+              { icon: Lock, label: "PCI Compliant", color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-100" },
+              { icon: Zap, label: "Instant Confirm", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-100" },
+            ].map(({ icon: Icon, label, color, bg, border }) => (
+              <div key={label} className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl ${bg} border ${border}`}>
+                <Icon className={`h-4 w-4 ${color}`} />
+                <span className="text-[9px] font-extrabold text-walnut/70 text-center">{label}</span>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
+            Secured by <span className="font-bold text-walnut">Razorpay</span> · Your payment info is never stored on our servers.
+          </p>
         </div>
-      </div>
+      </StepCard>
 
       <div className="flex gap-3">
         <Button variant="outline" onClick={onBack}
-          className="flex-1 h-12 rounded-xl border-earth/20 gap-2 text-sm">
+          className="h-12 px-6 rounded-2xl border-earth/20 gap-2 text-sm font-semibold hover:bg-muted/40">
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>
-        <Button onClick={onNext}
-          className="flex-2 bg-terracotta hover:bg-terracotta/90 h-12 text-base font-semibold rounded-xl gap-2 shadow-md hover:shadow-lg transition-all">
-          Review Order <ChevronRight className="h-4 w-4" />
-        </Button>
+        <motion.div className="flex-1" whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}>
+          <Button onClick={onNext}
+            className="w-full h-12 text-sm font-black rounded-2xl gap-2 shadow-lg shadow-terracotta/20 relative overflow-hidden"
+            style={{ background: "linear-gradient(135deg, #c2410c 0%, #a83d12 100%)" }}
+          >
+            <motion.div
+              className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent skew-x-12"
+              animate={{ x: ["-120%", "220%"] }}
+              transition={{ duration: 3, repeat: Infinity, repeatDelay: 4, ease: "linear" }}
+            />
+            <span className="relative flex items-center gap-2">Review Order <ChevronRight className="h-4 w-4" /></span>
+          </Button>
+        </motion.div>
       </div>
     </div>
   );
 }
 
-// ─── Field Helper ──────────────────────────────────────────────────────────────
-
-function Field({ label, icon: Icon, error, children }: {
-  label: string;
-  icon?: React.ElementType;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1">
-      <label className="text-xs font-medium text-walnut/70 flex items-center gap-1.5">
-        {Icon && <Icon className="h-3 w-3" />}
-        {label}
-      </label>
-      {children}
-      {error && <p className="text-[10px] text-red-500">{error}</p>}
-    </div>
-  );
-}
-
-function inputCls(error?: string) {
-  return `h-9 text-sm border-earth/20 focus:border-terracotta ${error ? "border-red-400 bg-red-50/30" : ""}`;
-}
-
-// ─── Review Step ───────────────────────────────────────────────────────────────
-
+// ─── Review Step ────────────────────────────────────────────────────────────────
 function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping, onEditPayment, isProcessing, paymentError }: {
-  shipping: ShippingForm;
-  payment: PaymentForm;
-  onBack: () => void;
-  onPlace: () => void;
-  total: number;
-  onEditShipping: () => void;
-  onEditPayment: () => void;
-  isProcessing: boolean;
-  paymentError: string;
+  shipping: ShippingForm; payment: PaymentForm;
+  onBack: () => void; onPlace: () => void; total: number;
+  onEditShipping: () => void; onEditPayment: () => void;
+  isProcessing: boolean; paymentError: string;
 }) {
   return (
-    <div className="space-y-3">
-      {/* Shipping card */}
+    <div className="space-y-3.5">
+      {/* Shipping summary */}
       <div className="bg-white rounded-3xl border border-earth/10 shadow-sm overflow-hidden">
+        <div className="h-0.5 bg-gradient-to-r from-terracotta via-amber-400 to-transparent" />
         <div className="px-5 py-4 border-b border-earth/8 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-2xl bg-terracotta/10 flex items-center justify-center">
@@ -251,30 +327,35 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
             </div>
           </div>
           <button onClick={onEditShipping}
-            className="flex items-center gap-1 text-xs font-semibold text-terracotta hover:text-terracotta/80 bg-terracotta/8 hover:bg-terracotta/15 px-3 py-1.5 rounded-xl transition-all duration-200">
+            className="flex items-center gap-1.5 text-xs font-bold text-terracotta bg-terracotta/8 hover:bg-terracotta/15 px-3 py-1.5 rounded-xl transition-all">
             <Edit2 className="h-3 w-3" /> Edit
           </button>
         </div>
         <div className="px-5 py-4">
-          <p className="text-sm font-bold text-walnut mb-1">{shipping.firstName} {shipping.lastName}</p>
-          <p className="text-sm text-walnut/70 leading-relaxed">
+          <p className="text-sm font-extrabold text-walnut">{shipping.firstName} {shipping.lastName}</p>
+          <p className="text-sm text-walnut/65 mt-1 leading-relaxed">
             {shipping.address}{shipping.landmark ? `, ${shipping.landmark}` : ""}
           </p>
-          <p className="text-sm text-walnut/70">{shipping.city}, {shipping.state} – {shipping.pincode}</p>
-          <div className="flex items-center gap-3 mt-2 pt-2 border-t border-earth/8">
-            <span className="text-xs text-muted-foreground">{shipping.phone}</span>
+          <p className="text-sm text-walnut/65">{shipping.city}, {shipping.state} – {shipping.pincode}</p>
+          <div className="flex items-center gap-3 mt-3 pt-3 border-t border-earth/8">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <Phone className="h-3 w-3" /> {shipping.phone}
+            </span>
             <span className="h-3 w-px bg-earth/20" />
-            <span className="text-xs text-muted-foreground truncate">{shipping.email}</span>
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground truncate">
+              <Mail className="h-3 w-3 shrink-0" /> {shipping.email}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Payment card */}
+      {/* Payment summary */}
       <div className="bg-white rounded-3xl border border-earth/10 shadow-sm overflow-hidden">
+        <div className="h-0.5 bg-gradient-to-r from-blue-500 via-indigo-400 to-transparent" />
         <div className="px-5 py-4 border-b border-earth/8 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-2xl bg-terracotta/10 flex items-center justify-center">
-              <CreditCard className="h-4 w-4 text-terracotta" />
+            <div className="h-9 w-9 rounded-2xl bg-blue-50 flex items-center justify-center">
+              <CreditCard className="h-4 w-4 text-blue-600" />
             </div>
             <div>
               <h2 className="text-sm font-extrabold text-walnut">Payment Method</h2>
@@ -282,66 +363,84 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
             </div>
           </div>
           <button onClick={onEditPayment}
-            className="flex items-center gap-1 text-xs font-semibold text-terracotta hover:text-terracotta/80 bg-terracotta/8 hover:bg-terracotta/15 px-3 py-1.5 rounded-xl transition-all duration-200">
+            className="flex items-center gap-1.5 text-xs font-bold text-terracotta bg-terracotta/8 hover:bg-terracotta/15 px-3 py-1.5 rounded-xl transition-all">
             <Edit2 className="h-3 w-3" /> Edit
           </button>
         </div>
         <div className="px-5 py-4 flex items-center gap-3">
-          <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shrink-0">
+          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shrink-0 shadow-md shadow-blue-500/25">
             <Lock className="h-4 w-4 text-white" />
           </div>
-          <div>
-            <p className="text-sm font-bold text-walnut">Pay Online via Razorpay</p>
+          <div className="flex-1">
+            <p className="text-sm font-extrabold text-walnut">Pay Online via Razorpay</p>
             <p className="text-[11px] text-muted-foreground">UPI · Cards · Net Banking · Wallets</p>
           </div>
-          <div className="ml-auto flex items-center gap-1 text-[10px] text-sage font-semibold bg-sage/10 border border-sage/20 px-2 py-1 rounded-full">
-            <Shield className="h-3 w-3" /> Secure
+          <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">
+            <Shield className="h-2.5 w-2.5" /> Secure
           </div>
         </div>
       </div>
 
       {/* Terms */}
-      <div className="flex items-start gap-3 px-4 py-3 rounded-2xl bg-muted/40 border border-earth/8">
-        <Shield className="h-4 w-4 text-earth/50 shrink-0 mt-0.5" />
+      <div className="flex items-start gap-3 px-4 py-3.5 rounded-2xl bg-muted/30 border border-earth/8">
+        <Shield className="h-4 w-4 text-earth/40 shrink-0 mt-0.5" />
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           By placing your order you agree to our{" "}
-          <Link href="/terms" className="underline underline-offset-2 text-walnut/70 hover:text-terracotta transition-colors">Terms of Service</Link>
+          <Link href="/terms" className="underline underline-offset-2 text-walnut/70 hover:text-terracotta transition-colors font-medium">Terms of Service</Link>
           {" "}and{" "}
-          <span className="underline underline-offset-2 cursor-pointer text-walnut/70 hover:text-terracotta transition-colors">Privacy Policy</span>.
+          <span className="underline underline-offset-2 cursor-pointer text-walnut/70 hover:text-terracotta transition-colors font-medium">Privacy Policy</span>.
         </p>
       </div>
 
       {/* CTAs */}
       <div className="flex gap-3">
         <Button variant="outline" onClick={onBack}
-          className="flex-1 h-12 rounded-2xl border-earth/20 gap-2 text-sm font-semibold hover:bg-muted/50">
+          className="h-14 px-6 rounded-2xl border-earth/20 gap-2 text-sm font-semibold hover:bg-muted/40">
           <ArrowLeft className="h-4 w-4" /> Back
         </Button>
-        <Button onClick={onPlace} disabled={isProcessing}
-          className="flex-[2] h-12 text-base font-bold rounded-2xl gap-2 shadow-lg transition-all duration-200 disabled:opacity-70 bg-terracotta hover:bg-terracotta/90 hover:shadow-terracotta/30 hover:scale-[1.01] shadow-terracotta/20">
-          {isProcessing ? (
-            <><Loader2 className="h-4 w-4 animate-spin" /> Processing…</>
-          ) : (
-            <><Lock className="h-4 w-4" /> Pay ₹{total.toLocaleString()}</>
-          )}
-        </Button>
+        <motion.div className="flex-[2]" whileHover={{ scale: !isProcessing ? 1.01 : 1 }} whileTap={{ scale: !isProcessing ? 0.98 : 1 }}>
+          <Button
+            onClick={onPlace}
+            disabled={isProcessing}
+            className="w-full h-14 text-base font-black rounded-2xl gap-2.5 shadow-xl shadow-terracotta/25 relative overflow-hidden disabled:opacity-70 disabled:cursor-not-allowed"
+            style={{ background: isProcessing ? undefined : "linear-gradient(135deg, #c2410c 0%, #a83d12 60%, #7c2d0e 100%)" }}
+          >
+            {!isProcessing && (
+              <motion.div
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent skew-x-12"
+                animate={{ x: ["-120%", "220%"] }}
+                transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 3, ease: "linear" }}
+              />
+            )}
+            <span className="relative flex items-center gap-2">
+              {isProcessing ? (
+                <><Loader2 className="h-5 w-5 animate-spin" /> Processing…</>
+              ) : (
+                <><Lock className="h-4 w-4" /> Pay ₹{total.toLocaleString()} Securely</>
+              )}
+            </span>
+          </Button>
+        </motion.div>
       </div>
 
-      {paymentError && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
-          className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-700"
-        >
-          <X className="h-4 w-4 shrink-0 mt-0.5" />
-          <p>{paymentError}</p>
-        </motion.div>
-      )}
+      <AnimatePresence>
+        {paymentError && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }}
+            className="flex items-start gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-700"
+          >
+            <div className="h-6 w-6 rounded-lg bg-red-100 flex items-center justify-center shrink-0 mt-0.5">
+              <X className="h-3.5 w-3.5" />
+            </div>
+            <p>{paymentError}</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-// ─── Order Sidebar ─────────────────────────────────────────────────────────────
-
+// ─── Order Sidebar ──────────────────────────────────────────────────────────────
 function OrderSidebar({
   items, subtotal, shippingFee, giftFee, discount, total,
   totalItems, savings, appliedCoupon,
@@ -365,110 +464,127 @@ function OrderSidebar({
   const hasMoreItems = items.length > 3;
 
   return (
-    <motion.div 
-      className="bg-white rounded-2xl border border-earth/10 shadow-lg overflow-hidden sticky top-20"
-      initial={{ opacity: 0, y: 20 }}
+    <motion.div
+      className="sticky top-20 overflow-hidden rounded-3xl border border-earth/12 shadow-2xl shadow-walnut/8"
+      style={{ background: "rgba(255,255,255,0.97)" }}
+      initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
     >
-      {/* Header with gradient accent */}
-      <div className="relative px-5 py-4 border-b border-earth/8 bg-linear-to-r from-white to-cream/30">
-        <div className="absolute top-0 left-0 w-1 h-full bg-linear-to-b from-terracotta to-gold" />
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-walnut flex items-center gap-2">
-            <motion.div 
-              className="h-9 w-9 rounded-xl bg-terracotta/10 flex items-center justify-center"
-              whileHover={{ scale: 1.1, rotate: 5 }}
-            >
-              <Package className="h-4 w-4 text-terracotta" />
-            </motion.div>
-            Order Summary
-          </h2>
-          <Badge className="bg-terracotta/10 text-terracotta border-0 text-xs px-2.5 py-1">
-            {totalItems} {totalItems === 1 ? 'item' : 'items'}
-          </Badge>
+      {/* ── Premium Header ── */}
+      <div className="relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-walnut via-walnut/95 to-[#2d1600]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(193,127,89,0.3)_0%,transparent_60%)]" />
+        <motion.div
+          className="absolute inset-0 bg-gradient-to-r from-transparent via-white/8 to-transparent skew-x-12"
+          animate={{ x: ["-120%", "220%"] }}
+          transition={{ duration: 4, repeat: Infinity, repeatDelay: 5, ease: "linear" }}
+        />
+        <div className="relative px-5 py-5 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-white/12 border border-white/18 flex items-center justify-center backdrop-blur-sm">
+              <Package className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-white tracking-tight">Order Summary</h2>
+              <p className="text-[11px] text-white/55 mt-0.5">Review before you pay</p>
+            </div>
+          </div>
+          <motion.div
+            className="flex items-center gap-1.5 bg-terracotta/80 border border-terracotta/60 rounded-full px-3 py-1.5"
+            whileHover={{ scale: 1.05 }}
+          >
+            <ShoppingBag className="h-3 w-3 text-white" />
+            <span className="text-[11px] font-extrabold text-white">{totalItems} item{totalItems !== 1 ? "s" : ""}</span>
+          </motion.div>
         </div>
       </div>
 
-      {/* Items with animations */}
-      <div className="divide-y divide-earth/8 max-h-72 overflow-y-auto">
+      {/* ── Cart Items ── */}
+      <div className="divide-y divide-earth/8 max-h-64 overflow-y-auto">
         <AnimatePresence mode="popLayout">
-          {displayedItems.map((item, index) => (
-            <motion.div 
-              key={`${item.product.id}-${item.variant.weight}`} 
-              className="flex gap-3 px-5 py-3 hover:bg-cream/30 transition-colors cursor-pointer group"
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 20 }}
-              transition={{ delay: index * 0.05, duration: 0.3 }}
-              whileHover={{ x: 4 }}
-            >
-              <motion.div 
-                className="h-12 w-12 rounded-xl bg-linear-to-br from-cream to-muted flex items-center justify-center text-xl shrink-0 border border-earth/10 shadow-sm"
-                whileHover={{ scale: 1.1, rotate: -5 }}
+          {displayedItems.map((item, index) => {
+            const lineTotal = item.variant.price * item.quantity;
+            return (
+              <motion.div
+                key={`${item.product.id}-${item.variant.weight}`}
+                className="flex gap-3 px-4 py-3.5 hover:bg-cream/40 transition-colors group"
+                initial={{ opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20 }}
+                transition={{ delay: index * 0.06, duration: 0.3 }}
+                whileHover={{ x: 3 }}
               >
-                {CATEGORY_EMOJI[item.product.category] ?? "🥜"}
+                <motion.div
+                  className="h-12 w-12 rounded-2xl bg-gradient-to-br from-cream to-amber-50 border border-earth/12 shadow-sm flex items-center justify-center text-xl shrink-0"
+                  whileHover={{ scale: 1.1, rotate: -4 }}
+                >
+                  {CATEGORY_EMOJI[item.product.category] ?? "🥜"}
+                </motion.div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-walnut line-clamp-1 group-hover:text-terracotta transition-colors leading-tight">
+                    {item.product.name}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
+                    <span className="inline-flex items-center text-[10px] font-semibold text-walnut/60 bg-muted/60 rounded-full px-2 py-0.5">
+                      {item.variant.weight}{item.variant.weightUnit}
+                    </span>
+                    <span className="inline-flex items-center text-[10px] font-semibold text-terracotta/80 bg-terracotta/8 rounded-full px-2 py-0.5">
+                      × {item.quantity}
+                    </span>
+                    {item.product.origin && (
+                      <span className="hidden sm:inline-flex items-center text-[9px] font-medium text-earth bg-amber-50 border border-earth/12 rounded-full px-2 py-0.5 gap-0.5">
+                        <MapPin className="h-2.5 w-2.5" /> {item.product.origin}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-sm font-black text-walnut">₹{lineTotal.toLocaleString()}</p>
+                  {item.quantity > 1 && (
+                    <p className="text-[10px] text-muted-foreground mt-0.5">₹{item.variant.price} each</p>
+                  )}
+                </div>
               </motion.div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-walnut line-clamp-1 group-hover:text-terracotta transition-colors">
-                  {item.product.name}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {item.variant.weight}{item.variant.weightUnit} × {item.quantity}
-                </p>
-                {item.product.origin && (
-                  <p className="text-[10px] text-earth mt-0.5">📍 {item.product.origin}</p>
-                )}
-              </div>
-              <div className="text-right shrink-0">
-                <p className="text-sm font-bold text-walnut">₹{(item.variant.price * item.quantity).toLocaleString()}</p>
-                {item.quantity > 1 && (
-                  <p className="text-[10px] text-muted-foreground">₹{item.variant.price} each</p>
-                )}
-              </div>
-            </motion.div>
-          ))}
+            );
+          })}
         </AnimatePresence>
-        
-        {/* Show more/less toggle */}
+
         {hasMoreItems && (
           <motion.button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="w-full py-2 text-xs font-medium text-terracotta hover:text-terracotta/80 flex items-center justify-center gap-1 bg-cream/50"
-            whileHover={{ backgroundColor: "rgba(180, 83, 9, 0.05)" }}
+            className="w-full py-2.5 text-xs font-semibold text-terracotta hover:text-terracotta/80 flex items-center justify-center gap-1.5 bg-gradient-to-r from-cream/40 via-white to-cream/40"
             whileTap={{ scale: 0.98 }}
           >
             {isExpanded ? (
-              <>Show less <ChevronRight className="h-3 w-3 rotate-90" /></>
+              <><ChevronRight className="h-3.5 w-3.5 rotate-90" /> Show less</>
             ) : (
-              <>Show {items.length - 3} more items <ChevronRight className="h-3 w-3 -rotate-90" /></>
+              <><ChevronRight className="h-3.5 w-3.5 -rotate-90" /> Show {items.length - 3} more items</>
             )}
           </motion.button>
         )}
       </div>
 
-      <div className="px-5 py-4 space-y-3 border-t border-earth/8 bg-gradient-to-b from-white to-cream/20">
-        {/* Coupon Section */}
+      {/* ── Bottom Panel ── */}
+      <div className="px-5 py-4 space-y-3.5 bg-gradient-to-b from-white via-cream/10 to-cream/25 border-t border-earth/8">
+        {/* Coupon */}
         <AnimatePresence mode="wait">
           {!appliedCoupon ? (
-            <motion.div
-              key="coupon-input"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-            >
+            <motion.div key="coupon-input" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               {!couponInput ? (
                 <motion.button
                   onClick={() => setCouponInput(true)}
-                  className="flex items-center gap-2 text-sm text-terracotta hover:text-terracotta/80 font-semibold w-full py-2.5 px-3 rounded-2xl hover:bg-terracotta/6 border border-dashed border-terracotta/30 hover:border-terracotta/50 transition-all duration-200"
+                  className="flex items-center gap-2.5 text-sm text-terracotta font-semibold w-full py-2.5 px-3.5 rounded-2xl border border-dashed border-terracotta/35 hover:border-terracotta/60 hover:bg-terracotta/5 transition-all"
                   whileTap={{ scale: 0.98 }}
                 >
-                  <Tag className="h-3.5 w-3.5 shrink-0" />
+                  <div className="h-6 w-6 rounded-lg bg-terracotta/10 flex items-center justify-center shrink-0">
+                    <Tag className="h-3 w-3 text-terracotta" />
+                  </div>
                   Have a coupon code?
-                  <span className="text-[10px] text-muted-foreground ml-auto font-normal">FIRST10 · SAVE50</span>
+                  <span className="ml-auto text-[10px] text-muted-foreground font-normal tracking-wide">FIRST10 · SAVE50</span>
                 </motion.button>
               ) : (
-                <motion.div className="space-y-2" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+                <motion.div className="space-y-2" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <Tag className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
@@ -476,13 +592,12 @@ function OrderSidebar({
                         value={couponCode}
                         onChange={e => { setCouponCode(e.target.value.toUpperCase()); setCouponError(""); }}
                         placeholder="Enter coupon code"
-                        className="h-10 text-sm border-earth/20 uppercase pl-9 rounded-xl"
+                        className="h-10 text-sm border-earth/20 uppercase pl-9 rounded-xl focus:border-terracotta"
                         onKeyDown={e => e.key === "Enter" && applyCoupon()}
+                        autoFocus
                       />
                     </div>
-                    <Button size="sm" onClick={applyCoupon} className="bg-terracotta hover:bg-terracotta/90 h-10 px-4 text-xs font-bold rounded-xl">
-                      Apply
-                    </Button>
+                    <Button size="sm" onClick={applyCoupon} className="bg-terracotta hover:bg-terracotta/90 h-10 px-4 text-xs font-bold rounded-xl shadow-sm">Apply</Button>
                     <button onClick={() => { setCouponInput(false); setCouponError(""); setCouponCode(""); }}
                       className="h-10 w-10 flex items-center justify-center rounded-xl hover:bg-muted text-muted-foreground transition-colors">
                       <X className="h-4 w-4" />
@@ -490,9 +605,9 @@ function OrderSidebar({
                   </div>
                   <AnimatePresence>
                     {couponError && (
-                      <motion.p className="text-[11px] text-red-500 flex items-center gap-1"
+                      <motion.p className="text-[11px] text-red-500 flex items-center gap-1.5 px-1"
                         initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                        <Info className="h-3 w-3" /> {couponError}
+                        <Info className="h-3 w-3 shrink-0" /> {couponError}
                       </motion.p>
                     )}
                   </AnimatePresence>
@@ -501,141 +616,157 @@ function OrderSidebar({
             </motion.div>
           ) : (
             <motion.div
-              className="flex items-center justify-between bg-gradient-to-r from-sage/12 to-sage/5 border border-sage/25 rounded-2xl px-4 py-3"
+              className="flex items-center justify-between bg-gradient-to-r from-emerald-50 to-sage/8 border border-sage/25 rounded-2xl px-4 py-3"
               initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
             >
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-sage" />
+              <div className="flex items-center gap-2.5">
+                <div className="h-7 w-7 rounded-xl bg-sage/15 flex items-center justify-center">
+                  <Sparkles className="h-3.5 w-3.5 text-sage" />
+                </div>
                 <div>
-                  <p className="text-xs font-bold text-sage">{appliedCoupon.code} Applied!</p>
+                  <p className="text-xs font-extrabold text-sage">{appliedCoupon.code} Applied!</p>
                   <p className="text-[10px] text-muted-foreground">{appliedCoupon.label}</p>
                 </div>
               </div>
-              <button onClick={removeAppliedCoupon} className="text-muted-foreground hover:text-red-500 p-1 rounded-lg hover:bg-red-50 transition-colors">
+              <button onClick={removeAppliedCoupon} className="text-muted-foreground hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors">
                 <X className="h-3.5 w-3.5" />
               </button>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Gift wrap */}
+        {/* Gift Wrap */}
         <div
-          className={`rounded-2xl border cursor-pointer transition-all duration-250 ${giftWrap ? "border-terracotta/30 bg-terracotta/5" : "border-earth/10 bg-white hover:border-earth/20"}`}
+          className={`rounded-2xl border cursor-pointer transition-all duration-300 ${
+            giftWrap
+              ? "border-terracotta/40 bg-gradient-to-r from-terracotta/6 to-amber-50/60 shadow-sm shadow-terracotta/10"
+              : "border-earth/12 bg-white hover:border-earth/25 hover:shadow-sm"
+          }`}
           onClick={() => setGiftWrap(!giftWrap)}
         >
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="flex items-center gap-3">
-              <div className={`h-9 w-9 rounded-xl flex items-center justify-center transition-colors ${giftWrap ? "bg-terracotta" : "bg-terracotta/10"}`}>
-                <Gift className={`h-4 w-4 ${giftWrap ? "text-white" : "text-terracotta"}`} />
-              </div>
+              <motion.div
+                className={`h-9 w-9 rounded-xl flex items-center justify-center transition-all duration-300 ${giftWrap ? "bg-terracotta shadow-md shadow-terracotta/25" : "bg-terracotta/10"}`}
+                animate={{ rotate: giftWrap ? [0, -10, 10, 0] : 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <Gift className={`h-4 w-4 transition-colors ${giftWrap ? "text-white" : "text-terracotta"}`} />
+              </motion.div>
               <div>
-                <p className="text-sm font-semibold text-walnut">
+                <p className="text-sm font-bold text-walnut flex items-center gap-2">
                   Add Gift Wrap
-                  {giftWrap && <span className="ml-2 text-[10px] text-sage font-bold">✓ Added</span>}
+                  {giftWrap && (
+                    <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }}
+                      className="text-[9px] font-extrabold text-white bg-sage rounded-full px-2 py-0.5 uppercase tracking-wide">
+                      ✓ Added
+                    </motion.span>
+                  )}
                 </p>
-                <p className="text-[10px] text-muted-foreground">Premium packaging + message</p>
+                <p className="text-[10px] text-muted-foreground">Premium box + personal message</p>
               </div>
             </div>
-            <p className="text-sm font-bold text-terracotta shrink-0">₹29</p>
+            <span className="text-sm font-extrabold text-terracotta shrink-0">+₹29</span>
           </div>
           <AnimatePresence>
             {giftWrap && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="px-4 pb-3">
+              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="px-4 pb-3.5">
                 <textarea
-                  value={giftMessage}
-                  onChange={e => setGiftMessage(e.target.value)}
+                  value={giftMessage} onChange={e => setGiftMessage(e.target.value)}
                   onClick={e => e.stopPropagation()}
                   placeholder="Add a heartfelt message... 💝"
-                  className="w-full text-sm border border-earth/20 rounded-xl px-3 py-2.5 resize-none h-16 focus:outline-none focus:border-terracotta transition-all"
+                  className="w-full text-sm border border-earth/20 rounded-xl px-3 py-2.5 resize-none h-16 focus:outline-none focus:border-terracotta transition-colors bg-white/80"
                   maxLength={150}
                 />
-                <p className="text-[10px] text-muted-foreground text-right mt-1">{giftMessage.length}/150</p>
+                <p className="text-[10px] text-muted-foreground text-right mt-0.5">{giftMessage.length}/150</p>
               </motion.div>
             )}
           </AnimatePresence>
         </div>
 
-        <Separator className="bg-earth/10" />
+        {/* Divider */}
+        <div className="flex items-center gap-3">
+          <div className="flex-1 h-px bg-gradient-to-r from-transparent via-earth/20 to-transparent" />
+          <span className="text-[10px] font-semibold text-earth/50 uppercase tracking-widest">Price Details</span>
+          <div className="flex-1 h-px bg-gradient-to-r from-transparent via-earth/20 to-transparent" />
+        </div>
 
-        {/* Price breakdown */}
+        {/* Price Breakdown */}
         <div className="space-y-2 text-sm">
-          <div className="flex justify-between text-muted-foreground">
-            <span>Subtotal ({totalItems} {totalItems === 1 ? "item" : "items"})</span>
-            <span className="font-semibold text-walnut">₹{subtotal.toLocaleString()}</span>
+          <div className="flex justify-between items-center text-muted-foreground">
+            <span>Subtotal <span className="text-[11px]">({totalItems} item{totalItems !== 1 ? "s" : ""})</span></span>
+            <span className="font-bold text-walnut">₹{subtotal.toLocaleString()}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Shipping</span>
-            <span className={shippingFee === 0 ? "text-sage font-bold" : "font-semibold text-walnut"}>
-              {shippingFee === 0 ? "🎉 Free" : `₹${shippingFee}`}
+          <div className="flex justify-between items-center">
+            <span className="text-muted-foreground flex items-center gap-1.5"><Truck className="h-3 w-3" /> Shipping</span>
+            <span className={`font-bold ${shippingFee === 0 ? "text-sage" : "text-walnut"}`}>
+              {shippingFee === 0 ? <span className="flex items-center gap-1"><Sparkles className="h-3 w-3" /> Free</span> : `₹${shippingFee}`}
             </span>
           </div>
           {giftFee > 0 && (
-            <div className="flex justify-between text-muted-foreground">
-              <span>Gift wrap</span>
-              <span className="font-semibold text-walnut">₹{giftFee}</span>
+            <div className="flex justify-between items-center text-muted-foreground">
+              <span className="flex items-center gap-1.5"><Gift className="h-3 w-3" /> Gift wrap</span>
+              <span className="font-bold text-walnut">₹{giftFee}</span>
             </div>
           )}
           {discount > 0 && (
-            <div className="flex justify-between text-sage font-semibold bg-sage/8 rounded-xl px-3 py-1.5 -mx-1">
-              <span className="flex items-center gap-1"><Tag className="h-3 w-3" /> {appliedCoupon?.code}</span>
-              <span>−₹{discount}</span>
-            </div>
+            <motion.div
+              className="flex justify-between items-center bg-gradient-to-r from-sage/12 to-emerald-50 rounded-xl px-3 py-2 -mx-1"
+              initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
+            >
+              <span className="flex items-center gap-1.5 font-semibold text-sage"><Tag className="h-3 w-3" /> {appliedCoupon?.code}</span>
+              <span className="font-extrabold text-sage">−₹{discount}</span>
+            </motion.div>
           )}
         </div>
 
-        <Separator className="bg-earth/10" />
-
         {/* Total */}
-        <div className="flex justify-between items-center py-1">
+        <div className="rounded-2xl bg-gradient-to-br from-walnut/4 via-transparent to-cream/60 border border-walnut/8 px-4 py-3.5 flex items-center justify-between">
           <div>
-            <p className="text-sm font-bold text-walnut">Total Amount</p>
-            <p className="text-[10px] text-muted-foreground">Incl. all taxes</p>
+            <p className="text-xs font-bold text-walnut/70 uppercase tracking-widest mb-0.5">Total Amount</p>
+            <p className="text-[10px] text-muted-foreground">Inclusive of all taxes</p>
           </div>
-          <motion.span
-            className="text-2xl font-black text-walnut"
-            key={total}
-            initial={{ scale: 1.15, color: "#c2410c" }}
-            animate={{ scale: 1, color: "#451a03" }}
-            transition={{ duration: 0.25 }}
-          >
+          <motion.div key={total} initial={{ scale: 1.2, color: "#c2410c" }} animate={{ scale: 1, color: "#451a03" }}
+            transition={{ duration: 0.3, type: "spring" }} className="text-3xl font-black">
             ₹{total.toLocaleString()}
-          </motion.span>
+          </motion.div>
         </div>
 
-        {/* Savings banner */}
+        {/* Savings Banner */}
         <AnimatePresence>
           {savings > 0 && (
             <motion.div
-              className="relative overflow-hidden bg-gradient-to-r from-sage/15 via-sage/8 to-sage/15 border border-sage/25 rounded-2xl px-4 py-2.5 text-center"
-              initial={{ opacity: 0, y: 8, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.96 }}
+              className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-sage/18 via-emerald-50/80 to-sage/18 border border-sage/25 px-4 py-2.5 text-center"
+              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
             >
-              <motion.div
-                className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent"
-                animate={{ x: ["-100%", "100%"] }}
-                transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 4 }}
-              />
-              <p className="text-xs font-bold text-sage relative z-10 flex items-center justify-center gap-1.5">
+              <motion.div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent"
+                animate={{ x: ["-100%", "200%"] }} transition={{ duration: 2.5, repeat: Infinity, repeatDelay: 4 }} />
+              <p className="text-xs font-extrabold text-sage relative z-10 flex items-center justify-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5" />
-                You&apos;re saving ₹{savings} on this order!
+                You&apos;re saving ₹{savings.toLocaleString()} on this order!
                 <Sparkles className="h-3.5 w-3.5" />
               </p>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Trust badges */}
-        <div className="grid grid-cols-3 gap-2">
+        {/* Trust Badges */}
+        <div className="grid grid-cols-3 gap-2 pt-1">
           {[
-            { icon: Shield, label: "SSL Secure", color: "text-emerald-600", bg: "bg-emerald-50" },
-            { icon: Truck,  label: "Fast Delivery", color: "text-blue-600", bg: "bg-blue-50" },
-            { icon: CheckCircle2, label: "FSSAI Certified", color: "text-amber-600", bg: "bg-amber-50" },
-          ].map(({ icon: Icon, label, color, bg }) => (
-            <div key={label} className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl ${bg} border border-earth/6`}>
+            { icon: Shield, label: "SSL Secured", sub: "256-bit", color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-100" },
+            { icon: Truck, label: "Fast Delivery", sub: "3–5 Days", color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-100" },
+            { icon: CheckCircle2, label: "FSSAI Cert.", sub: "Verified", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-100" },
+          ].map(({ icon: Icon, label, sub, color, bg, border }) => (
+            <motion.div key={label}
+              className={`flex flex-col items-center gap-1.5 py-3 rounded-2xl ${bg} border ${border}`}
+              whileHover={{ scale: 1.04, y: -1 }} transition={{ type: "spring", stiffness: 300 }}
+            >
               <Icon className={`h-4 w-4 ${color}`} />
-              <span className="text-[9px] font-bold text-muted-foreground text-center leading-tight">{label}</span>
-            </div>
+              <div className="text-center">
+                <p className="text-[9px] font-extrabold text-walnut/80 leading-none">{label}</p>
+                <p className="text-[8px] text-muted-foreground mt-0.5">{sub}</p>
+              </div>
+            </motion.div>
           ))}
         </div>
       </div>
@@ -643,101 +774,162 @@ function OrderSidebar({
   );
 }
 
-// ─── Success Screen ────────────────────────────────────────────────────────────
-
+// ─── Success Screen ─────────────────────────────────────────────────────────────
 function SuccessScreen({ orderNumber, total, items }: {
-  orderNumber: string;
-  total: number;
-  items: CartItem[];
+  orderNumber: string; total: number; items: CartItem[];
 }) {
   return (
-    <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center px-4 py-16">
-      <div className="max-w-md w-full text-center">
+    <div className="min-h-screen bg-gradient-to-b from-[#FAF8F5] to-cream/60 flex items-center justify-center px-4 py-16">
+      <div className="max-w-lg w-full">
+        {/* Celebration header */}
+        <div className="text-center mb-8">
+          {/* Animated success ring */}
+          <div className="relative inline-flex mb-6">
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", duration: 0.7 }}
+              className="h-28 w-28 rounded-full bg-gradient-to-br from-sage/20 to-emerald-100 border-4 border-sage/30 flex items-center justify-center"
+            >
+              <CheckCircle2 className="h-14 w-14 text-sage" />
+            </motion.div>
+            {/* Orbiting sparkles */}
+            {[0, 120, 240].map((deg, i) => (
+              <motion.div key={i}
+                className="absolute"
+                style={{ top: "50%", left: "50%", transformOrigin: "0 -58px" }}
+                initial={{ rotate: deg, opacity: 0 }}
+                animate={{ rotate: deg + 360, opacity: [0, 1, 0] }}
+                transition={{ duration: 3, delay: i * 0.3, repeat: Infinity, ease: "linear" }}
+              >
+                <Sparkles className="h-4 w-4 text-amber-400 -translate-x-1/2 -translate-y-1/2" />
+              </motion.div>
+            ))}
+          </div>
+
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
+            <div className="inline-flex items-center gap-2 bg-sage/10 border border-sage/20 rounded-full px-4 py-1.5 mb-4">
+              <CheckCircle2 className="h-3.5 w-3.5 text-sage" />
+              <span className="text-xs font-bold text-sage uppercase tracking-widest">Order Confirmed</span>
+            </div>
+            <h1 className="text-3xl font-black text-walnut mb-2">Order Placed! 🎉</h1>
+            <p className="text-muted-foreground mb-2">Thank you for choosing ValleyNuts!</p>
+            <div className="inline-flex items-center gap-2 bg-walnut/5 border border-walnut/12 rounded-xl px-4 py-2">
+              <Package className="h-4 w-4 text-terracotta" />
+              <span className="text-sm font-extrabold text-walnut">Order #{orderNumber}</span>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Order details card */}
         <motion.div
-          initial={{ scale: 0.5, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", duration: 0.6 }}
-          className="h-24 w-24 rounded-full bg-sage/15 border-4 border-sage/30 flex items-center justify-center mx-auto mb-6"
+          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
+          className="bg-white rounded-3xl border border-earth/10 shadow-lg overflow-hidden mb-4"
         >
-          <CheckCircle2 className="h-12 w-12 text-sage" />
-        </motion.div>
-
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-          <h1 className="text-2xl font-black text-walnut mb-2">Order Placed! 🎉</h1>
-          <p className="text-muted-foreground mb-1">Thank you for your order.</p>
-          <p className="text-sm font-semibold text-walnut mb-6">Order #{orderNumber}</p>
-
-          <div className="bg-white rounded-2xl border border-earth/10 shadow-sm p-5 text-left mb-6 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-walnut border-b border-earth/8 pb-3">
+          <div className="h-0.5 bg-gradient-to-r from-terracotta via-amber-400 to-sage" />
+          <div className="p-5">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-walnut border-b border-earth/8 pb-3 mb-3">
               <Package className="h-4 w-4 text-terracotta" />
               {items.length} item{items.length !== 1 ? "s" : ""} · ₹{total.toLocaleString()}
             </div>
-            {items.slice(0, 3).map((item) => (
-              <div key={item.product.id} className="flex items-center gap-3">
-                <span className="text-lg">{CATEGORY_EMOJI[item.product.category] ?? "🥜"}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-walnut line-clamp-1">{item.product.name}</p>
-                  <p className="text-xs text-muted-foreground">{item.variant.weight}g × {item.quantity}</p>
+            <div className="space-y-3">
+              {items.slice(0, 3).map((item) => (
+                <div key={item.product.id} className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-cream to-amber-50 border border-earth/10 flex items-center justify-center text-lg shrink-0">
+                    {CATEGORY_EMOJI[item.product.category] ?? "🥜"}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-bold text-walnut line-clamp-1">{item.product.name}</p>
+                    <p className="text-xs text-muted-foreground">{item.variant.weight}{item.variant.weightUnit} × {item.quantity}</p>
+                  </div>
+                  <p className="text-sm font-extrabold text-walnut">₹{(item.variant.price * item.quantity).toLocaleString()}</p>
                 </div>
-                <p className="text-sm font-bold text-walnut">₹{(item.variant.price * item.quantity).toLocaleString()}</p>
-              </div>
-            ))}
-            {items.length > 3 && (
-              <p className="text-xs text-muted-foreground text-center">+{items.length - 3} more items</p>
-            )}
+              ))}
+              {items.length > 3 && (
+                <p className="text-xs text-muted-foreground text-center py-1 bg-muted/30 rounded-xl">+{items.length - 3} more items</p>
+              )}
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Status cards */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="space-y-2.5 mb-6">
+          <div className="flex items-center gap-3 px-4 py-3.5 bg-amber-50 border border-amber-200/60 rounded-2xl">
+            <div className="h-9 w-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
+              <Truck className="h-4 w-4 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-walnut">Estimated Delivery</p>
+              <p className="text-xs text-muted-foreground">3–5 business days from dispatch</p>
+            </div>
+            <span className="ml-auto text-[10px] font-extrabold text-amber-600 bg-amber-100 border border-amber-200 rounded-full px-2.5 py-1">Standard</span>
           </div>
 
-          <div className="bg-terracotta/5 border border-terracotta/15 rounded-xl px-4 py-3 text-sm text-walnut/70 mb-6 flex items-center gap-2">
-            <Truck className="h-4 w-4 text-terracotta shrink-0" />
-            Estimated delivery in <strong className="text-walnut ml-1">3–5 business days</strong>
+          <div className="flex items-center gap-3 px-4 py-3.5 bg-emerald-50 border border-emerald-200/60 rounded-2xl">
+            <div className="h-9 w-9 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-walnut">Confirmation Email Sent</p>
+              <p className="text-xs text-muted-foreground">Check your inbox & spam folder</p>
+            </div>
           </div>
+        </motion.div>
 
-          <div className="bg-sage/8 border border-sage/20 rounded-xl px-4 py-3 text-sm text-sage mb-6 flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>Your order will appear in your account within a few minutes. <Link href="/account?tab=orders&from=checkout" className="underline font-medium hover:text-sage/80">View orders →</Link></span>
-          </div>
-
-          <div className="flex gap-3">
-            <Link href="/account?tab=orders&from=checkout" className="flex-1">
-              <Button variant="outline" className="w-full h-11 rounded-xl border-earth/20 gap-2">
-                <User className="h-4 w-4" /> View in Account
+        {/* CTAs */}
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }} className="space-y-2.5">
+          <div className="grid grid-cols-2 gap-3">
+            <Link href="/account?tab=orders&from=checkout">
+              <Button variant="outline" className="w-full h-12 rounded-2xl border-earth/20 gap-2 font-semibold text-sm hover:bg-muted/40">
+                <User className="h-4 w-4" /> My Orders
               </Button>
             </Link>
-            <Link href={`/track?order=${orderNumber}`} className="flex-1">
-              <Button className="w-full bg-sage hover:bg-sage/90 h-11 rounded-xl gap-2">
-                Track Order <Truck className="h-4 w-4" />
+            <Link href={`/track?order=${orderNumber}`}>
+              <Button className="w-full h-12 rounded-2xl gap-2 font-bold text-sm shadow-lg shadow-sage/20"
+                style={{ background: "linear-gradient(135deg, #5a7d5a 0%, #4a6b4a 100%)" }}>
+                <Truck className="h-4 w-4" /> Track Order
               </Button>
             </Link>
           </div>
-          
-          <Link href="/shop" className="mt-3">
-            <Button variant="ghost" className="w-full h-11 rounded-xl gap-2 text-muted-foreground hover:text-walnut">
-              Continue Shopping <ArrowLeft className="h-4 w-4 rotate-180" />
+          <Link href="/shop">
+            <Button variant="ghost" className="w-full h-12 rounded-2xl gap-2 text-muted-foreground hover:text-walnut font-semibold">
+              Continue Shopping <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
+        </motion.div>
+
+        {/* Rating prompt */}
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }}
+          className="mt-6 flex items-center gap-3 px-4 py-3.5 bg-white rounded-2xl border border-earth/10 shadow-sm">
+          <div className="flex">
+            {[1,2,3,4,5].map(n => (
+              <Star key={n} className="h-4 w-4 text-amber-400 fill-amber-400" />
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground flex-1">Enjoying ValleyNuts? Leave us a review!</p>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </motion.div>
       </div>
     </div>
   );
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
-
+// ─── Main Component ─────────────────────────────────────────────────────────────
 function CheckoutPage() {
   const { user, loading, openAuth } = useAuth();
   const { items, getTotalPrice, clearCart } = useCart();
   const { pay } = useRazorpay();
 
-  const [step, setStep]           = useState<Step>("shipping");
-  const [couponCode, setCouponCode] = useState("");
+  const [step, setStep]               = useState<Step>("shipping");
+  const [couponCode, setCouponCode]   = useState("");
   const [couponInput, setCouponInput] = useState(false);
   const [couponError, setCouponError] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<null | {
     code: string; type: "percent" | "flat"; value: number; label: string;
   }>(null);
   const [giftMessage, setGiftMessage] = useState("");
-  const [giftWrap, setGiftWrap]     = useState(false);
-  const [orderNumber, setOrderNumber] = useState(() => `DF${Date.now().toString().slice(-8)}`);
+  const [giftWrap, setGiftWrap]       = useState(false);
+  const [orderNumber]                 = useState(() => `DF${Date.now().toString().slice(-8)}`);
   const [actualOrderNumber, setActualOrderNumber] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -747,11 +939,7 @@ function CheckoutPage() {
     address: "", landmark: "", city: "", state: "", pincode: "",
     saveAddress: false,
   });
-
-  const [payment] = useState<PaymentForm>({
-    method: "razorpay",
-  });
-
+  const [payment] = useState<PaymentForm>({ method: "razorpay" });
   const [shippingErrors, setShippingErrors] = useState<Partial<ShippingForm>>({});
 
   const subtotal    = getTotalPrice();
@@ -783,7 +971,7 @@ function CheckoutPage() {
     if (!shipping.firstName.trim()) e.firstName = "Required";
     if (!shipping.lastName.trim())  e.lastName  = "Required";
     if (!shipping.email.trim() || !/\S+@\S+\.\S+/.test(shipping.email)) e.email = "Valid email required";
-    if (!shipping.phone.trim() || shipping.phone.replace(/\D/g,"").length < 10) e.phone = "Valid 10-digit number required";
+    if (!shipping.phone.trim() || shipping.phone.replace(/\D/g, "").length < 10) e.phone = "Valid 10-digit number required";
     if (!shipping.address.trim()) e.address = "Required";
     if (!shipping.city.trim())    e.city    = "Required";
     if (!shipping.state)          e.state   = "Required";
@@ -792,96 +980,62 @@ function CheckoutPage() {
     return Object.keys(e).length === 0;
   };
 
-  const validatePayment = () => true;
-
   const handleShippingNext = () => { if (validateShipping()) setStep("payment"); };
-  const handlePaymentNext  = () => { if (validatePayment())  setStep("review");  };
+  const handlePaymentNext  = () => setStep("review");
 
-  // ── Real Razorpay payment ─────────────────────────────────────────────────
   const handlePlaceOrder = async () => {
-    setPaymentError("");
-    setIsProcessing(true);
-
-    // 1) Create internal order record (amounts in paise)
+    setPaymentError(""); setIsProcessing(true);
     try {
-      const itemsPayload = items.map((it) => ({
-        productName: it.product.name,
-        productSlug: it.product.slug,
-        quantity: it.quantity,
-        price: Math.round(it.variant.price * 100),
+      const itemsPayload = items.map(it => ({
+        productName: it.product.name, productSlug: it.product.slug,
+        quantity: it.quantity, price: Math.round(it.variant.price * 100),
         total: Math.round(it.variant.price * 100) * it.quantity,
         variantDetails: { weight: it.variant.weight, weightUnit: it.variant.weightUnit },
       }));
-
-      const createRes = await fetch('/api/orders/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const createRes = await fetch("/api/orders/create", {
+        method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           guestName: `${shipping.firstName} ${shipping.lastName}`.trim(),
           guestEmail: shipping.email,
           guestPhone: `+91${shipping.phone.replace(/\D/g, "").slice(-10)}`,
           shippingAddress: {
-            line1: shipping.address,
-            line2: shipping.landmark || undefined,
-            city: shipping.city,
-            state: shipping.state,
-            pincode: shipping.pincode,
-            country: 'India',
+            line1: shipping.address, line2: shipping.landmark || undefined,
+            city: shipping.city, state: shipping.state,
+            pincode: shipping.pincode, country: "India",
           },
-          subtotal: Math.round(subtotal * 100),
-          shippingCost: Math.round(shippingFee * 100),
-          total: Math.round(total * 100),
-          paymentMethod: payment.method,
-          items: itemsPayload,
+          subtotal: Math.round(subtotal * 100), shippingCost: Math.round(shippingFee * 100),
+          total: Math.round(total * 100), paymentMethod: payment.method, items: itemsPayload,
         }),
       });
       const createData = await createRes.json();
       if (!createRes.ok || !createData.success) {
-        setIsProcessing(false);
-        setPaymentError(createData.error || 'Failed to create order');
-        return;
+        setIsProcessing(false); setPaymentError(createData.error || "Failed to create order"); return;
       }
-
-      const internalOrderId = createData.orderId;
-      const receipt = createData.orderNumber || orderNumber;
-      setActualOrderNumber(createData.orderNumber || orderNumber); // Store the real order number
-
-      // 2) Open Razorpay for the created internal order (amount already in paise)
+      setActualOrderNumber(createData.orderNumber || orderNumber);
       const result = await pay({
-        amount:        createData.total, // already in paise
-        receipt:       receipt,
-        internalOrderId: internalOrderId,
-        customerName:  `${shipping.firstName} ${shipping.lastName}`.trim(),
+        amount: createData.total, receipt: createData.orderNumber || orderNumber,
+        internalOrderId: createData.orderId,
+        customerName: `${shipping.firstName} ${shipping.lastName}`.trim(),
         customerEmail: shipping.email,
         customerPhone: `+91${shipping.phone.replace(/\D/g, "").slice(-10)}`,
-        description:   `ValleyNuts order — ${totalItems} item${totalItems !== 1 ? "s" : ""}`,
+        description: `ValleyNuts order — ${totalItems} item${totalItems !== 1 ? "s" : ""}`,
       });
-
       setIsProcessing(false);
-
-      if (result.success) {
-        clearCart();
-        setStep("success");
-      } else {
-        setPaymentError(result.error || "Payment failed. Please try again.");
-      }
-      return;
+      if (result.success) { clearCart(); setStep("success"); }
+      else { setPaymentError(result.error || "Payment failed. Please try again."); }
     } catch (err) {
-      console.error('Place order error:', err);
-      setIsProcessing(false);
-      setPaymentError('Network error while creating order.');
-      return;
+      console.error("Place order error:", err);
+      setIsProcessing(false); setPaymentError("Network error while creating order.");
     }
   };
 
-  
-  // ── Auth gate ─────────────────────────────────────────────────────────────
+  // ── Auth / empty guards ───────────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 rounded-full border-2 border-terracotta/30 border-t-terracotta animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading…</p>
+      <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 rounded-full border-3 border-terracotta/20 border-t-terracotta animate-spin" />
+          <p className="text-sm font-medium text-muted-foreground">Loading checkout…</p>
         </div>
       </div>
     );
@@ -889,21 +1043,21 @@ function CheckoutPage() {
 
   if (!user) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 py-16">
-        <div className="h-20 w-20 rounded-2xl bg-terracotta/10 flex items-center justify-center mb-5">
-          <Lock className="h-10 w-10 text-terracotta/60" />
-        </div>
-        <h1 className="text-2xl font-bold text-walnut mb-2">Sign in to checkout</h1>
-        <p className="text-muted-foreground mb-7 max-w-xs">
+      <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center text-center px-4 py-16">
+        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring" }}
+          className="h-24 w-24 rounded-3xl bg-gradient-to-br from-terracotta/12 to-amber-100/60 border border-earth/12 flex items-center justify-center mb-6 shadow-xl shadow-terracotta/8">
+          <Lock className="h-12 w-12 text-terracotta/50" />
+        </motion.div>
+        <h1 className="text-2xl font-black text-walnut mb-2">Sign in to checkout</h1>
+        <p className="text-muted-foreground mb-8 max-w-xs leading-relaxed">
           Create a free account or sign in to place your order securely.
         </p>
-        <Button
-          onClick={openAuth}
-          className="bg-terracotta hover:bg-terracotta/90 gap-2 rounded-xl h-11 px-8 text-base font-semibold"
-        >
+        <Button onClick={openAuth}
+          className="gap-2 rounded-2xl h-12 px-8 text-base font-bold shadow-lg shadow-terracotta/25"
+          style={{ background: "linear-gradient(135deg, #c2410c 0%, #a83d12 100%)" }}>
           <User className="h-4 w-4" /> Sign In to Continue
         </Button>
-        <Link href="/shop" className="mt-4 text-sm text-muted-foreground hover:text-terracotta transition-colors">
+        <Link href="/shop" className="mt-5 text-sm text-muted-foreground hover:text-terracotta transition-colors font-medium">
           ← Continue shopping
         </Link>
       </div>
@@ -912,14 +1066,16 @@ function CheckoutPage() {
 
   if (items.length === 0 && step !== "success") {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center text-center px-4 py-16">
-        <div className="h-20 w-20 rounded-2xl bg-muted flex items-center justify-center mb-5">
-          <Package className="h-10 w-10 text-muted-foreground/40" />
-        </div>
-        <h1 className="text-2xl font-bold text-walnut mb-2">Your cart is empty</h1>
-        <p className="text-muted-foreground mb-7 max-w-xs">Add some products before heading to checkout.</p>
+      <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center text-center px-4 py-16">
+        <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring" }}
+          className="h-24 w-24 rounded-3xl bg-muted/60 flex items-center justify-center mb-6">
+          <Package className="h-12 w-12 text-muted-foreground/30" />
+        </motion.div>
+        <h1 className="text-2xl font-black text-walnut mb-2">Your cart is empty</h1>
+        <p className="text-muted-foreground mb-8 max-w-xs">Add some products before heading to checkout.</p>
         <Link href="/shop">
-          <Button className="bg-terracotta hover:bg-terracotta/90 gap-2 rounded-xl h-11 px-6">
+          <Button className="gap-2 rounded-2xl h-12 px-8 font-bold shadow-lg shadow-terracotta/20"
+            style={{ background: "linear-gradient(135deg, #c2410c 0%, #a83d12 100%)" }}>
             Browse Products <ChevronRight className="h-4 w-4" />
           </Button>
         </Link>
@@ -931,31 +1087,48 @@ function CheckoutPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
-      <div className="bg-white border-b border-earth/10 sticky top-0 z-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-linear-to-br from-terracotta to-earth flex items-center justify-center">
-              <span className="text-sm">🥜</span>
+      {/* ── Checkout Header ── */}
+      <div className="bg-white border-b border-earth/10 sticky top-0 z-20 shadow-sm shadow-walnut/4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-terracotta to-[#7c2d0e] flex items-center justify-center shadow-md shadow-terracotta/30 group-hover:scale-105 transition-transform">
+              <span className="text-base">🥜</span>
             </div>
-            <span className="font-bold text-walnut">ValleyNuts<span className="text-terracotta">.</span></span>
+            <span className="font-black text-walnut text-lg tracking-tight">
+              ValleyNuts<span className="text-terracotta">.</span>
+            </span>
           </Link>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="h-3.5 w-3.5 text-sage" />
-            <span>Secure Checkout</span>
+
+          {/* Centre: step count */}
+          <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/40 rounded-full px-3 py-1.5">
+            <span className="font-bold text-walnut">Step {stepIndex + 1}</span>
+            <span>of</span>
+            <span className="font-bold text-walnut">{STEPS.length}</span>
+            <span>—</span>
+            <span className="text-walnut font-semibold">{STEPS[stepIndex]?.label}</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-semibold text-sage">
+            <div className="h-5 w-5 rounded-full bg-sage/12 flex items-center justify-center">
+              <Lock className="h-3 w-3" />
+            </div>
+            Secure Checkout
           </div>
         </div>
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 lg:py-10">
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-6">
-          <Link href="/" className="hover:text-walnut transition-colors">Home</Link>
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-7">
+          <Link href="/" className="hover:text-walnut transition-colors font-medium">Home</Link>
           <ChevronRight className="h-3 w-3" />
-          <Link href="/shop" className="hover:text-walnut transition-colors">Shop</Link>
+          <Link href="/shop" className="hover:text-walnut transition-colors font-medium">Shop</Link>
           <ChevronRight className="h-3 w-3" />
-          <span className="text-walnut font-medium">Checkout</span>
+          <span className="text-walnut font-bold">Checkout</span>
         </div>
 
-        <div className="flex items-center gap-0 mb-8 max-w-sm">
+        {/* ── Premium Step Tracker ── */}
+        <div className="flex items-center mb-8 max-w-md">
           {STEPS.map((s, i) => {
             const done    = i < stepIndex;
             const current = i === stepIndex;
@@ -963,47 +1136,81 @@ function CheckoutPage() {
               <div key={s.id} className="flex items-center flex-1 last:flex-none">
                 <button
                   onClick={() => done ? setStep(s.id) : undefined}
-                  className={`flex items-center gap-2 ${done ? "cursor-pointer" : "cursor-default"}`}
+                  className={`flex items-center gap-2.5 ${done ? "cursor-pointer" : "cursor-default"}`}
                 >
-                  <div className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
-                    done    ? "bg-sage text-white" :
-                    current ? "bg-terracotta text-white shadow-md shadow-terracotta/30" :
-                              "bg-muted text-muted-foreground"
-                  }`}>
-                    {done ? <Check className="h-4 w-4" /> : <s.icon className="h-3.5 w-3.5" />}
+                  <motion.div
+                    className={`h-9 w-9 rounded-2xl flex items-center justify-center text-xs font-black transition-all duration-300 ${
+                      done
+                        ? "bg-sage text-white shadow-md shadow-sage/30"
+                        : current
+                        ? "text-white shadow-lg shadow-terracotta/35"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                    style={current ? { background: "linear-gradient(135deg, #c2410c, #a83d12)" } : {}}
+                    animate={current ? { scale: [1, 1.06, 1] } : {}}
+                    transition={{ duration: 2, repeat: Infinity }}
+                  >
+                    {done ? <Check className="h-4 w-4" /> : <s.icon className="h-4 w-4" />}
+                  </motion.div>
+                  <div className="hidden sm:block">
+                    <p className={`text-xs font-extrabold leading-none ${current ? "text-walnut" : done ? "text-sage" : "text-muted-foreground"}`}>
+                      {s.label}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{s.sub}</p>
                   </div>
-                  <span className={`text-xs font-medium hidden sm:block ${current ? "text-walnut" : done ? "text-sage" : "text-muted-foreground"}`}>
-                    {s.label}
-                  </span>
                 </button>
                 {i < STEPS.length - 1 && (
-                  <div className={`flex-1 h-px mx-2 transition-colors ${i < stepIndex ? "bg-sage" : "bg-earth/15"}`} />
+                  <div className="flex-1 mx-3 h-0.5 rounded-full overflow-hidden bg-earth/12">
+                    <motion.div
+                      className="h-full bg-gradient-to-r from-sage to-emerald-400 rounded-full"
+                      initial={{ width: 0 }}
+                      animate={{ width: done ? "100%" : "0%" }}
+                      transition={{ duration: 0.5, ease: "easeOut" }}
+                    />
+                  </div>
                 )}
               </div>
             );
           })}
         </div>
 
+        {/* ── Main Grid ── */}
         <div className="grid lg:grid-cols-5 gap-6 lg:gap-8 items-start">
+          {/* Left: Form steps */}
           <div className="lg:col-span-3 space-y-4">
             <AnimatePresence mode="wait">
               {step === "shipping" && (
-                <motion.div key="shipping" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.2 }}>
+                <motion.div key="shipping"
+                  initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.25, ease: "easeInOut" }}>
                   <ShippingStep form={shipping} setForm={setShippingForm} errors={shippingErrors} onNext={handleShippingNext} states={INDIAN_STATES} />
                 </motion.div>
               )}
               {step === "payment" && (
-                <motion.div key="payment" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.2 }}>
+                <motion.div key="payment"
+                  initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.25, ease: "easeInOut" }}>
                   <PaymentStep onNext={handlePaymentNext} onBack={() => setStep("shipping")} total={total} />
                 </motion.div>
               )}
               {step === "review" && (
-                <motion.div key="review" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.2 }}>
-                  <ReviewStep shipping={shipping} payment={payment} onBack={() => setStep("payment")} onPlace={handlePlaceOrder} total={total} onEditShipping={() => setStep("shipping")} onEditPayment={() => setStep("payment")} isProcessing={isProcessing} paymentError={paymentError} />
+                <motion.div key="review"
+                  initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
+                  transition={{ duration: 0.25, ease: "easeInOut" }}>
+                  <ReviewStep
+                    shipping={shipping} payment={payment}
+                    onBack={() => setStep("payment")} onPlace={handlePlaceOrder}
+                    total={total}
+                    onEditShipping={() => setStep("shipping")}
+                    onEditPayment={() => setStep("payment")}
+                    isProcessing={isProcessing} paymentError={paymentError}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
+
+          {/* Right: Order Sidebar */}
           <div className="lg:col-span-2">
             <OrderSidebar
               items={items} subtotal={subtotal} shippingFee={shippingFee}
