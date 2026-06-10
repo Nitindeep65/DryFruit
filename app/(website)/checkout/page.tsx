@@ -15,7 +15,7 @@ import {
   Tag, Gift, Package, Phone, Mail, User, Home,
   Lock, ArrowLeft, Sparkles, Clock,
   CheckCircle2, X, Info, Edit2, Loader2, ShoppingBag,
-  Star, Zap, ArrowRight,
+  Star, Zap, ArrowRight, Printer,
 } from "lucide-react";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -834,140 +834,331 @@ function OrderSidebar({
 }
 
 // ─── Success Screen ─────────────────────────────────────────────────────────────
-function SuccessScreen({ orderNumber, total, items }: {
-  orderNumber: string; total: number; items: CartItem[];
-}) {
+function WashiTape() {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#FAF8F5] to-cream/60 flex items-center justify-center px-4 py-16">
-      <div className="max-w-lg w-full">
-        {/* Celebration header */}
-        <div className="text-center mb-8">
-          {/* Animated success ring */}
-          <div className="relative inline-flex mb-6">
-            <motion.div
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: "spring", duration: 0.7 }}
-              className="h-28 w-28 rounded-full bg-gradient-to-br from-sage/20 to-emerald-100 border-4 border-sage/30 flex items-center justify-center"
-            >
-              <CheckCircle2 className="h-14 w-14 text-sage" />
-            </motion.div>
-            {/* Orbiting sparkles */}
-            {[0, 120, 240].map((deg, i) => (
-              <motion.div key={i}
-                className="absolute"
-                style={{ top: "50%", left: "50%", transformOrigin: "0 -58px" }}
-                initial={{ rotate: deg, opacity: 0 }}
-                animate={{ rotate: deg + 360, opacity: [0, 1, 0] }}
-                transition={{ duration: 3, delay: i * 0.3, repeat: Infinity, ease: "linear" }}
-              >
-                <Sparkles className="h-4 w-4 text-amber-400 -translate-x-1/2 -translate-y-1/2" />
-              </motion.div>
+    <div 
+      className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-9 bg-[#e0d6c8]/85 backdrop-blur-[1.5px] border border-[#d3c7b6]/30 flex items-center justify-around px-3 shadow-[0_2px_5px_rgba(0,0,0,0.05)] rotate-[-1.5deg] z-10 select-none pointer-events-none print:hidden"
+      style={{
+        clipPath: "polygon(0% 12%, 4% 0%, 96% 0%, 100% 12%, 97% 50%, 100% 88%, 96% 100%, 4% 100%, 0% 88%, 3% 50%)"
+      }}
+    >
+      {[...Array(4)].map((_, i) => (
+        <svg key={i} className="w-5 h-5 text-stone-700/35 stroke-current fill-none" viewBox="0 0 24 24" strokeWidth="2.5">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M8 14s1.5 2 4 2 4-2 4-2" strokeLinecap="round" />
+          <line x1="9" y1="9" x2="9.01" y2="9" strokeWidth="3.5" strokeLinecap="round" />
+          <line x1="15" y1="9" x2="15.01" y2="9" strokeWidth="3.5" strokeLinecap="round" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+function Barcode({ value }: { value: string }) {
+  const bars = [];
+  let hash = 0;
+  for (let i = 0; i < value.length; i++) {
+    hash = value.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  for (let i = 0; i < 46; i++) {
+    const isGap = i % 2 === 1;
+    const val = Math.abs((hash >> i) & 3) + 1; // 1, 2, 3
+    const width = val === 4 ? 1 : val;
+    bars.push({ isGap, width });
+  }
+  return (
+    <div className="flex flex-col items-center gap-1.5 my-5 select-none">
+      <div className="flex items-stretch h-11 bg-transparent opacity-85">
+        {bars.map((bar, idx) => (
+          <div
+            key={idx}
+            className={bar.isGap ? "bg-transparent" : "bg-stone-800"}
+            style={{ width: `${bar.width * 1.5}px` }}
+          />
+        ))}
+      </div>
+      <span className="text-[10px] font-mono tracking-[0.25em] text-stone-600 uppercase mt-0.5">
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function SuccessScreen({
+  orderNumber,
+  total,
+  items = [],
+  shipping,
+  payment,
+  subtotal,
+  shippingFee,
+  giftFee,
+  codFee,
+  discount,
+  savings,
+  appliedCoupon,
+}: {
+  orderNumber: string;
+  total: number;
+  items?: CartItem[];
+  shipping?: ShippingForm;
+  payment?: PaymentForm;
+  subtotal?: number;
+  shippingFee?: number;
+  giftFee?: number;
+  codFee?: number;
+  discount?: number;
+  savings?: number;
+  appliedCoupon?: null | { code: string; label: string };
+}) {
+  const handlePrint = () => {
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+  };
+
+  const teethCount = 38;
+  const generateJaggedClipPath = () => {
+    const points = [];
+    for (let i = 0; i <= teethCount; i++) {
+      const x = (i / teethCount) * 100;
+      const y = i % 2 === 0 ? "0px" : "10px";
+      points.push(`${x.toFixed(2)}% ${y}`);
+    }
+    for (let i = teethCount; i >= 0; i--) {
+      const x = (i / teethCount) * 100;
+      const y = i % 2 === 0 ? "100%" : "calc(100% - 10px)";
+      points.push(`${x.toFixed(2)}% ${y}`);
+    }
+    return `polygon(${points.join(", ")})`;
+  };
+
+  const clipPathString = generateJaggedClipPath();
+
+  const formattedDate = new Date().toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).toUpperCase();
+
+  const formatPrice = (val: number = 0) => {
+    return `₹${val.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  // Safe checks for fallback values
+  const displaySubtotal = subtotal !== undefined ? subtotal : total;
+  const displayItems = items || [];
+  const displayShipping = shipping || {
+    firstName: "Customer",
+    lastName: "",
+    phone: "",
+    email: "",
+    address: "Online Order",
+    landmark: "",
+    city: "",
+    state: "",
+    pincode: "",
+  };
+  const displayPayment = payment || { method: "razorpay" };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-[#FAF8F5] to-cream/60 flex flex-col items-center justify-center px-4 py-12 md:py-20 print:bg-white print:min-h-0 print:py-0">
+      
+      {/* Visual background wrapper / Cardboard background */}
+      <div className="relative w-full max-w-md bg-gradient-to-br from-[#c6af9b] via-[#bda183] to-[#a08569] p-6 md:p-10 rounded-[2.5rem] border border-stone-700/10 shadow-2xl overflow-hidden print:bg-white print:p-0 print:shadow-none print:border-none print:my-0 print:max-w-full">
+        {/* Cardboard grain overlay */}
+        <div className="absolute inset-0 bg-stone-900/5 mix-blend-overlay pointer-events-none rounded-[2.5rem] print:hidden" />
+        
+        {/* Washi Tape */}
+        <WashiTape />
+        
+        {/* The Paper Receipt */}
+        <motion.div
+          initial={{ opacity: 0, y: 30, rotate: 0 }}
+          animate={{ opacity: 1, y: 0, rotate: -0.8 }}
+          transition={{ type: "spring", duration: 1.2, bounce: 0.15 }}
+          className="relative bg-[#FAF7F2] text-[#332211] pt-12 pb-10 px-6 md:px-8 shadow-[0_15px_35px_rgba(0,0,0,0.18),0_5px_15px_rgba(0,0,0,0.08)] print:rotate-0 print:shadow-none print:border-none print:p-0 print:bg-white print:[clip-path:none]"
+          style={{ clipPath: clipPathString }}
+        >
+          {/* Subtle vertical crease and folds shadow */}
+          <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.45)_0%,rgba(0,0,0,0.02)_28%,rgba(255,255,255,0.6)_50%,rgba(0,0,0,0.05)_75%,rgba(255,255,255,0.25)_100%)] opacity-35 mix-blend-overlay pointer-events-none print:hidden" />
+          <div className="absolute inset-y-0 left-1/2 w-[1px] bg-red-400/8 pointer-events-none print:hidden" />
+          
+          {/* Header */}
+          <div className="text-center mb-6">
+            <h2 className="font-serif text-xs tracking-[0.3em] font-medium text-stone-500 uppercase">Valley Nuts</h2>
+            <h1 className="font-serif text-xl tracking-[0.1em] font-black text-stone-800 uppercase mt-1">Order Receipt</h1>
+          </div>
+
+          <div className="border-t border-dashed border-stone-300 my-4" />
+
+          {/* Metadata */}
+          <div className="font-mono text-[11px] leading-relaxed text-stone-600 space-y-1">
+            <div className="flex justify-between">
+              <span>RECEIPT REF:</span>
+              <span className="font-bold text-stone-800">#{orderNumber}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>DATE/TIME:</span>
+              <span>{formattedDate}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>PAYMENT METHOD:</span>
+              <span className="uppercase">{displayPayment.method === "cod" ? "Cash on Delivery" : "Online via Razorpay"}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>CUSTOMER:</span>
+              <span className="uppercase">{displayShipping.firstName} {displayShipping.lastName}</span>
+            </div>
+          </div>
+
+          <div className="border-t border-dashed border-stone-300 my-4" />
+
+          {/* Items Header */}
+          <div className="font-mono text-xs text-stone-500 flex justify-between mb-2 uppercase tracking-wider">
+            <span>Description</span>
+            <span>Amount</span>
+          </div>
+
+          {/* Items list */}
+          <div className="space-y-3">
+            {displayItems.map((item, idx) => (
+              <div key={idx} className="flex justify-between items-baseline gap-4 font-mono text-xs tracking-tight text-stone-700 leading-normal">
+                <span className="uppercase text-left flex-1">
+                  {item.product.name} ({item.variant.weight}{item.variant.weightUnit})
+                  <span className="text-[10px] text-stone-500 ml-1">×{item.quantity}</span>
+                </span>
+                <span className="shrink-0 font-semibold">{formatPrice(item.variant.price * item.quantity)}</span>
+              </div>
             ))}
           </div>
 
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
-            <div className="inline-flex items-center gap-2 bg-sage/10 border border-sage/20 rounded-full px-4 py-1.5 mb-4">
-              <CheckCircle2 className="h-3.5 w-3.5 text-sage" />
-              <span className="text-xs font-bold text-sage uppercase tracking-widest">Order Confirmed</span>
+          <div className="border-t border-dashed border-stone-300 my-4" />
+
+          {/* Price Breakdown */}
+          <div className="font-mono text-[11px] leading-relaxed text-stone-600 space-y-1">
+            <div className="flex justify-between">
+              <span>SUBTOTAL:</span>
+              <span>{formatPrice(displaySubtotal)}</span>
             </div>
-            <h1 className="text-3xl font-black text-walnut mb-2">Order Placed! 🎉</h1>
-            <p className="text-muted-foreground mb-2">Thank you for choosing ValleyNuts!</p>
-            <div className="inline-flex items-center gap-2 bg-walnut/5 border border-walnut/12 rounded-xl px-4 py-2">
-              <Package className="h-4 w-4 text-terracotta" />
-              <span className="text-sm font-extrabold text-walnut">Order #{orderNumber}</span>
-            </div>
-          </motion.div>
+            
+            {shippingFee !== undefined && shippingFee > 0 && (
+              <div className="flex justify-between">
+                <span>SHIPPING CHARGES:</span>
+                <span>{formatPrice(shippingFee)}</span>
+              </div>
+            )}
+            {shippingFee === 0 && (
+              <div className="flex justify-between text-green-700 font-semibold">
+                <span>SHIPPING:</span>
+                <span>FREE</span>
+              </div>
+            )}
+
+            {giftFee !== undefined && giftFee > 0 && (
+              <div className="flex justify-between">
+                <span>GIFT WRAP FEE:</span>
+                <span>{formatPrice(giftFee)}</span>
+              </div>
+            )}
+
+            {codFee !== undefined && codFee > 0 && (
+              <div className="flex justify-between">
+                <span>COD HANDLING FEE:</span>
+                <span>{formatPrice(codFee)}</span>
+              </div>
+            )}
+
+            {discount !== undefined && discount > 0 && (
+              <div className="flex justify-between text-green-700 font-bold">
+                <span>DISCOUNT ({appliedCoupon?.code || "COUPON"}):</span>
+                <span>-{formatPrice(discount)}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-stone-400 my-3" />
+
+          {/* TOTAL */}
+          <div className="flex justify-between items-baseline font-serif font-black text-stone-900 text-lg uppercase tracking-wide py-1">
+            <span>Total:</span>
+            <span>{formatPrice(total)}</span>
+          </div>
+
+          <div className="border-t border-dashed border-stone-400 my-3" />
+
+          {/* Shipping Address */}
+          <div className="font-mono text-[10px] text-stone-600 leading-normal space-y-1 py-1">
+            <div className="font-bold text-stone-500 tracking-wider uppercase mb-1">Delivery Address:</div>
+            <div className="uppercase font-bold text-stone-800">{displayShipping.firstName} {displayShipping.lastName}</div>
+            <div className="uppercase">{displayShipping.address}</div>
+            {displayShipping.landmark && <div className="uppercase">Landmark: {displayShipping.landmark}</div>}
+            <div className="uppercase">{displayShipping.city}, {displayShipping.state} - {displayShipping.pincode}</div>
+            {displayShipping.phone && <div>TEL: +91 {displayShipping.phone}</div>}
+          </div>
+
+          <div className="border-t border-dashed border-stone-300 my-4" />
+
+          {/* Footer Text */}
+          <div className="text-center font-serif text-[10px] italic tracking-wider text-stone-600 uppercase mb-4">
+            100% Farm Fresh & Premium Quality
+          </div>
+
+          {/* Dynamic Barcode */}
+          <Barcode value={orderNumber} />
+
+          <div className="text-center font-serif text-[10px] tracking-[0.2em] font-extrabold text-stone-700 uppercase mt-4 select-none">
+            Valid Forever
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Action Buttons (print/my orders/etc) */}
+      <div className="w-full max-w-md mt-8 space-y-3.5 print:hidden">
+        {/* Status card */}
+        <div className="flex items-center gap-3 px-5 py-4 bg-emerald-50 border border-emerald-200/50 rounded-2xl shadow-sm">
+          <div className="h-9 w-9 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="h-5 w-5 text-emerald-600 animate-pulse" />
+          </div>
+          <div className="flex-1">
+            <p className="text-sm font-black text-walnut">Order Confirmed! 🎉</p>
+            <p className="text-xs text-muted-foreground">Receipt saved. Thank you for shopping with us!</p>
+          </div>
         </div>
 
-        {/* Order details card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}
-          className="bg-white rounded-3xl border border-earth/10 shadow-lg overflow-hidden mb-4"
-        >
-          <div className="h-0.5 bg-gradient-to-r from-terracotta via-amber-400 to-sage" />
-          <div className="p-5">
-            <div className="flex items-center gap-2 text-sm font-extrabold text-walnut border-b border-earth/8 pb-3 mb-3">
-              <Package className="h-4 w-4 text-terracotta" />
-              {items.length} item{items.length !== 1 ? "s" : ""} · ₹{total.toLocaleString()}
-            </div>
-            <div className="space-y-3">
-              {items.slice(0, 3).map((item) => (
-                <div key={item.product.id} className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-cream to-amber-50 border border-earth/10 flex items-center justify-center text-lg shrink-0">
-                    {CATEGORY_EMOJI[item.product.category] ?? "🥜"}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-walnut line-clamp-1">{item.product.name}</p>
-                    <p className="text-xs text-muted-foreground">{item.variant.weight}{item.variant.weightUnit} × {item.quantity}</p>
-                  </div>
-                  <p className="text-sm font-extrabold text-walnut">₹{(item.variant.price * item.quantity).toLocaleString()}</p>
-                </div>
-              ))}
-              {items.length > 3 && (
-                <p className="text-xs text-muted-foreground text-center py-1 bg-muted/30 rounded-xl">+{items.length - 3} more items</p>
-              )}
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Status cards */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="space-y-2.5 mb-6">
-          <div className="flex items-center gap-3 px-4 py-3.5 bg-amber-50 border border-amber-200/60 rounded-2xl">
-            <div className="h-9 w-9 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
-              <Truck className="h-4 w-4 text-amber-600" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-walnut">Estimated Delivery</p>
-              <p className="text-xs text-muted-foreground">3–5 business days from dispatch</p>
-            </div>
-            <span className="ml-auto text-[10px] font-extrabold text-amber-600 bg-amber-100 border border-amber-200 rounded-full px-2.5 py-1">Standard</span>
-          </div>
-
-          <div className="flex items-center gap-3 px-4 py-3.5 bg-emerald-50 border border-emerald-200/60 rounded-2xl">
-            <div className="h-9 w-9 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-walnut">Confirmation Email Sent</p>
-              <p className="text-xs text-muted-foreground">Check your inbox & spam folder</p>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* CTAs */}
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7 }} className="space-y-2.5">
-          <div className="grid grid-cols-2 gap-3">
-            <Link href="/account?tab=orders&from=checkout">
-              <Button variant="outline" className="w-full h-12 rounded-2xl border-earth/20 gap-2 font-semibold text-sm hover:bg-muted/40">
-                <User className="h-4 w-4" /> My Orders
-              </Button>
-            </Link>
-            <Link href={`/track?order=${orderNumber}`}>
-              <Button className="w-full h-12 rounded-2xl gap-2 font-bold text-sm shadow-lg shadow-sage/20"
-                style={{ background: "linear-gradient(135deg, #5a7d5a 0%, #4a6b4a 100%)" }}>
-                <Truck className="h-4 w-4" /> Track Order
-              </Button>
-            </Link>
-          </div>
-          <Link href="/shop">
-            <Button variant="ghost" className="w-full h-12 rounded-2xl gap-2 text-muted-foreground hover:text-walnut font-semibold">
-              Continue Shopping <ArrowRight className="h-4 w-4" />
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            onClick={handlePrint}
+            variant="outline"
+            className="w-full h-12 rounded-2xl border-earth/25 gap-2 font-semibold text-sm hover:bg-muted/30 hover:border-earth/40 transition-colors shadow-sm"
+          >
+            <Printer className="h-4 w-4" /> Print Receipt
+          </Button>
+          <Link href={`/track?order=${orderNumber}`}>
+            <Button
+              className="w-full h-12 rounded-2xl gap-2 font-bold text-sm shadow-md shadow-sage/15 hover:shadow-lg transition-all"
+              style={{ background: "linear-gradient(135deg, #5a7d5a 0%, #4a6b4a 100%)" }}
+            >
+              <Truck className="h-4 w-4" /> Track Order
             </Button>
           </Link>
-        </motion.div>
+        </div>
 
-        {/* Rating prompt */}
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }}
-          className="mt-6 flex items-center gap-3 px-4 py-3.5 bg-white rounded-2xl border border-earth/10 shadow-sm">
-          <div className="flex">
-            {[1,2,3,4,5].map(n => (
-              <Star key={n} className="h-4 w-4 text-amber-400 fill-amber-400" />
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground flex-1">Enjoying ValleyNuts? Leave us a review!</p>
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
-        </motion.div>
+        <div className="grid grid-cols-2 gap-3">
+          <Link href="/account?tab=orders&from=checkout">
+            <Button variant="ghost" className="w-full h-12 rounded-2xl border border-earth/10 gap-2 font-semibold text-sm text-stone-600 hover:text-stone-800 hover:bg-muted/20">
+              <User className="h-4 w-4" /> My Orders
+            </Button>
+          </Link>
+          <Link href="/shop">
+            <Button variant="ghost" className="w-full h-12 rounded-2xl gap-2 text-muted-foreground hover:text-walnut font-semibold">
+              Shop More <ArrowRight className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -992,6 +1183,20 @@ function CheckoutPage() {
   const [actualOrderNumber, setActualOrderNumber] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [completedOrder, setCompletedOrder] = useState<null | {
+    orderNumber: string;
+    total: number;
+    items: CartItem[];
+    shipping: ShippingForm;
+    payment: PaymentForm;
+    subtotal: number;
+    shippingFee: number;
+    giftFee: number;
+    codFee: number;
+    discount: number;
+    savings: number;
+    appliedCoupon: null | { code: string; label: string };
+  }>(null);
 
   const [shipping, setShippingForm] = useState<ShippingForm>({
     firstName: "", lastName: "", email: "", phone: "",
@@ -1071,9 +1276,26 @@ function CheckoutPage() {
       if (!createRes.ok || !createData.success) {
         setIsProcessing(false); setPaymentError(createData.error || "Failed to create order"); return;
       }
-      setActualOrderNumber(createData.orderNumber || orderNumber);
+      const orderRef = createData.orderNumber || orderNumber;
+      setActualOrderNumber(orderRef);
+
+      const orderData = {
+        orderNumber: orderRef,
+        total,
+        items: [...items],
+        shipping: { ...shipping },
+        payment: { ...payment },
+        subtotal,
+        shippingFee,
+        giftFee,
+        codFee,
+        discount,
+        savings,
+        appliedCoupon: appliedCoupon ? { code: appliedCoupon.code, label: appliedCoupon.label } : null,
+      };
       
       if (payment.method === "cod") {
+        setCompletedOrder(orderData);
         setIsProcessing(false);
         clearCart();
         setStep("success");
@@ -1081,7 +1303,7 @@ function CheckoutPage() {
       }
 
       const result = await pay({
-        amount: createData.total, receipt: createData.orderNumber || orderNumber,
+        amount: createData.total, receipt: orderRef,
         internalOrderId: createData.orderId,
         customerName: `${shipping.firstName} ${shipping.lastName}`.trim(),
         customerEmail: shipping.email,
@@ -1089,7 +1311,11 @@ function CheckoutPage() {
         description: `ValleyNuts order — ${totalItems} item${totalItems !== 1 ? "s" : ""}`,
       });
       setIsProcessing(false);
-      if (result.success) { clearCart(); setStep("success"); }
+      if (result.success) {
+        setCompletedOrder(orderData);
+        clearCart();
+        setStep("success");
+      }
       else { setPaymentError(result.error || "Payment failed. Please try again."); }
     } catch (err) {
       console.error("Place order error:", err);
@@ -1151,7 +1377,12 @@ function CheckoutPage() {
     );
   }
 
-  if (step === "success") return <SuccessScreen orderNumber={actualOrderNumber || orderNumber} total={total} items={items} />;
+  if (step === "success") {
+    if (completedOrder) {
+      return <SuccessScreen {...completedOrder} />;
+    }
+    return <SuccessScreen orderNumber={actualOrderNumber || orderNumber} total={total} items={items} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
