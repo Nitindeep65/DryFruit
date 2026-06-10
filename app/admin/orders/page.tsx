@@ -164,368 +164,15 @@ export default function OrdersPage() {
   };
 
   const handlePrintInvoice = (order: OrderRow) => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      toast.error("Please allow popups to print invoices");
-      return;
-    }
-
-    const itemsHtml = order.products
-      .map(
-        (p) => `
-      <tr>
-        <td style="padding: 14px 16px; font-size: 13px; color: #3C2218; border-bottom: 1px solid #FAF8F5; line-height: 1.4;">
-          <strong>${p.name}</strong>
-        </td>
-        <td style="padding: 14px 16px; font-size: 13px; color: #3C2218; border-bottom: 1px solid #FAF8F5; font-weight: 600;">${p.qty}</td>
-        <td style="padding: 14px 16px; font-size: 13px; color: #3C2218; border-bottom: 1px solid #FAF8F5; font-weight: 600;">₹${p.price.toLocaleString("en-IN")}</td>
-        <td style="padding: 14px 16px; font-size: 13px; color: #3C2218; border-bottom: 1px solid #FAF8F5; font-weight: 700; text-align: right;">₹${(p.price * p.qty).toLocaleString("en-IN")}</td>
-      </tr>
-    `
-      )
-      .join("");
-
-    const paymentBadgeClass = order.payment.includes("Paid")
-      ? "badge-paid"
-      : order.payment === "Refunded"
-      ? "badge-refunded"
-      : "badge-pending";
-
-    const discountRowHtml = order.discountAmount > 0
-      ? `
-      <div style="display: flex; justify-content: space-between; font-size: 13px; color: #DC2626; margin-bottom: 10px; font-weight: 500;">
-        <span>Discount</span>
-        <span>-₹${order.discountAmount.toLocaleString("en-IN")}</span>
-      </div>
-      `
-      : "";
-
-    const shippingValHtml = order.shippingCost === 0
-      ? `<span style="color: #2F6F2F; font-weight: 700;">Free</span>`
-      : `₹${order.shippingCost.toLocaleString("en-IN")}`;
-
-    const printContent = `
-<!DOCTYPE html>
-<html>
-<head>
-  <title>Invoice - ${order.orderNumber}</title>
-  <meta charset="utf-8">
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-    body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      color: #2D1A12;
-      margin: 0;
-      padding: 40px;
-      line-height: 1.5;
-      background-color: #fff;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .invoice-container {
-      max-width: 800px;
-      margin: 0 auto;
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 2px solid #EAD8C8;
-      padding-bottom: 24px;
-      margin-bottom: 30px;
-    }
-    .brand-title {
-      font-size: 28px;
-      font-weight: 800;
-      color: #3C2218;
-      margin: 0;
-      letter-spacing: -0.02em;
-    }
-    .brand-title span {
-      color: #C14A29;
-    }
-    .brand-sub {
-      font-size: 11px;
-      color: #C14A29;
-      font-weight: 700;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      margin: 4px 0 0 0;
-    }
-    .store-details {
-      font-size: 12px;
-      color: #6C5D53;
-      text-align: right;
-      line-height: 1.6;
-    }
-    .invoice-meta-row {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 30px;
-      gap: 20px;
-    }
-    .meta-col {
-      flex: 1;
-      background: #FAF8F5;
-      padding: 16px;
-      border-radius: 12px;
-      border: 1px solid #EAD8C8;
-    }
-    .meta-title {
-      font-size: 10px;
-      font-weight: 800;
-      color: #C14A29;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin: 0 0 8px 0;
-    }
-    .meta-val {
-      font-size: 14px;
-      font-weight: 700;
-      color: #3C2218;
-      margin: 0;
-    }
-    .meta-sub {
-      font-size: 11px;
-      color: #6C5D53;
-      margin: 4px 0 0 0;
-      font-weight: 500;
-    }
-    .address-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-      margin-bottom: 30px;
-    }
-    .address-card {
-      border: 1px solid #EAD8C8;
-      border-radius: 12px;
-      padding: 16px;
-      background: #fff;
-    }
-    .address-heading {
-      font-size: 11px;
-      font-weight: 800;
-      color: #3C2218;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin: 0 0 8px 0;
-      border-bottom: 1px solid #FAF8F5;
-      padding-bottom: 6px;
-    }
-    .address-text {
-      font-size: 13px;
-      color: #6C5D53;
-      margin: 0;
-      line-height: 1.5;
-    }
-    .items-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 30px;
-    }
-    .items-table th {
-      background: #FAF8F5;
-      text-align: left;
-      padding: 12px 16px;
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      color: #3C2218;
-      border-bottom: 2px solid #EAD8C8;
-      letter-spacing: 0.05em;
-    }
-    .summary-wrapper {
-      display: flex;
-      justify-content: flex-end;
-    }
-    .summary-box {
-      width: 320px;
-      background: #FAF8F5;
-      border-radius: 12px;
-      border: 1px solid #EAD8C8;
-      padding: 16px;
-    }
-    .summary-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      color: #6C5D53;
-      margin-bottom: 10px;
-      font-weight: 500;
-    }
-    .summary-row.grand-total {
-      border-top: 1px solid #EAD8C8;
-      padding-top: 12px;
-      margin-top: 12px;
-      margin-bottom: 0;
-      color: #3C2218;
-    }
-    .summary-row.grand-total .val {
-      font-size: 20px;
-      font-weight: 800;
-      color: #C14A29;
-    }
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .badge-paid {
-      background: #EAF4EA;
-      color: #2F6F2F;
-      border: 1px solid #D2EBD2;
-    }
-    .badge-pending {
-      background: #FFF7E6;
-      color: #A66E00;
-      border: 1px solid #FFE7B3;
-    }
-    .badge-refunded {
-      background: #FFECEC;
-      color: #C12929;
-      border: 1px solid #FFD2D2;
-    }
-    .footer {
-      text-align: center;
-      margin-top: 60px;
-      padding-top: 24px;
-      border-top: 1px solid #EAD8C8;
-      font-size: 11px;
-      color: #A3968C;
-      font-weight: 500;
-    }
-    @media print {
-      body {
-        padding: 0;
-      }
-      .no-print {
-        display: none;
-      }
-      @page {
-        margin: 15mm;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="invoice-container">
-    <div class="header">
-      <div style="display: flex; align-items: center;">
-        <img src="/logo.png" alt="ValleyNuts Logo" style="height: 48px; width: 48px; object-fit: cover; border-radius: 8px; margin-right: 14px;" />
-        <div>
-          <h1 class="brand-title">Valley<span>Nuts</span></h1>
-          <p class="brand-sub">Premium Dry Fruits & Nuts</p>
-        </div>
-      </div>
-      <div class="store-details">
-        <strong>ValleyNuts</strong><br>
-        123 Business Park, Mumbai<br>
-        Maharashtra 400001<br>
-        Email: hello@valleynuts.shop<br>
-        Phone: +91 98765 00000
-      </div>
-    </div>
-
-    <div class="invoice-meta-row">
-      <div class="meta-col">
-        <p class="meta-title">Invoice To</p>
-        <p class="meta-val">${order.customer}</p>
-        <p class="meta-sub">${order.email}</p>
-      </div>
-      <div class="meta-col">
-        <p class="meta-title">Invoice Details</p>
-        <p class="meta-val">${order.orderNumber}</p>
-        <p class="meta-sub">Date: ${order.date}</p>
-      </div>
-      <div class="meta-col">
-        <p class="meta-title">Payment Status</p>
-        <div style="margin-top: 4px;">
-          <span class="badge ${paymentBadgeClass}">${order.payment}</span>
-        </div>
-        <p class="meta-sub">Method: ${order.payment.includes("Paid") ? order.payment.split("-")[1]?.trim() || "Online" : order.payment}</p>
-      </div>
-    </div>
-
-    <div class="address-grid">
-      <div class="address-card">
-        <p class="address-heading">Billing Address</p>
-        <p class="address-text">
-          <strong>${order.customer}</strong><br>
-          ${order.address}<br>
-          Phone: ${order.phone}
-        </p>
-      </div>
-      <div class="address-card">
-        <p class="address-heading">Shipping Address</p>
-        <p class="address-text">
-          <strong>${order.customer}</strong><br>
-          ${order.address}<br>
-          Phone: ${order.phone}
-        </p>
-      </div>
-    </div>
-
-    <table class="items-table">
-      <thead>
-        <tr>
-          <th style="width: 50%;">Item Description</th>
-          <th style="width: 15%;">Quantity</th>
-          <th style="width: 15%;">Unit Price</th>
-          <th style="width: 20%; text-align: right;">Total Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${itemsHtml}
-      </tbody>
-    </table>
-
-    <div class="summary-wrapper">
-      <div class="summary-box">
-        <div class="summary-row">
-          <span>Subtotal</span>
-          <span style="font-weight: 600; color: #3C2218;">₹${order.subtotal.toLocaleString("en-IN")}</span>
-        </div>
-        <div class="summary-row">
-          <span>Shipping Cost</span>
-          <span style="font-weight: 600; color: #3C2218;">${shippingValHtml}</span>
-        </div>
-        ${discountRowHtml}
-        <div class="summary-row grand-total">
-          <span style="font-weight: 800; text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; display: flex; align-items: center;">Grand Total</span>
-          <span class="val">₹${order.total.toLocaleString("en-IN")}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="footer">
-      <p>Thank you for shopping with ValleyNuts! For support or inquiries, email hello@valleynuts.shop</p>
-      <p style="margin-top: 6px; font-size: 9px; color: #C4B9B0;">FSSAI Licensed · Sourced from Jammu & Kashmir · Made with ❤️ in India</p>
-    </div>
-  </div>
-
-  <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.print();
-      }, 300);
-    };
-  </script>
-</body>
-</html>
-    `;
-
-    printWindow.document.open();
-    printWindow.document.write(printContent);
-    printWindow.document.close();
+    setSelectedOrder(order);
+    setTimeout(() => {
+      window.print();
+    }, 150);
   };
 
   return (
-    <div className="space-y-5">
+    <>
+      <div className="space-y-5 print:hidden">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -822,5 +469,134 @@ export default function OrdersPage() {
         </CardContent>
       </Card>
     </div>
+
+    {/* Printable Invoice Container (Only visible during print) */}
+    {selectedOrder && (
+      <div className="hidden print:block p-10 bg-white text-[#2D1A12] font-sans leading-relaxed max-w-[800px] mx-auto border border-[#EAD8C8] rounded-2xl shadow-sm">
+        {/* Header */}
+        <div className="flex justify-between items-start border-b-2 border-[#EAD8C8] pb-6 mb-8">
+          <div className="flex items-center">
+            <img src="/logo.png" alt="ValleyNuts Logo" className="h-12 w-12 object-cover rounded-xl mr-4" />
+            <div>
+              <h1 className="text-2xl font-black text-[#3C2218] tracking-tight">Valley<span className="text-[#C14A29]">Nuts</span></h1>
+              <p className="text-[10px] text-[#C14A29] font-bold tracking-widest uppercase mt-0.5">Premium Dry Fruits & Nuts</p>
+            </div>
+          </div>
+          <div className="text-right text-xs text-[#6C5D53] leading-relaxed">
+            <strong className="text-[#3C2218]">ValleyNuts</strong><br />
+            123 Business Park, Mumbai<br />
+            Maharashtra 400001<br />
+            Email: hello@valleynuts.shop<br />
+            Phone: +91 98765 00000
+          </div>
+        </div>
+
+        {/* Meta Information Cards */}
+        <div className="grid grid-cols-3 gap-5 mb-8">
+          <div className="bg-[#FAF8F5] p-4 rounded-xl border border-[#EAD8C8]">
+            <p className="text-[9px] font-extrabold text-[#C14A29] uppercase tracking-wider mb-2">Invoice To</p>
+            <p className="font-bold text-sm text-[#3C2218]">{selectedOrder.customer}</p>
+            <p className="text-xs text-[#6C5D53] mt-1">{selectedOrder.email}</p>
+          </div>
+          <div className="bg-[#FAF8F5] p-4 rounded-xl border border-[#EAD8C8]">
+            <p className="text-[9px] font-extrabold text-[#C14A29] uppercase tracking-wider mb-2">Invoice Details</p>
+            <p className="font-bold text-sm text-[#3C2218]">{selectedOrder.orderNumber}</p>
+            <p className="text-xs text-[#6C5D53] mt-1">Date: {selectedOrder.date}</p>
+          </div>
+          <div className="bg-[#FAF8F5] p-4 rounded-xl border border-[#EAD8C8]">
+            <p className="text-[9px] font-extrabold text-[#C14A29] uppercase tracking-wider mb-2">Payment Info</p>
+            <div className="mt-1">
+              <span className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                selectedOrder.payment.includes("Paid")
+                  ? "bg-[#EAF4EA] text-[#2F6F2F] border-[#D2EBD2]"
+                  : selectedOrder.payment === "Refunded"
+                  ? "bg-[#FFECEC] text-[#C12929] border-[#FFD2D2]"
+                  : "bg-[#FFF7E6] text-[#A66E00] border-[#FFE7B3]"
+              }`}>
+                {selectedOrder.payment}
+              </span>
+            </div>
+            <p className="text-xs text-[#6C5D53] mt-1.5">
+              Method: {selectedOrder.payment.includes("Paid") ? selectedOrder.payment.split("-")[1]?.trim() || "Online" : selectedOrder.payment}
+            </p>
+          </div>
+        </div>
+
+        {/* Addresses */}
+        <div className="grid grid-cols-2 gap-6 mb-8">
+          <div className="border border-[#EAD8C8] rounded-xl p-4">
+            <p className="text-[9px] font-extrabold text-[#3C2218] uppercase tracking-wider border-b border-[#FAF8F5] pb-2 mb-3">Billing Address</p>
+            <p className="text-xs text-[#6C5D53] leading-relaxed">
+              <strong className="text-[#3C2218] font-bold">{selectedOrder.customer}</strong><br />
+              {selectedOrder.address}<br />
+              Phone: {selectedOrder.phone}
+            </p>
+          </div>
+          <div className="border border-[#EAD8C8] rounded-xl p-4">
+            <p className="text-[9px] font-extrabold text-[#3C2218] uppercase tracking-wider border-b border-[#FAF8F5] pb-2 mb-3">Shipping Address</p>
+            <p className="text-xs text-[#6C5D53] leading-relaxed">
+              <strong className="text-[#3C2218] font-bold">{selectedOrder.customer}</strong><br />
+              {selectedOrder.address}<br />
+              Phone: {selectedOrder.phone}
+            </p>
+          </div>
+        </div>
+
+        {/* Table */}
+        <table className="w-full border-collapse mb-8 text-xs text-[#3C2218]">
+          <thead>
+            <tr className="border-b-2 border-[#EAD8C8] bg-[#FAF8F5] text-left">
+              <th className="py-3 px-4 font-extrabold uppercase tracking-wider w-1/2">Item Description</th>
+              <th className="py-3 px-4 font-extrabold uppercase tracking-wider">Quantity</th>
+              <th className="py-3 px-4 font-extrabold uppercase tracking-wider">Unit Price</th>
+              <th className="py-3 px-4 font-extrabold uppercase tracking-wider text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {selectedOrder.products.map((p, idx) => (
+              <tr key={idx} className="border-b border-[#FAF8F5]">
+                <td className="py-3 px-4 font-bold">{p.name}</td>
+                <td className="py-3 px-4 font-semibold text-[#6C5D53]">{p.qty}</td>
+                <td className="py-3 px-4 font-semibold text-[#6C5D53]">₹{p.price.toLocaleString("en-IN")}</td>
+                <td className="py-3 px-4 font-bold text-right">₹{(p.price * p.qty).toLocaleString("en-IN")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Summary */}
+        <div className="flex justify-end mb-10">
+          <div className="w-80 bg-[#FAF8F5] border border-[#EAD8C8] rounded-xl p-4 text-xs">
+            <div className="flex justify-between mb-2.5 text-[#6C5D53]">
+              <span>Subtotal</span>
+              <span className="font-bold text-[#3C2218]">₹{selectedOrder.subtotal.toLocaleString("en-IN")}</span>
+            </div>
+            <div className="flex justify-between mb-2.5 text-[#6C5D53]">
+              <span>Shipping Cost</span>
+              <span className="font-bold text-[#3C2218]">
+                {selectedOrder.shippingCost === 0 ? <span className="text-[#2F6F2F]">Free</span> : `₹${selectedOrder.shippingCost.toLocaleString("en-IN")}`}
+              </span>
+            </div>
+            {selectedOrder.discountAmount > 0 && (
+              <div className="flex justify-between mb-2.5 text-red-600 font-semibold">
+                <span>Discount</span>
+                <span>-₹{selectedOrder.discountAmount.toLocaleString("en-IN")}</span>
+              </div>
+            )}
+            <div className="border-t border-[#EAD8C8] pt-3 mt-3 flex justify-between items-center text-sm font-extrabold text-[#3C2218]">
+              <span className="uppercase tracking-wider">Grand Total</span>
+              <span className="text-lg text-[#C14A29] font-black">₹{selectedOrder.total.toLocaleString("en-IN")}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-[#EAD8C8] pt-6 mt-12 text-center text-[10px] text-[#A3968C] font-semibold">
+          <p>Thank you for shopping with ValleyNuts! For support or inquiries, email hello@valleynuts.shop</p>
+          <p className="mt-1.5 text-[8px] text-[#C4B9B0] uppercase tracking-widest">FSSAI Licensed · Sourced from Jammu & Kashmir · Made with ❤️ in India</p>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
