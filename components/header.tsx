@@ -138,7 +138,7 @@ export function Header() {
   return (
     <>
       {/* ── Announcement bar ── */}
-      <div className="w-full bg-walnut text-white overflow-hidden relative" style={{ height: 34 }}>
+      <div className="w-full bg-walnut text-white overflow-hidden relative print:hidden" style={{ height: 34 }}>
         {/* Subtle shimmer */}
         <motion.div
           className="absolute inset-0 pointer-events-none"
@@ -176,7 +176,7 @@ export function Header() {
 
       {/* ── Main header ── */}
       <header
-        className={`sticky top-0 z-50 w-full transition-all duration-500 ${
+        className={`sticky top-0 z-50 w-full transition-all duration-500 print:hidden ${
           scrolled
             ? "bg-white/96 backdrop-blur-2xl shadow-[0_2px_40px_-8px_rgba(0,0,0,0.12)] border-b border-black/[0.06]"
             : "bg-white/85 backdrop-blur-xl border-b border-black/[0.04]"

@@ -37,7 +37,7 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-[#FAFAF8] border-t border-earth/10">
+    <footer className="bg-[#FAFAF8] border-t border-earth/10 print:hidden">
 
       {/* ── Big CTA band ── */}
       <div className="bg-walnut overflow-hidden relative">

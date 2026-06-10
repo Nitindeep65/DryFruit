@@ -148,3 +148,73 @@
     transform: translateX(100%);
   }
 }
+
+/* ── Print styles for premium order receipts ── */
+@media print {
+  @page {
+    size: auto;
+    margin: 0;
+  }
+  
+  html, body {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  
+  body {
+    padding: 16mm 12mm !important;
+  }
+
+  /* Hide all generic page decoration, overlays and buttons */
+  header,
+  footer,
+  nav,
+  aside,
+  button,
+  .print-hidden,
+  .announcement-bar,
+  div[class*="announcement-bar"],
+  div[class*="Header"],
+  div[class*="Footer"],
+  iframe,
+  [role="dialog"] {
+    display: none !important;
+  }
+
+  /* Reset outer cardboard containers to be transparent/borderless in print */
+  .print-cardboard-container {
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 600px !important;
+  }
+
+  /* Re-style the receipt for print - straight edges, border, white background */
+  .print-receipt-paper {
+    transform: none !important;
+    clip-path: none !important;
+    background-color: #faf7f2 !important;
+    border: 1.5px solid #d4c8be !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    padding: 24px 28px !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 550px !important;
+  }
+  
+  /* Ensure browser prints original background colors and fonts */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

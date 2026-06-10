@@ -968,7 +968,7 @@ function SuccessScreen({
     <div className="min-h-screen bg-gradient-to-b from-[#FAF8F5] to-cream/60 flex flex-col items-center justify-center px-4 py-12 md:py-20 print:bg-white print:min-h-0 print:py-0">
       
       {/* Visual background wrapper / Cardboard background */}
-      <div className="relative w-full max-w-md bg-gradient-to-br from-[#c6af9b] via-[#bda183] to-[#a08569] p-6 md:p-10 rounded-[2.5rem] border border-stone-700/10 shadow-2xl overflow-hidden print:bg-white print:p-0 print:shadow-none print:border-none print:my-0 print:max-w-full">
+      <div className="relative w-full max-w-md bg-gradient-to-br from-[#c6af9b] via-[#bda183] to-[#a08569] p-6 md:p-10 rounded-[2.5rem] border border-stone-700/10 shadow-2xl overflow-hidden print-cardboard-container print:bg-white print:p-0 print:shadow-none print:border-none print:my-0 print:max-w-full">
         {/* Cardboard grain overlay */}
         <div className="absolute inset-0 bg-stone-900/5 mix-blend-overlay pointer-events-none rounded-[2.5rem] print:hidden" />
         
@@ -980,7 +980,7 @@ function SuccessScreen({
           initial={{ opacity: 0, y: 30, rotate: 0 }}
           animate={{ opacity: 1, y: 0, rotate: -0.8 }}
           transition={{ type: "spring", duration: 1.2, bounce: 0.15 }}
-          className="relative bg-[#FAF7F2] text-[#332211] pt-12 pb-10 px-6 md:px-8 shadow-[0_15px_35px_rgba(0,0,0,0.18),0_5px_15px_rgba(0,0,0,0.08)] print:rotate-0 print:shadow-none print:border-none print:p-0 print:bg-white print:[clip-path:none]"
+          className="relative bg-[#FAF7F2] text-[#332211] pt-12 pb-10 px-6 md:px-8 shadow-[0_15px_35px_rgba(0,0,0,0.18),0_5px_15px_rgba(0,0,0,0.08)] print-receipt-paper print:rotate-0 print:shadow-none print:border-none print:p-0 print:bg-white print:[clip-path:none]"
           style={{ clipPath: clipPathString }}
         >
           {/* Subtle vertical crease and folds shadow */}
