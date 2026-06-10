@@ -49,6 +49,7 @@ export default function ProductPageClient({ product }: Props) {
   const [isAdding, setIsAdding] = useState(false);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [openSection, setOpenSection] = useState<string | null>("why");
+  const [subscriptionInterval, setSubscriptionInterval] = useState<"monthly" | null>(null);
 
   const toggleSection = (section: string) => {
     setOpenSection(openSection === section ? null : section);
@@ -101,9 +102,12 @@ export default function ProductPageClient({ product }: Props) {
       )
     : 0;
 
+  const subPrice = Math.round(selectedVariant.price * 0.9);
+  const currentPrice = subscriptionInterval === "monthly" ? subPrice : selectedVariant.price;
+
   const handleAddToCart = () => {
     setIsAdding(true);
-    addItem(product, selectedVariant, quantity);
+    addItem(product, selectedVariant, quantity, subscriptionInterval);
     
     // Track add to cart event
     trackAddToCart(
@@ -113,8 +117,9 @@ export default function ProductPageClient({ product }: Props) {
       {
         category: product.category,
         name: product.name,
-        price: selectedVariant.price,
+        price: currentPrice,
         variant: `${selectedVariant.weight}${selectedVariant.weightUnit}`,
+        subscriptionInterval: subscriptionInterval || "once",
       }
     );
     
@@ -287,20 +292,77 @@ export default function ProductPageClient({ product }: Props) {
               </div>
             </div>
 
+            {/* Subscribe & Save Block */}
+            <div className="space-y-3">
+              <label className="font-bold text-sm text-walnut block">
+                Purchase Options
+              </label>
+              <div className="grid grid-cols-1 gap-2.5">
+                {/* One-Time */}
+                <div
+                  onClick={() => setSubscriptionInterval(null)}
+                  className={`flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                    subscriptionInterval === null
+                      ? "border-walnut bg-walnut/[0.02] shadow-sm"
+                      : "border-earth/12 bg-white hover:border-earth/25"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`h-5 w-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                      subscriptionInterval === null ? "border-walnut" : "border-earth/30"
+                    }`}>
+                      {subscriptionInterval === null && <div className="h-2.5 w-2.5 rounded-full bg-walnut" />}
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-walnut">One-Time Purchase</p>
+                      <p className="text-[11px] text-muted-foreground">Standard single order delivery</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-black text-walnut">₹{selectedVariant.price}</span>
+                </div>
+
+                {/* Subscribe & Save */}
+                <div
+                  onClick={() => setSubscriptionInterval("monthly")}
+                  className={`flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                    subscriptionInterval === "monthly"
+                      ? "border-emerald-600 bg-emerald-50/10 shadow-sm"
+                      : "border-earth/12 bg-white hover:border-earth/25"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`h-5 w-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                      subscriptionInterval === "monthly" ? "border-emerald-600" : "border-earth/30"
+                    }`}>
+                      {subscriptionInterval === "monthly" && <div className="h-2.5 w-2.5 rounded-full bg-emerald-600" />}
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-walnut flex items-center gap-1.5">
+                        Subscribe & Save (10% Off) <span className="text-[9px] font-black text-white bg-emerald-600 rounded-full px-2 py-0.5 uppercase tracking-wide">Save ₹{selectedVariant.price - subPrice}</span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">🔄 Auto-delivered monthly · Cancel anytime</p>
+                    </div>
+                  </div>
+                  <span className="text-sm font-black text-emerald-700">₹{subPrice}</span>
+                </div>
+              </div>
+            </div>
+
             {/* Price */}
             <div className="p-4 bg-muted rounded-xl">
               <div className="flex items-baseline gap-3">
                 <span className="text-3xl font-bold text-walnut">
-                  ₹{selectedVariant.price}
+                  ₹{currentPrice}
                 </span>
-                {selectedVariant.compareAtPrice && (
+                {(selectedVariant.compareAtPrice || subscriptionInterval === "monthly") && (
                   <span className="text-lg text-muted-foreground line-through">
-                    ₹{selectedVariant.compareAtPrice}
+                    ₹{subscriptionInterval === "monthly" ? selectedVariant.price : selectedVariant.compareAtPrice}
                   </span>
                 )}
               </div>
               <p className="text-sm text-muted-foreground mt-1">
-                ₹{pricePer100g} per 100g • In Stock
+                ₹{Math.round((currentPrice / selectedVariant.weight) * 100)} per 100g • In Stock
+                {subscriptionInterval === "monthly" && <span className="text-emerald-600 font-bold ml-1.5">(10% Subscription Discount Applied)</span>}
               </p>
             </div>
 
@@ -330,7 +392,7 @@ export default function ProductPageClient({ product }: Props) {
                   </button>
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  = <span className="font-bold text-walnut">₹{(selectedVariant.price * quantity).toLocaleString()}</span>
+                  = <span className="font-bold text-walnut">₹{(currentPrice * quantity).toLocaleString()}</span>
                 </span>
               </div>
 
@@ -353,7 +415,7 @@ export default function ProductPageClient({ product }: Props) {
                 ) : (
                   <>
                     <ShoppingBag className="h-5 w-5" />
-                    Add to Cart · ₹{(selectedVariant.price * quantity).toLocaleString()}
+                    Add to Cart · ₹{(currentPrice * quantity).toLocaleString()}
                   </>
                 )}
               </Button>
@@ -568,7 +630,10 @@ export default function ProductPageClient({ product }: Props) {
         <div className="flex items-center gap-3 max-w-lg mx-auto">
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold text-walnut truncate">{product.name}</p>
-            <p className="text-sm font-black text-terracotta">₹{(selectedVariant.price * quantity).toLocaleString()}</p>
+            <p className="text-sm font-black text-terracotta">
+              ₹{(currentPrice * quantity).toLocaleString()}
+              {subscriptionInterval === "monthly" && <span className="text-[10px] text-emerald-600 font-bold ml-1">🔄 Monthly</span>}
+            </p>
           </div>
           <Button
             className={`h-12 px-6 rounded-2xl font-bold text-sm gap-2 transition-all duration-300 ${
@@ -580,7 +645,7 @@ export default function ProductPageClient({ product }: Props) {
             disabled={isAdding}
           >
             {isAdding ? (
-              <><Check className="h-4 w-4" /> Added!</>
+              <><Check className="h-4 w-4" /> Added!</></>
             ) : (
               <><ShoppingBag className="h-4 w-4" /> Add to Cart</>
             )}

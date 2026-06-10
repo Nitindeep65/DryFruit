@@ -86,6 +86,11 @@ export function ProductCard({ product, compact }: ProductCardProps) {
                 New
               </span>
             )}
+            {product.tags.some(t => ["seasonal", "rare", "limited", "exclusive", "limited-stock"].includes(t.toLowerCase())) && (
+              <span className="text-[10px] font-bold text-white bg-orange-600 px-2 py-0.5 rounded-full shadow-sm">
+                ⏳ Limited
+              </span>
+            )}
           </div>
 
           {/* Kashmir badge top right */}

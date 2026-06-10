@@ -9,7 +9,7 @@ import {
   Search, ShoppingBag, Menu, X, User, ChevronRight,
   LogOut, Edit3, Check, Package, HelpCircle, Settings,
   ChevronDown, Sparkles, Truck, MapPin, ArrowRight,
-  Star, Gift, Zap, Shield, Leaf, Award,
+  Star, Gift, Zap, Shield, Leaf, Award, Tag,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -40,6 +40,7 @@ const navLinks = [
 
 const announcementMessages = [
   { icon: Truck,   text: "Free shipping ₹499+ · 3–5 day delivery · Pan-India shipping" },
+  { icon: Tag,     text: "Get 10% off on orders ₹999+ with code VALLEY10 🏷️" },
   { icon: Shield,  text: "Lab tested every batch · FSSAI Certified · 100% Natural" },
   { icon: Star,    text: "4.8★ Rating · 50K+ customers served · Mountain sourced" },
 ];

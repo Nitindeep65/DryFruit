@@ -84,9 +84,13 @@ interface FilterPanelProps {
   selectedCategories: Category[];
   selectedGoals: Goal[];
   selectedPriceRanges: string[];
+  selectedOrigins: string[];
+  selectedLabels: string[];
   toggleCategory: (c: Category) => void;
   toggleGoal: (g: Goal) => void;
   togglePriceRange: (r: string) => void;
+  toggleOrigin: (o: string) => void;
+  toggleLabel: (l: string) => void;
   clearFilters: () => void;
   hasActiveFilters: boolean;
   countByCategory: Record<string, number>;
@@ -96,9 +100,13 @@ function FilterPanel({
   selectedCategories,
   selectedGoals,
   selectedPriceRanges,
+  selectedOrigins,
+  selectedLabels,
   toggleCategory,
   toggleGoal,
   togglePriceRange,
+  toggleOrigin,
+  toggleLabel,
   clearFilters,
   hasActiveFilters,
   countByCategory,
@@ -106,6 +114,8 @@ function FilterPanel({
   const [catOpen, setCatOpen] = useState(true);
   const [goalOpen, setGoalOpen] = useState(true);
   const [priceOpen, setPriceOpen] = useState(true);
+  const [originOpen, setOriginOpen] = useState(true);
+  const [labelOpen, setLabelOpen] = useState(true);
 
   return (
     <div className="space-y-1">
@@ -263,6 +273,102 @@ function FilterPanel({
         )}
       </div>
 
+      {/* Origin */}
+      <div className="rounded-xl border border-earth/12 overflow-hidden">
+        <button
+          onClick={() => setOriginOpen((v) => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 bg-cream/60 hover:bg-cream transition-colors"
+        >
+          <span className="text-sm font-semibold text-walnut flex items-center gap-2">
+            <MapPin className="h-3.5 w-3.5 text-terracotta" />
+            Origin
+            {selectedOrigins.length > 0 && (
+              <span className="h-4 w-4 rounded-full bg-terracotta text-white text-[10px] flex items-center justify-center font-bold">
+                {selectedOrigins.length}
+              </span>
+            )}
+          </span>
+          {originOpen ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+        </button>
+        {originOpen && (
+          <div className="px-4 py-3 space-y-1 bg-white">
+            {[
+              { id: "kashmir", label: "Kashmiri Origin", emoji: "🏔️" },
+              { id: "other", label: "Other Regions", emoji: "🇮🇳" },
+            ].map((orig) => {
+              const checked = selectedOrigins.includes(orig.id);
+              return (
+                <label
+                  key={orig.id}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                    checked ? "bg-emerald-50 border border-emerald-200" : "hover:bg-cream/60"
+                  }`}
+                >
+                  <Checkbox
+                    id={`origin-${orig.id}`}
+                    checked={checked}
+                    onCheckedChange={() => toggleOrigin(orig.id)}
+                    className="shrink-0"
+                  />
+                  <span className="text-base leading-none">{orig.emoji}</span>
+                  <span className={`text-sm font-medium ${checked ? "text-emerald-700 font-semibold" : "text-walnut/80"}`}>
+                    {orig.label}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Special Labels */}
+      <div className="rounded-xl border border-earth/12 overflow-hidden">
+        <button
+          onClick={() => setLabelOpen((v) => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 bg-cream/60 hover:bg-cream transition-colors"
+        >
+          <span className="text-sm font-semibold text-walnut flex items-center gap-2">
+            <Award className="h-3.5 w-3.5 text-terracotta" />
+            Special Labels
+            {selectedLabels.length > 0 && (
+              <span className="h-4 w-4 rounded-full bg-terracotta text-white text-[10px] flex items-center justify-center font-bold">
+                {selectedLabels.length}
+              </span>
+            )}
+          </span>
+          {labelOpen ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
+        </button>
+        {labelOpen && (
+          <div className="px-4 py-3 space-y-1 bg-white">
+            {[
+              { id: "gi-tagged", label: "GI-Tagged", emoji: "🏷️" },
+              { id: "organic-raw", label: "Organic & Raw", emoji: "🍃" },
+            ].map((lbl) => {
+              const checked = selectedLabels.includes(lbl.id);
+              return (
+                <label
+                  key={lbl.id}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-all ${
+                    checked ? "bg-amber-50 border border-amber-200" : "hover:bg-cream/60"
+                  }`}
+                >
+                  <Checkbox
+                    id={`label-${lbl.id}`}
+                    checked={checked}
+                    onCheckedChange={() => toggleLabel(lbl.id)}
+                    className="shrink-0"
+                  />
+                  <span className="text-base leading-none">{lbl.emoji}</span>
+                  <span className={`text-sm font-medium ${checked ? "text-amber-800 font-semibold" : "text-walnut/80"}`}>
+                    {lbl.label}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Trust mini-block */}
       <div className="mt-4 rounded-xl bg-gradient-to-br from-walnut/5 to-earth/5 border border-earth/12 p-4 space-y-2.5">
         {[
@@ -386,6 +492,16 @@ function ProductRow({ product }: { product: Product }) {
                   ✨ New
                 </motion.span>
               )}
+              {product.tags.some(t => ["seasonal", "rare", "limited", "exclusive", "limited-stock"].includes(t.toLowerCase())) && (
+                <motion.span 
+                  className="text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-full"
+                  initial={{ opacity: 0, y: -5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.25 }}
+                >
+                  ⏳ Limited Stock
+                </motion.span>
+              )}
             </div>
 
             <h3 className="font-bold text-walnut text-sm sm:text-base group-hover:text-terracotta transition-colors line-clamp-1 mb-0.5">
@@ -454,6 +570,8 @@ export default function ShopClient() {
     initialGoal ? [initialGoal] : []
   );
   const [selectedPriceRanges, setSelectedPriceRanges] = useState<string[]>([]);
+  const [selectedOrigins, setSelectedOrigins] = useState<string[]>([]);
+  const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [sortBy, setSortBy] = useState("featured");
   const [searchQuery, setSearchQuery] = useState(
@@ -472,6 +590,34 @@ export default function ShopClient() {
         const match = selectedPriceRanges.some((rid) => {
           const r = priceRanges.find((x) => x.id === rid);
           return r ? price >= r.min && price < r.max : false;
+        });
+        if (!match) return false;
+      }
+      if (selectedOrigins.length > 0) {
+        const isKashmiri = p.origin.toLowerCase().includes("kashmir");
+        const match = selectedOrigins.some((orig) => {
+          if (orig === "kashmir") return isKashmiri;
+          if (orig === "other") return !isKashmiri;
+          return false;
+        });
+        if (!match) return false;
+      }
+      if (selectedLabels.length > 0) {
+        const match = selectedLabels.some((lbl) => {
+          if (lbl === "gi-tagged") {
+            return p.certifications.some(c => c.toLowerCase().includes("gi tagged") || c.toLowerCase().includes("gi-tagged"));
+          }
+          if (lbl === "organic-raw") {
+            const isOrganic = p.certifications.some(c => c.toLowerCase().includes("organic")) || 
+                              p.tags.some(t => t.toLowerCase().includes("organic")) ||
+                              p.name.toLowerCase().includes("organic");
+            const isRaw = p.tags.some(t => t.toLowerCase().includes("raw")) || 
+                          p.description.toLowerCase().includes("raw") ||
+                          p.shortDescription.toLowerCase().includes("raw") ||
+                          p.name.toLowerCase().includes("raw");
+            return isOrganic || isRaw;
+          }
+          return false;
         });
         if (!match) return false;
       }
@@ -495,7 +641,7 @@ export default function ShopClient() {
       case "newest":     result = [...result].sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0)); break;
     }
     return result;
-  }, [selectedCategories, selectedGoals, selectedPriceRanges, sortBy, searchQuery]);
+  }, [selectedCategories, selectedGoals, selectedPriceRanges, selectedOrigins, selectedLabels, sortBy, searchQuery, products]);
 
   const toggleCategory = (c: Category) =>
     setSelectedCategories((p) => p.includes(c) ? p.filter((x) => x !== c) : [...p, c]);
@@ -503,10 +649,16 @@ export default function ShopClient() {
     setSelectedGoals((p) => p.includes(g) ? p.filter((x) => x !== g) : [...p, g]);
   const togglePriceRange = (r: string) =>
     setSelectedPriceRanges((p) => p.includes(r) ? p.filter((x) => x !== r) : [...p, r]);
+  const toggleOrigin = (o: string) =>
+    setSelectedOrigins((p) => p.includes(o) ? p.filter((x) => x !== o) : [...p, o]);
+  const toggleLabel = (l: string) =>
+    setSelectedLabels((p) => p.includes(l) ? p.filter((x) => x !== l) : [...p, l]);
   const clearFilters = () => {
     setSelectedCategories([]);
     setSelectedGoals([]);
     setSelectedPriceRanges([]);
+    setSelectedOrigins([]);
+    setSelectedLabels([]);
     setSearchQuery("");
   };
 
@@ -514,10 +666,12 @@ export default function ShopClient() {
     selectedCategories.length > 0 ||
     selectedGoals.length > 0 ||
     selectedPriceRanges.length > 0 ||
+    selectedOrigins.length > 0 ||
+    selectedLabels.length > 0 ||
     searchQuery.trim().length > 0;
 
   const activeFilterCount =
-    selectedCategories.length + selectedGoals.length + selectedPriceRanges.length;
+    selectedCategories.length + selectedGoals.length + selectedPriceRanges.length + selectedOrigins.length + selectedLabels.length;
 
   const currentSort = sortOptions.find((s) => s.id === sortBy)!;
 
@@ -651,9 +805,13 @@ export default function ShopClient() {
                 selectedCategories={selectedCategories}
                 selectedGoals={selectedGoals}
                 selectedPriceRanges={selectedPriceRanges}
+                selectedOrigins={selectedOrigins}
+                selectedLabels={selectedLabels}
                 toggleCategory={toggleCategory}
                 toggleGoal={toggleGoal}
                 togglePriceRange={togglePriceRange}
+                toggleOrigin={toggleOrigin}
+                toggleLabel={toggleLabel}
                 clearFilters={clearFilters}
                 hasActiveFilters={hasActiveFilters}
                 countByCategory={countByCategory}
@@ -687,9 +845,13 @@ export default function ShopClient() {
                       selectedCategories={selectedCategories}
                       selectedGoals={selectedGoals}
                       selectedPriceRanges={selectedPriceRanges}
+                      selectedOrigins={selectedOrigins}
+                      selectedLabels={selectedLabels}
                       toggleCategory={toggleCategory}
                       toggleGoal={toggleGoal}
                       togglePriceRange={togglePriceRange}
+                      toggleOrigin={toggleOrigin}
+                      toggleLabel={toggleLabel}
                       clearFilters={clearFilters}
                       hasActiveFilters={hasActiveFilters}
                       countByCategory={countByCategory}
@@ -736,6 +898,28 @@ export default function ShopClient() {
                     <span key={r} className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border bg-terracotta/8 border-terracotta/25 text-terracotta">
                       {label}
                       <button onClick={() => togglePriceRange(r)} aria-label={`Remove ${label}`} className="ml-0.5">
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+                {selectedOrigins.map((orig) => {
+                  const label = orig === "kashmir" ? "Kashmiri" : "Other Region";
+                  return (
+                    <span key={orig} className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border bg-emerald-50 border-emerald-200 text-emerald-700">
+                      🏔️ {label}
+                      <button onClick={() => toggleOrigin(orig)} aria-label={`Remove ${label}`} className="ml-0.5">
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+                {selectedLabels.map((lbl) => {
+                  const label = lbl === "gi-tagged" ? "GI-Tagged" : "Organic & Raw";
+                  return (
+                    <span key={lbl} className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border bg-amber-50 border-amber-200 text-amber-800">
+                      🏷️ {label}
+                      <button onClick={() => toggleLabel(lbl)} aria-label={`Remove ${label}`} className="ml-0.5">
                         <X className="h-2.5 w-2.5" />
                       </button>
                     </span>

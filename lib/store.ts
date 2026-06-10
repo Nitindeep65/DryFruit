@@ -169,13 +169,14 @@ export interface CartItem {
   product: Product;
   variant: ProductVariant;
   quantity: number;
+  subscriptionInterval?: "monthly" | null;
 }
 
 interface CartStore {
   items: CartItem[];
-  addItem: (product: Product, variant: ProductVariant, quantity?: number) => void;
-  removeItem: (productId: string, variantId: string) => void;
-  updateQuantity: (productId: string, variantId: string, quantity: number) => void;
+  addItem: (product: Product, variant: ProductVariant, quantity?: number, subscriptionInterval?: "monthly" | null) => void;
+  removeItem: (productId: string, variantId: string, subscriptionInterval?: "monthly" | null) => void;
+  updateQuantity: (productId: string, variantId: string, quantity: number, subscriptionInterval?: "monthly" | null) => void;
   clearCart: () => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
@@ -189,17 +190,21 @@ export const useCart = create<CartStore>()(
       items: [],
       isOpen: false,
 
-      addItem: (product, variant, quantity = 1) => {
+      addItem: (product, variant, quantity = 1, subscriptionInterval = null) => {
         set((state) => {
           const existingItem = state.items.find(
-            (item) => item.product.id === product.id && item.variant.id === variant.id
+            (item) => item.product.id === product.id && 
+                      item.variant.id === variant.id && 
+                      (item.subscriptionInterval || null) === subscriptionInterval
           );
 
           if (existingItem) {
             return {
               isOpen: true,
               items: state.items.map((item) =>
-                item.product.id === product.id && item.variant.id === variant.id
+                item.product.id === product.id && 
+                item.variant.id === variant.id && 
+                (item.subscriptionInterval || null) === subscriptionInterval
                   ? { ...item, quantity: item.quantity + quantity }
                   : item
               ),
@@ -208,27 +213,31 @@ export const useCart = create<CartStore>()(
 
           return {
             isOpen: true,
-            items: [...state.items, { product, variant, quantity }],
+            items: [...state.items, { product, variant, quantity, subscriptionInterval }],
           };
         });
       },
 
-      removeItem: (productId, variantId) => {
+      removeItem: (productId, variantId, subscriptionInterval = null) => {
         set((state) => ({
           items: state.items.filter(
-            (item) => !(item.product.id === productId && item.variant.id === variantId)
+            (item) => !(item.product.id === productId && 
+                        item.variant.id === variantId && 
+                        (item.subscriptionInterval || null) === subscriptionInterval)
           ),
         }));
       },
 
-      updateQuantity: (productId, variantId, quantity) => {
+      updateQuantity: (productId, variantId, quantity, subscriptionInterval = null) => {
         if (quantity <= 0) {
-          get().removeItem(productId, variantId);
+          get().removeItem(productId, variantId, subscriptionInterval);
           return;
         }
         set((state) => ({
           items: state.items.map((item) =>
-            item.product.id === productId && item.variant.id === variantId
+            item.product.id === productId && 
+            item.variant.id === variantId && 
+            (item.subscriptionInterval || null) === subscriptionInterval
               ? { ...item, quantity }
               : item
           ),
@@ -243,7 +252,10 @@ export const useCart = create<CartStore>()(
 
       getTotalPrice: () => {
         return get().items.reduce(
-          (total, item) => total + item.variant.price * item.quantity,
+          (total, item) => {
+            const itemPrice = item.subscriptionInterval ? Math.round(item.variant.price * 0.9) : item.variant.price;
+            return total + itemPrice * item.quantity;
+          },
           0
         );
       },

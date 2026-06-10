@@ -49,6 +49,7 @@ const STEPS: { id: Step; label: string; sub: string; icon: typeof MapPin }[] = [
 ];
 
 const VALID_COUPONS: Record<string, { type: "percent" | "flat"; value: number; label: string }> = {
+  VALLEY10: { type: "percent", value: 10, label: "10% off on ₹999+" },
   FIRST10:  { type: "percent", value: 10, label: "10% off your first order" },
   SAVE50:   { type: "flat",    value: 50, label: "₹50 flat discount" },
   HEALTH20: { type: "percent", value: 20, label: "20% off health packs" },
@@ -557,10 +558,11 @@ function OrderSidebar({
       <div className="divide-y divide-earth/8 max-h-64 overflow-y-auto">
         <AnimatePresence mode="popLayout">
           {displayedItems.map((item, index) => {
-            const lineTotal = item.variant.price * item.quantity;
+            const itemPrice = item.subscriptionInterval === "monthly" ? Math.round(item.variant.price * 0.9) : item.variant.price;
+            const lineTotal = itemPrice * item.quantity;
             return (
               <motion.div
-                key={`${item.product.id}-${item.variant.weight}`}
+                key={`${item.product.id}-${item.variant.weight}-${item.subscriptionInterval || "once"}`}
                 className="flex gap-3 px-4 py-3.5 hover:bg-cream/40 transition-colors group"
                 initial={{ opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -585,6 +587,11 @@ function OrderSidebar({
                     <span className="inline-flex items-center text-[10px] font-semibold text-terracotta/80 bg-terracotta/8 rounded-full px-2 py-0.5">
                       × {item.quantity}
                     </span>
+                    {item.subscriptionInterval === "monthly" && (
+                      <span className="inline-flex items-center text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/40 rounded-full px-1.5 py-0.5">
+                        🔄 Monthly
+                      </span>
+                    )}
                     {item.product.origin && (
                       <span className="hidden sm:inline-flex items-center text-[9px] font-medium text-earth bg-amber-50 border border-earth/12 rounded-full px-2 py-0.5 gap-0.5">
                         <MapPin className="h-2.5 w-2.5" /> {item.product.origin}
@@ -594,9 +601,10 @@ function OrderSidebar({
                 </div>
                 <div className="text-right shrink-0">
                   <p className="text-sm font-black text-walnut">₹{lineTotal.toLocaleString()}</p>
-                  {item.quantity > 1 && (
-                    <p className="text-[10px] text-muted-foreground mt-0.5">₹{item.variant.price} each</p>
-                  )}
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    ₹{itemPrice.toLocaleString()} each
+                    {item.subscriptionInterval === "monthly" && <span className="line-through ml-1 text-muted-foreground/70">₹{item.variant.price}</span>}
+                  </p>
                 </div>
               </motion.div>
             );
@@ -634,7 +642,7 @@ function OrderSidebar({
                     <Tag className="h-3 w-3 text-terracotta" />
                   </div>
                   Have a coupon code?
-                  <span className="ml-auto text-[10px] text-muted-foreground font-normal tracking-wide">FIRST10 · SAVE50</span>
+                  <span className="ml-auto text-[10px] text-muted-foreground font-normal tracking-wide">VALLEY10 · FIRST10</span>
                 </motion.button>
               ) : (
                 <motion.div className="space-y-2" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}>
@@ -1025,15 +1033,19 @@ function SuccessScreen({
 
           {/* Items list */}
           <div className="space-y-3">
-            {displayItems.map((item, idx) => (
-              <div key={idx} className="flex justify-between items-baseline gap-4 font-mono text-xs tracking-tight text-stone-700 leading-normal">
-                <span className="uppercase text-left flex-1">
-                  {item.product.name} ({item.variant.weight}{item.variant.weightUnit})
-                  <span className="text-[10px] text-stone-500 ml-1">×{item.quantity}</span>
-                </span>
-                <span className="shrink-0 font-semibold">{formatPrice(item.variant.price * item.quantity)}</span>
-              </div>
-            ))}
+            {displayItems.map((item, idx) => {
+              const itemPrice = item.subscriptionInterval === "monthly" ? Math.round(item.variant.price * 0.9) : item.variant.price;
+              return (
+                <div key={idx} className="flex justify-between items-baseline gap-4 font-mono text-xs tracking-tight text-stone-700 leading-normal">
+                  <span className="uppercase text-left flex-1">
+                    {item.product.name} ({item.variant.weight}{item.variant.weightUnit})
+                    {item.subscriptionInterval === "monthly" && " (MONTHLY SUBSCRIPTION)"}
+                    <span className="text-[10px] text-stone-500 ml-1">×{item.quantity}</span>
+                  </span>
+                  <span className="shrink-0 font-semibold">{formatPrice(itemPrice * item.quantity)}</span>
+                </div>
+              );
+            })}
           </div>
 
           <div className="border-t border-dashed border-stone-300 my-4" />
@@ -1224,10 +1236,14 @@ function CheckoutPage() {
     const code = couponCode.trim().toUpperCase();
     const found = VALID_COUPONS[code];
     if (found) {
+      if (code === "VALLEY10" && subtotal < 999) {
+        setCouponError("VALLEY10 requires a minimum purchase of ₹999");
+        return;
+      }
       setAppliedCoupon({ code, ...found });
       setCouponError(""); setCouponCode(""); setCouponInput(false);
     } else {
-      setCouponError("Invalid coupon code. Try FIRST10, SAVE50 or HEALTH20");
+      setCouponError("Invalid coupon code. Try VALLEY10, FIRST10, SAVE50 or HEALTH20");
     }
   };
 
@@ -1251,12 +1267,16 @@ function CheckoutPage() {
   const handlePlaceOrder = async () => {
     setPaymentError(""); setIsProcessing(true);
     try {
-      const itemsPayload = items.map(it => ({
-        productName: it.product.name, productSlug: it.product.slug,
-        quantity: it.quantity, price: Math.round(it.variant.price * 100),
-        total: Math.round(it.variant.price * 100) * it.quantity,
-        variantDetails: { weight: it.variant.weight, weightUnit: it.variant.weightUnit },
-      }));
+      const itemsPayload = items.map(it => {
+        const itemPrice = it.subscriptionInterval === "monthly" ? Math.round(it.variant.price * 0.9) : it.variant.price;
+        return {
+          productName: it.subscriptionInterval === "monthly" ? `${it.product.name} (Monthly Subscription)` : it.product.name,
+          productSlug: it.product.slug,
+          quantity: it.quantity, price: Math.round(itemPrice * 100),
+          total: Math.round(itemPrice * 100) * it.quantity,
+          variantDetails: { weight: it.variant.weight, weightUnit: it.variant.weightUnit },
+        };
+      });
       const createRes = await fetch("/api/orders/create", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

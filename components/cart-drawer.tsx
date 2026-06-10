@@ -20,6 +20,7 @@ const CATEGORY_EMOJI: Record<string, string> = {
 };
 
 const VALID_COUPONS: Record<string, { type: "percent" | "flat"; value: number; label: string }> = {
+  VALLEY10: { type: "percent", value: 10, label: "10% off on ₹999+" },
   FIRST10:  { type: "percent", value: 10, label: "10% off your first order" },
   SAVE50:   { type: "flat",    value: 50, label: "₹50 flat discount" },
   HEALTH20: { type: "percent", value: 20, label: "20% off health packs" },
@@ -45,17 +46,37 @@ export function CartDrawer() {
   const total          = subtotal + shipping - discount;
   const totalItems     = items.reduce((a, i) => a + i.quantity, 0);
   const toFreeShipping = FREE_SHIPPING_THRESHOLD - subtotal;
-  const progress       = Math.min((subtotal / FREE_SHIPPING_THRESHOLD) * 100, 100);
   const freeShipping   = subtotal >= FREE_SHIPPING_THRESHOLD;
+  const DISCOUNT_THRESHOLD = 999;
+  const discountUnlocked = subtotal >= DISCOUNT_THRESHOLD;
+  const toDiscount = DISCOUNT_THRESHOLD - subtotal;
+
+  let progressText = "";
+  let progress = 0;
+
+  if (!freeShipping) {
+    progress = Math.min((subtotal / FREE_SHIPPING_THRESHOLD) * 100, 100);
+    progressText = `Add ₹${toFreeShipping} more for FREE SHIPPING`;
+  } else if (!discountUnlocked) {
+    progress = Math.min(((subtotal - FREE_SHIPPING_THRESHOLD) / (DISCOUNT_THRESHOLD - FREE_SHIPPING_THRESHOLD)) * 100, 100);
+    progressText = `FREE SHIPPING unlocked! Add ₹${toDiscount} more for 10% OFF (code VALLEY10)`;
+  } else {
+    progress = 100;
+    progressText = "FREE SHIPPING & 10% OFF unlocked! Use code VALLEY10 🎉";
+  }
 
   const applyCoupon = () => {
     const code = couponCode.trim().toUpperCase();
     const found = VALID_COUPONS[code];
     if (found) {
+      if (code === "VALLEY10" && subtotal < 999) {
+        setCouponError("VALLEY10 requires a minimum purchase of ₹999");
+        return;
+      }
       setAppliedCoupon({ code, ...found });
       setCouponError(""); setCouponCode(""); setCouponInput(false);
     } else {
-      setCouponError("Invalid code. Try FIRST10, SAVE50 or HEALTH20");
+      setCouponError("Invalid code. Try VALLEY10, FIRST10, SAVE50 or HEALTH20");
     }
   };
 
@@ -165,60 +186,42 @@ export function CartDrawer() {
           </div>
         ) : (
           <>
-            {/* ── Shipping Progress Bar ── */}
             <div className="shrink-0 px-5 py-3.5 bg-white border-b border-earth/8">
-              <AnimatePresence mode="wait">
-                {!freeShipping ? (
-                  <motion.div key="progress" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-1.5">
-                        <Truck className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="text-xs text-muted-foreground">
-                          Add <span className="font-black text-terracotta">₹{toFreeShipping}</span> for{" "}
-                          <span className="font-bold text-walnut">free shipping</span>
-                        </span>
-                      </div>
-                      <span className="text-[10px] font-bold text-muted-foreground">{Math.round(progress)}%</span>
-                    </div>
-                    {/* Glow bar */}
-                    <div className="h-2 bg-earth/10 rounded-full overflow-hidden relative">
-                      <motion.div
-                        className="h-full rounded-full bg-gradient-to-r from-terracotta via-amber-400 to-yellow-400 relative"
-                        initial={{ width: 0 }}
-                        animate={{ width: `${progress}%` }}
-                        transition={{ duration: 0.7, ease: [0.25, 0.46, 0.45, 0.94] }}
-                      >
-                        {/* Shimmer on bar */}
-                        <motion.div
-                          className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent"
-                          animate={{ x: ["-100%", "200%"] }}
-                          transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 2 }}
-                        />
-                      </motion.div>
-                    </div>
-                  </motion.div>
-                ) : (
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-1.5">
+                  {discountUnlocked ? (
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500 animate-pulse" />
+                  ) : freeShipping ? (
+                    <Check className="h-3.5 w-3.5 text-sage" />
+                  ) : (
+                    <Truck className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                  <span className="text-xs font-semibold text-walnut">
+                    {progressText}
+                  </span>
+                </div>
+                <span className="text-[10px] font-bold text-muted-foreground">{Math.round(progress)}%</span>
+              </div>
+              {/* Glow bar */}
+              <div className="h-2 bg-earth/10 rounded-full overflow-hidden relative">
+                <motion.div
+                  className={`h-full rounded-full bg-gradient-to-r ${
+                    discountUnlocked 
+                      ? "from-sage to-emerald-500" 
+                      : "from-terracotta via-amber-400 to-yellow-400"
+                  } relative`}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${progress}%` }}
+                  transition={{ duration: 0.7, ease: [0.25, 0.46, 0.45, 0.94] }}
+                >
+                  {/* Shimmer on bar */}
                   <motion.div
-                    key="free"
-                    initial={{ opacity: 0, y: -6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="flex items-center gap-2.5"
-                  >
-                    <div className="h-7 w-7 rounded-xl bg-sage/15 border border-sage/25 flex items-center justify-center">
-                      <Check className="h-3.5 w-3.5 text-sage" />
-                    </div>
-                    <p className="text-xs font-bold text-sage">You unlocked free shipping! 🎉</p>
-                    <motion.div
-                      animate={{ rotate: [0, 10, -10, 0] }}
-                      transition={{ duration: 0.6, delay: 0.3 }}
-                      className="ml-auto"
-                    >
-                      <Sparkles className="h-4 w-4 text-amber-400" />
-                    </motion.div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                    className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent"
+                    animate={{ x: ["-100%", "200%"] }}
+                    transition={{ duration: 1.8, repeat: Infinity, repeatDelay: 2 }}
+                  />
+                </motion.div>
+              </div>
             </div>
 
             {/* ── Items List ── */}
@@ -276,11 +279,16 @@ export function CartDrawer() {
                                 </span>
                               )}
                             </div>
+                            {item.subscriptionInterval === "monthly" && (
+                              <div className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/40 rounded-full px-2 py-0.5 mt-1.5 select-none w-fit">
+                                🔄 Subscribed (Monthly - 10% Off)
+                              </div>
+                            )}
                           </div>
 
                           {/* Remove */}
                           <button
-                            onClick={() => removeItem(item.product.id, item.variant.id)}
+                            onClick={() => removeItem(item.product.id, item.variant.id, item.subscriptionInterval)}
                             className="h-6 w-6 rounded-lg flex items-center justify-center text-muted-foreground/40 hover:text-red-500 hover:bg-red-50 transition-all shrink-0 mt-0.5"
                           >
                             <X className="h-3.5 w-3.5" />
@@ -292,7 +300,7 @@ export function CartDrawer() {
                           {/* Stepper */}
                           <div className="flex items-center gap-0 bg-muted/60 rounded-xl p-0.5 border border-earth/8">
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.variant.id, item.quantity - 1)}
+                              onClick={() => updateQuantity(item.product.id, item.variant.id, item.quantity - 1, item.subscriptionInterval)}
                               className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-white hover:shadow-sm transition-all text-walnut active:scale-90"
                             >
                               <Minus className="h-3 w-3" />
@@ -306,7 +314,7 @@ export function CartDrawer() {
                               {item.quantity}
                             </motion.span>
                             <button
-                              onClick={() => updateQuantity(item.product.id, item.variant.id, item.quantity + 1)}
+                              onClick={() => updateQuantity(item.product.id, item.variant.id, item.quantity + 1, item.subscriptionInterval)}
                               className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-white hover:shadow-sm transition-all text-walnut active:scale-90"
                             >
                               <Plus className="h-3 w-3" />
@@ -316,16 +324,17 @@ export function CartDrawer() {
                           {/* Price */}
                           <div className="text-right">
                             <motion.p
-                              key={item.variant.price * item.quantity}
+                              key={(item.subscriptionInterval ? Math.round(item.variant.price * 0.9) : item.variant.price) * item.quantity}
                               initial={{ scale: 1.12 }}
                               animate={{ scale: 1 }}
                               className="text-sm font-black text-walnut"
                             >
-                              ₹{(item.variant.price * item.quantity).toLocaleString()}
+                              ₹{((item.subscriptionInterval ? Math.round(item.variant.price * 0.9) : item.variant.price) * item.quantity).toLocaleString()}
                             </motion.p>
-                            {item.quantity > 1 && (
-                              <p className="text-[10px] text-muted-foreground">₹{item.variant.price.toLocaleString()} each</p>
-                            )}
+                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                              ₹{(item.subscriptionInterval ? Math.round(item.variant.price * 0.9) : item.variant.price).toLocaleString()} each
+                              {item.subscriptionInterval && <span className="text-muted-foreground line-through ml-1">₹{item.variant.price}</span>}
+                            </p>
                           </div>
                         </div>
                       </div>
