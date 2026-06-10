@@ -20,7 +20,7 @@ import {
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 type Step = "shipping" | "payment" | "review" | "success";
-type PaymentMethod = "razorpay";
+type PaymentMethod = "razorpay" | "cod";
 
 interface ShippingForm {
   firstName: string; lastName: string; email: string; phone: string;
@@ -231,32 +231,69 @@ function ShippingStep({ form, setForm, errors, onNext, states }: {
 }
 
 // ─── Payment Step ───────────────────────────────────────────────────────────────
-function PaymentStep({ onNext, onBack, total }: {
+function PaymentStep({ onNext, onBack, total, selectedMethod, setSelectedMethod }: {
   onNext: () => void; onBack: () => void; total: number;
+  selectedMethod: PaymentMethod; setSelectedMethod: (m: PaymentMethod) => void;
 }) {
   return (
     <div className="space-y-4">
       <StepCard icon={CreditCard} title="Payment Method" sub="All transactions are 256-bit SSL encrypted">
         <div className="space-y-4">
-          {/* Razorpay card — selected state */}
-          <div className="relative overflow-hidden rounded-2xl border-2 border-terracotta/40 bg-gradient-to-br from-terracotta/4 to-amber-50/60 p-4">
-            {/* Selected indicator */}
-            <div className="absolute top-3 right-3 h-5 w-5 rounded-full bg-terracotta flex items-center justify-center">
-              <Check className="h-3 w-3 text-white" />
-            </div>
+          {/* Razorpay card */}
+          <div
+            onClick={() => setSelectedMethod("razorpay")}
+            className={`relative overflow-hidden rounded-2xl border-2 p-4 cursor-pointer transition-all ${
+              selectedMethod === "razorpay"
+                ? "border-terracotta/40 bg-gradient-to-br from-terracotta/4 to-amber-50/60"
+                : "border-earth/10 hover:border-earth/25 bg-white"
+            }`}
+          >
+            {selectedMethod === "razorpay" && (
+              <div className="absolute top-3 right-3 h-5 w-5 rounded-full bg-terracotta flex items-center justify-center">
+                <Check className="h-3 w-3 text-white" />
+              </div>
+            )}
             <div className="flex items-center gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/25">
-                <CreditCard className="h-6 w-6 text-white" />
+              <div className={`h-14 w-14 rounded-2xl flex items-center justify-center shadow-lg transition-all ${
+                selectedMethod === "razorpay" ? "bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-blue-500/25" : "bg-muted text-muted-foreground"
+              }`}>
+                <CreditCard className="h-6 w-6" />
               </div>
               <div className="flex-1">
                 <p className="text-sm font-extrabold text-walnut">Pay Online via Razorpay</p>
                 <p className="text-xs text-muted-foreground mt-0.5">No card details stored on our end</p>
-                {/* Payment method pills */}
                 <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                  {["UPI", "Cards", "Net Banking", "Wallets", "EMI"].map(m => (
+                  {["UPI", "Cards", "Net Banking", "Wallets"].map(m => (
                     <span key={m} className="text-[9px] font-bold text-walnut/60 bg-muted/80 border border-earth/12 rounded-full px-2 py-0.5">{m}</span>
                   ))}
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* COD option */}
+          <div
+            onClick={() => setSelectedMethod("cod")}
+            className={`relative overflow-hidden rounded-2xl border-2 p-4 cursor-pointer transition-all ${
+              selectedMethod === "cod"
+                ? "border-terracotta/40 bg-gradient-to-br from-terracotta/4 to-amber-50/60"
+                : "border-earth/10 hover:border-earth/25 bg-white"
+            }`}
+          >
+            {selectedMethod === "cod" && (
+              <div className="absolute top-3 right-3 h-5 w-5 rounded-full bg-terracotta flex items-center justify-center">
+                <Check className="h-3 w-3 text-white" />
+              </div>
+            )}
+            <div className="flex items-center gap-4">
+              <div className={`h-14 w-14 rounded-2xl flex items-center justify-center shadow-lg transition-all ${
+                selectedMethod === "cod" ? "bg-gradient-to-br from-amber-600 to-orange-700 text-white shadow-amber-500/25" : "bg-muted text-muted-foreground"
+              }`}>
+                <Truck className="h-6 w-6" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-extrabold text-walnut">Cash on Delivery (COD)</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Pay in cash upon delivery. Includes ₹49 handling fee.</p>
               </div>
             </div>
           </div>
@@ -276,7 +313,7 @@ function PaymentStep({ onNext, onBack, total }: {
           </div>
 
           <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
-            Secured by <span className="font-bold text-walnut">Razorpay</span> · Your payment info is never stored on our servers.
+            Secured transactions · Your info is safe.
           </p>
         </div>
       </StepCard>
@@ -368,17 +405,31 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
           </button>
         </div>
         <div className="px-5 py-4 flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shrink-0 shadow-md shadow-blue-500/25">
-            <Lock className="h-4 w-4 text-white" />
+          <div className={`h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 shadow-md ${
+            payment.method === "cod" ? "bg-gradient-to-br from-amber-600 to-orange-700 shadow-amber-500/25" : "bg-gradient-to-br from-blue-600 to-indigo-700 shadow-blue-500/25"
+          }`}>
+            {payment.method === "cod" ? <Truck className="h-4 w-4 text-white" /> : <Lock className="h-4 w-4 text-white" />}
           </div>
           <div className="flex-1">
-            <p className="text-sm font-extrabold text-walnut">Pay Online via Razorpay</p>
-            <p className="text-[11px] text-muted-foreground">UPI · Cards · Net Banking · Wallets</p>
+            <p className="text-sm font-extrabold text-walnut">
+              {payment.method === "cod" ? "Cash on Delivery (COD)" : "Pay Online via Razorpay"}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {payment.method === "cod" ? "Pay in cash upon delivery" : "UPI · Cards · Net Banking · Wallets"}
+            </p>
           </div>
           <div className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">
             <Shield className="h-2.5 w-2.5" /> Secure
           </div>
         </div>
+      </div>
+
+      {/* Delivery estimate banner on review step */}
+      <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/40">
+        <Clock className="h-4.5 w-4.5 text-amber-600 shrink-0" />
+        <p className="text-xs text-muted-foreground">
+          Estimated Delivery: <span className="font-bold text-walnut">3–5 business days</span>. {payment.method === "cod" ? "Pay ₹" + total.toLocaleString() + " in cash upon delivery." : "Online payment will be processed securely."}
+        </p>
       </div>
 
       {/* Terms */}
@@ -415,6 +466,8 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
             <span className="relative flex items-center gap-2">
               {isProcessing ? (
                 <><Loader2 className="h-5 w-5 animate-spin" /> Processing…</>
+              ) : payment.method === "cod" ? (
+                <><Check className="h-4 w-4" /> Place COD Order (₹{total.toLocaleString()})</>
               ) : (
                 <><Lock className="h-4 w-4" /> Pay ₹{total.toLocaleString()} Securely</>
               )}
@@ -442,14 +495,14 @@ function ReviewStep({ shipping, payment, onBack, onPlace, total, onEditShipping,
 
 // ─── Order Sidebar ──────────────────────────────────────────────────────────────
 function OrderSidebar({
-  items, subtotal, shippingFee, giftFee, discount, total,
+  items, subtotal, shippingFee, giftFee, codFee, discount, total,
   totalItems, savings, appliedCoupon,
   couponCode, setCouponCode, couponInput, setCouponInput,
   couponError, setCouponError, applyCoupon, removeAppliedCoupon,
   giftWrap, setGiftWrap, giftMessage, setGiftMessage,
 }: {
   items: CartItem[];
-  subtotal: number; shippingFee: number; giftFee: number;
+  subtotal: number; shippingFee: number; giftFee: number; codFee: number;
   discount: number; total: number; totalItems: number; savings: number;
   appliedCoupon: { code: string; label: string } | null;
   couponCode: string; setCouponCode: (v: string) => void;
@@ -709,6 +762,12 @@ function OrderSidebar({
               <span className="font-bold text-walnut">₹{giftFee}</span>
             </div>
           )}
+          {codFee > 0 && (
+            <div className="flex justify-between items-center text-muted-foreground">
+              <span className="flex items-center gap-1.5"><Truck className="h-3 w-3 text-terracotta" /> COD Handling Fee</span>
+              <span className="font-bold text-walnut">₹{codFee}</span>
+            </div>
+          )}
           {discount > 0 && (
             <motion.div
               className="flex justify-between items-center bg-gradient-to-r from-sage/12 to-emerald-50 rounded-xl px-3 py-2 -mx-1"
@@ -939,18 +998,19 @@ function CheckoutPage() {
     address: "", landmark: "", city: "", state: "", pincode: "",
     saveAddress: false,
   });
-  const [payment] = useState<PaymentForm>({ method: "razorpay" });
+  const [payment, setPayment] = useState<PaymentForm>({ method: "razorpay" });
   const [shippingErrors, setShippingErrors] = useState<Partial<ShippingForm>>({});
 
   const subtotal    = getTotalPrice();
   const shippingFee = subtotal >= 499 ? 0 : 49;
   const giftFee     = giftWrap ? 29 : 0;
+  const codFee      = payment.method === "cod" ? 49 : 0;
   const discount    = appliedCoupon
     ? appliedCoupon.type === "percent"
       ? Math.round(subtotal * appliedCoupon.value / 100)
       : appliedCoupon.value
     : 0;
-  const total      = subtotal + shippingFee + giftFee - discount;
+  const total      = subtotal + shippingFee + giftFee + codFee - discount;
   const totalItems = items.reduce((s, i) => s + i.quantity, 0);
   const savings    = (subtotal >= 499 ? 49 : 0) + discount;
   const stepIndex  = STEPS.findIndex(s => s.id === step);
@@ -1012,6 +1072,14 @@ function CheckoutPage() {
         setIsProcessing(false); setPaymentError(createData.error || "Failed to create order"); return;
       }
       setActualOrderNumber(createData.orderNumber || orderNumber);
+      
+      if (payment.method === "cod") {
+        setIsProcessing(false);
+        clearCart();
+        setStep("success");
+        return;
+      }
+
       const result = await pay({
         amount: createData.total, receipt: createData.orderNumber || orderNumber,
         internalOrderId: createData.orderId,
@@ -1128,7 +1196,7 @@ function CheckoutPage() {
         </div>
 
         {/* ── Premium Step Tracker ── */}
-        <div className="flex items-center mb-8 max-w-md">
+        <div className="flex items-center mb-10 w-full max-w-2xl">
           {STEPS.map((s, i) => {
             const done    = i < stepIndex;
             const current = i === stepIndex;
@@ -1136,10 +1204,10 @@ function CheckoutPage() {
               <div key={s.id} className="flex items-center flex-1 last:flex-none">
                 <button
                   onClick={() => done ? setStep(s.id) : undefined}
-                  className={`flex items-center gap-2.5 ${done ? "cursor-pointer" : "cursor-default"}`}
+                  className={`flex items-center gap-3 ${done ? "cursor-pointer" : "cursor-default text-left"} focus:outline-none`}
                 >
                   <motion.div
-                    className={`h-9 w-9 rounded-2xl flex items-center justify-center text-xs font-black transition-all duration-300 ${
+                    className={`h-11 w-11 rounded-2xl flex items-center justify-center text-sm font-black transition-all duration-300 ${
                       done
                         ? "bg-sage text-white shadow-md shadow-sage/30"
                         : current
@@ -1150,17 +1218,17 @@ function CheckoutPage() {
                     animate={current ? { scale: [1, 1.06, 1] } : {}}
                     transition={{ duration: 2, repeat: Infinity }}
                   >
-                    {done ? <Check className="h-4 w-4" /> : <s.icon className="h-4 w-4" />}
+                    {done ? <Check className="h-5 w-5" /> : <s.icon className="h-5 w-5" />}
                   </motion.div>
-                  <div className="hidden sm:block">
-                    <p className={`text-xs font-extrabold leading-none ${current ? "text-walnut" : done ? "text-sage" : "text-muted-foreground"}`}>
+                  <div className="hidden sm:block text-left">
+                    <p className={`text-sm font-extrabold leading-none ${current ? "text-walnut" : done ? "text-sage" : "text-muted-foreground"}`}>
                       {s.label}
                     </p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">{s.sub}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{s.sub}</p>
                   </div>
                 </button>
                 {i < STEPS.length - 1 && (
-                  <div className="flex-1 mx-3 h-0.5 rounded-full overflow-hidden bg-earth/12">
+                  <div className="flex-1 mx-4 h-1 rounded-full overflow-hidden bg-earth/12">
                     <motion.div
                       className="h-full bg-gradient-to-r from-sage to-emerald-400 rounded-full"
                       initial={{ width: 0 }}
@@ -1190,7 +1258,13 @@ function CheckoutPage() {
                 <motion.div key="payment"
                   initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}
                   transition={{ duration: 0.25, ease: "easeInOut" }}>
-                  <PaymentStep onNext={handlePaymentNext} onBack={() => setStep("shipping")} total={total} />
+                  <PaymentStep
+                    onNext={handlePaymentNext}
+                    onBack={() => setStep("shipping")}
+                    total={total}
+                    selectedMethod={payment.method}
+                    setSelectedMethod={(method: PaymentMethod) => setPayment({ method })}
+                  />
                 </motion.div>
               )}
               {step === "review" && (
@@ -1214,7 +1288,7 @@ function CheckoutPage() {
           <div className="lg:col-span-2">
             <OrderSidebar
               items={items} subtotal={subtotal} shippingFee={shippingFee}
-              giftFee={giftFee} discount={discount} total={total}
+              giftFee={giftFee} codFee={codFee} discount={discount} total={total}
               totalItems={totalItems} savings={savings}
               appliedCoupon={appliedCoupon}
               couponCode={couponCode} setCouponCode={setCouponCode}

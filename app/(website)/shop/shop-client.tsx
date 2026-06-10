@@ -456,7 +456,9 @@ export default function ShopClient() {
   const [selectedPriceRanges, setSelectedPriceRanges] = useState<string[]>([]);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [sortBy, setSortBy] = useState("featured");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(
+    searchParams.get("search") || searchParams.get("q") || ""
+  );
   const [sortOpen, setSortOpen] = useState(false);
 
   const { products } = useProductStore();

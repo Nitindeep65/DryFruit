@@ -30,10 +30,10 @@ const defaultHero: HeroContent = {
   headline: "Premium Dry Fruits From Kashmir",
   subheadline:
     "Lab-tested almonds, walnuts, dates & more. Direct from Kashmiri farms to your doorstep — honest pricing, no middlemen.",
-  ctaText: "Shop Now",
-  ctaLink: "/shop",
-  secondaryCtaText: "Gift Someone",
-  secondaryCtaLink: "/gifting",
+  ctaText: "Shop Mamra Almonds",
+  ctaLink: "/product/kashmiri-almonds",
+  secondaryCtaText: "Shop Bestsellers",
+  secondaryCtaLink: "#product-grid",
   imageUrl: "/hero/desktop.png",
   badgeText: "FSSAI Certified",
   isActive: true,
@@ -78,6 +78,16 @@ export function HeroSection() {
   const [showcaseProducts, setShowcaseProducts] = useState<any[]>(defaultShowcase);
   const [activeProduct, setActiveProduct] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
+
+  const handleCtaClick = (e: React.MouseEvent<HTMLAnchorElement>, link: string | null) => {
+    if (link && link.startsWith("#")) {
+      e.preventDefault();
+      const el = document.getElementById(link.substring(1));
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+  };
 
   const { scrollYProgress } = useScroll({
     target: sectionRef,
@@ -341,7 +351,7 @@ export function HeroSection() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.65, duration: 0.6 }}
               >
-                <Link href={hero.ctaLink || "/shop"}>
+                <Link href={hero.ctaLink || "/shop"} onClick={(e) => handleCtaClick(e, hero.ctaLink)}>
                   <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
                     <Button className="relative overflow-hidden bg-terracotta hover:bg-terracotta/90 text-white h-12 px-7 text-sm font-bold rounded-full shadow-xl shadow-terracotta/35 gap-2 group">
                       <motion.div
@@ -356,13 +366,13 @@ export function HeroSection() {
                     </Button>
                   </motion.div>
                 </Link>
-                <Link href={hero.secondaryCtaLink || "/gifting"}>
+                <Link href={hero.secondaryCtaLink || "/gifting"} onClick={(e) => handleCtaClick(e, hero.secondaryCtaLink)}>
                   <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}>
                     <Button
                       variant="outline"
                       className="h-12 px-6 text-sm font-semibold rounded-full border-2 border-white/30 bg-white/8 backdrop-blur-sm text-white hover:bg-white/18 hover:border-white/45 gap-2"
                     >
-                      <Gift className="h-4 w-4 text-amber-400" />
+                      <Sparkles className="h-4 w-4 text-amber-400" />
                       {hero.secondaryCtaText || "Gift Someone"}
                     </Button>
                   </motion.div>
@@ -552,7 +562,7 @@ export function HeroSection() {
       >
         <motion.button
           className="w-6 h-10 rounded-full border-2 border-white/25 flex items-start justify-center pt-2 cursor-pointer hover:border-white/50 transition-colors"
-          onClick={() => window.scrollTo({ top: window.innerHeight, behavior: "smooth" })}
+          onClick={() => document.getElementById("product-grid")?.scrollIntoView({ behavior: "smooth" })}
           whileHover={{ scale: 1.1 }}
         >
           <motion.div

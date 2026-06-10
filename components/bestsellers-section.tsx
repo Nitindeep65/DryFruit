@@ -334,7 +334,7 @@ export function BestsellersSection() {
   ];
 
   return (
-    <section className="relative py-14 sm:py-20 lg:py-28 overflow-hidden" style={{ background: "linear-gradient(160deg, #FAF8F5 0%, #F5F0E8 60%, #FAF8F5 100%)" }}>
+    <section id="product-grid" className="relative py-14 sm:py-20 lg:py-28 overflow-hidden" style={{ background: "linear-gradient(160deg, #FAF8F5 0%, #F5F0E8 60%, #FAF8F5 100%)" }}>
 
       {/* ── Background decoration ── */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">

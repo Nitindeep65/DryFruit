@@ -31,6 +31,9 @@ export const metadata: Metadata = {
     "dry fruit gift box",
     "healthy snacks india",
     "lab tested dry fruits",
+    "Kashmiri Mamra Almonds GI Tagged",
+    "premium walnuts Kashmir",
+    "lab tested dry fruits India"
   ],
   authors: [{ name: "ValleyNuts", url: siteUrl }],
   creator: "ValleyNuts",
@@ -98,6 +101,41 @@ export default function RootLayout({
           <RootOverlays />
           <Analytics />
         </AuthProvider>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              "mainEntity": [
+                {
+                  "@type": "Question",
+                  "name": "Are ValleyNuts dry fruits lab tested?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Yes, every single batch of our almonds, walnuts, and other dry fruits undergoes third-party lab testing for purity, safety, and nutritional value."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "Where do ValleyNuts dry fruits come from?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "We source directly from local farms in Kashmir, including regions like Budgam, Shopian, Kargil, and Pahalgam, ensuring authentic, high-quality GI-tagged produce."
+                  }
+                },
+                {
+                  "@type": "Question",
+                  "name": "What is the delivery time for ValleyNuts orders?",
+                  "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "We deliver across India in 3 to 5 business days, with free shipping on all orders above ₹499."
+                  }
+                }
+              ]
+            })
+          }}
+        />
       </body>
     </html>
   );

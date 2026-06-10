@@ -30,6 +30,7 @@ import {
   Plus,
   ChevronRight,
   ShoppingBag,
+  Sparkles,
 } from "lucide-react";
 
 interface Props {
@@ -46,6 +47,18 @@ export default function ProductPageClient({ product }: Props) {
   );
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [openSection, setOpenSection] = useState<string | null>("why");
+
+  const toggleSection = (section: string) => {
+    setOpenSection(openSection === section ? null : section);
+  };
+
+  const images = [
+    { label: "Front Pack", emoji: "📦", title: `${product.name} (Pack)` },
+    { label: "Inside Detail", emoji: product.category === "nuts" ? "🥜" : product.category === "dried-fruits" ? "🍇" : "🌿", title: "Premium Quality Detail" },
+    { label: "Lifestyle / Origin", emoji: "🏔️", title: "Direct from Kashmiri Farms" }
+  ];
 
   // Track product view
   useEffect(() => {
@@ -147,7 +160,15 @@ export default function ProductPageClient({ product }: Props) {
             className="space-y-4"
           >
             <div className="relative aspect-square rounded-3xl overflow-hidden bg-gradient-to-br from-muted to-muted/50 shadow-xl">
-              <ProductImagePlaceholder category={product.category} />
+              {/* Custom Image Placeholder Carousel */}
+              <div className={`absolute inset-0 bg-gradient-to-br ${
+                product.category === "nuts" ? "from-amber-100 via-orange-50 to-yellow-100" :
+                product.category === "dried-fruits" ? "from-purple-100 via-pink-50 to-rose-100" :
+                "from-green-100 via-emerald-50 to-teal-100"
+              } flex flex-col items-center justify-center p-6 text-center`}>
+                <span className="text-[100px] mb-4 drop-shadow-md select-none">{images[activeImgIdx].emoji}</span>
+                <span className="text-xs sm:text-sm font-bold text-walnut/70 bg-white/50 backdrop-blur-xs px-3 py-1 rounded-full">{images[activeImgIdx].title}</span>
+              </div>
 
               {/* Badges */}
               <div className="absolute top-4 left-4 flex flex-col gap-2">
@@ -177,8 +198,23 @@ export default function ProductPageClient({ product }: Props) {
               </button>
             </div>
 
+            {/* Thumbnail Selectors */}
+            <div className="flex gap-3 justify-center">
+              {images.map((img, i) => (
+                <button
+                  key={i}
+                  onClick={() => setActiveImgIdx(i)}
+                  className={`w-16 h-16 rounded-xl border-2 overflow-hidden flex items-center justify-center text-2xl transition-all ${
+                    activeImgIdx === i ? "border-terracotta bg-terracotta/5 shadow-md scale-105" : "border-earth/10 hover:border-earth/30 bg-white"
+                  }`}
+                >
+                  {img.emoji}
+                </button>
+              ))}
+            </div>
+
             {/* Certifications Bar */}
-            <div className="flex flex-wrap gap-3 justify-center">
+            <div className="flex flex-wrap gap-3 justify-center pt-2">
               {product.certifications.map((cert) => (
                 <div
                   key={cert}
@@ -208,14 +244,6 @@ export default function ProductPageClient({ product }: Props) {
                 {product.name}
               </h1>
               <div className="flex items-center gap-4">
-                <div className="flex items-center gap-1">
-                  <Star className="h-5 w-5 fill-gold text-gold" />
-                  <span className="font-medium">{product.rating}</span>
-                  <span className="text-muted-foreground">
-                    ({product.reviewCount} reviews)
-                  </span>
-                </div>
-                <Separator orientation="vertical" className="h-4" />
                 <span className="text-muted-foreground">
                   {product.certifications.join(", ")} Certified
                 </span>
@@ -223,6 +251,13 @@ export default function ProductPageClient({ product }: Props) {
             </div>
 
             <p className="text-muted-foreground">{product.description}</p>
+
+            {/* Rating near price */}
+            <div className="flex items-center gap-1.5 text-sm bg-amber-50/50 border border-amber-100 rounded-xl px-3 py-2 w-fit">
+              <Star className="h-4 w-4 fill-gold text-gold" />
+              <span className="font-bold text-walnut">{product.rating}</span>
+              <span className="text-muted-foreground">({product.reviewCount} reviews)</span>
+            </div>
 
             {/* Variant Selection */}
             <div>
@@ -360,100 +395,150 @@ export default function ProductPageClient({ product }: Props) {
           </div>
         </div>
 
-        {/* Product Details Tabs */}
-        <div className="mt-16">
-          <Tabs defaultValue="nutrition" className="w-full">
-            <TabsList className="w-full justify-start">
-              <TabsTrigger value="nutrition">Nutrition Facts</TabsTrigger>
-              <TabsTrigger value="ingredients">Ingredients</TabsTrigger>
-              <TabsTrigger value="reviews">Reviews</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="nutrition" className="mt-6">
-              <div className="max-w-2xl">
-                <h2 className="text-xl font-semibold text-walnut mb-4">
-                  Nutrition Information
-                </h2>
-                <p className="text-sm text-muted-foreground mb-4">
-                  Per serving ({product.nutritionFacts.servingSize})
-                </p>
-                <div className="border rounded-lg overflow-hidden">
-                  <table className="w-full">
-                    <tbody>
-                      <tr className="border-b bg-muted">
-                        <td className="px-4 py-3 font-medium">Calories</td>
-                        <td className="px-4 py-3 text-right">
-                          {product.nutritionFacts.calories} kcal
-                        </td>
-                      </tr>
-                      <tr className="border-b">
-                        <td className="px-4 py-3 font-medium">Protein</td>
-                        <td className="px-4 py-3 text-right">
-                          {product.nutritionFacts.protein}g
-                        </td>
-                      </tr>
-                      <tr className="border-b bg-muted">
-                        <td className="px-4 py-3 font-medium">Fats</td>
-                        <td className="px-4 py-3 text-right">
-                          {product.nutritionFacts.fats}g
-                        </td>
-                      </tr>
-                      <tr className="border-b">
-                        <td className="px-4 py-3 font-medium">Carbohydrates</td>
-                        <td className="px-4 py-3 text-right">
-                          {product.nutritionFacts.carbs}g
-                        </td>
-                      </tr>
-                      <tr className="bg-muted">
-                        <td className="px-4 py-3 font-medium">Fiber</td>
-                        <td className="px-4 py-3 text-right">
-                          {product.nutritionFacts.fiber}g
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+        {/* Collapsible Accordion Sections */}
+        <div className="mt-16 space-y-3">
+          {[
+            {
+              id: "why",
+              title: "Why ValleyNuts & How to Use",
+              icon: Sparkles,
+              content: (
+                <div className="space-y-3 text-sm text-walnut/70 leading-relaxed">
+                  <p>{product.description}</p>
+                  <div>
+                    <span className="font-bold text-walnut">How to use:</span>
+                    <ul className="list-disc pl-4 mt-1 space-y-1">
+                      {product.category === "nuts" && (
+                        <>
+                          <li>Soak 5-6 almonds/walnuts in water overnight and eat peel-less in the morning.</li>
+                          <li>Crush and add to oatmeal, smoothies, or salads for crunch.</li>
+                          <li>Eat raw as a healthy mid-day energy booster.</li>
+                        </>
+                      )}
+                      {product.category === "dried-fruits" && (
+                        <>
+                          <li>Eat directly as a natural pre-workout sweetener.</li>
+                          <li>Chop and use as a sugar substitute in cakes and puddings.</li>
+                        </>
+                      )}
+                      {product.category === "seeds" && (
+                        <>
+                          <li>Sprinkle over yogurt, salads, or oatmeal.</li>
+                          <li>Soak chia seeds in water/milk for 15 minutes to make pudding.</li>
+                        </>
+                      )}
+                      {!["nuts", "dried-fruits", "seeds"].includes(product.category) && (
+                        <li>Consume daily as part of a balanced diet.</li>
+                      )}
+                    </ul>
+                  </div>
+                  <div>
+                    <span className="font-bold text-walnut">Who it's for:</span> Ideal for fitness enthusiasts, growing kids, seniors, and anyone seeking pure, clean nutrition.
+                  </div>
+                  <div>
+                    <span className="font-bold text-walnut">Storage:</span> Store in a cool, dry place in an airtight container. Refrigeration recommended for extended shelf life.
+                  </div>
                 </div>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="ingredients" className="mt-6">
-              <div className="max-w-2xl">
-                <h2 className="text-xl font-semibold text-walnut mb-4">
-                  Ingredients
-                </h2>
-                <ul className="space-y-2">
-                  {product.ingredients.map((ingredient) => (
-                    <li key={ingredient} className="flex items-center gap-2">
-                      <Check className="h-4 w-4 text-sage" />
-                      {ingredient}
-                    </li>
-                  ))}
-                </ul>
-
-                {product.allergens.length > 0 && (
-                  <div className="mt-6 p-4 bg-destructive/10 rounded-lg border border-destructive/20">
-                    <p className="font-medium text-destructive">
-                      Allergen Warning:
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      Contains: {product.allergens.join(", ")}
-                    </p>
+              )
+            },
+            {
+              id: "origin",
+              title: "Origin & Sourcing",
+              icon: MapPin,
+              content: (
+                <div className="text-sm text-walnut/70 leading-relaxed space-y-2">
+                  <p>Sourced directly from registered orchards in <span className="font-semibold text-walnut">{product.origin}</span>, Jammu & Kashmir.</p>
+                  <p>By eliminating middle-men, we ensure that the farmers receive fair value for their harvest while you get the freshest produce possible.</p>
+                </div>
+              )
+            },
+            {
+              id: "nutrition",
+              title: "Nutrition Facts & Ingredients",
+              icon: Leaf,
+              content: (
+                <div className="space-y-4">
+                  <div className="border rounded-2xl overflow-hidden bg-white">
+                    <table className="w-full text-xs sm:text-sm">
+                      <thead>
+                        <tr className="bg-muted text-walnut border-b">
+                          <th className="px-4 py-2.5 font-bold text-left">Nutrition Info</th>
+                          <th className="px-4 py-2.5 font-bold text-right">Per Serving ({product.nutritionFacts.servingSize})</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-b">
+                          <td className="px-4 py-2 font-medium">Calories</td>
+                          <td className="px-4 py-2 text-right">{product.nutritionFacts.calories} kcal</td>
+                        </tr>
+                        <tr className="border-b">
+                          <td className="px-4 py-2 font-medium">Protein</td>
+                          <td className="px-4 py-2 text-right">{product.nutritionFacts.protein}g</td>
+                        </tr>
+                        <tr className="border-b">
+                          <td className="px-4 py-2 font-medium">Fats</td>
+                          <td className="px-4 py-2 text-right">{product.nutritionFacts.fats}g</td>
+                        </tr>
+                        <tr className="border-b">
+                          <td className="px-4 py-2 font-medium">Carbohydrates</td>
+                          <td className="px-4 py-2 text-right">{product.nutritionFacts.carbs}g</td>
+                        </tr>
+                        <tr className="last:border-b-0">
+                          <td className="px-4 py-2 font-medium">Fiber</td>
+                          <td className="px-4 py-2 text-right">{product.nutritionFacts.fiber}g</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div>
+                    <span className="font-bold text-sm text-walnut">Ingredients:</span>
+                    <p className="text-xs sm:text-sm text-walnut/70 mt-1">{product.ingredients.join(", ")}</p>
+                  </div>
+                  {product.allergens.length > 0 && (
+                    <div className="p-3 bg-red-50 border border-red-100 rounded-xl">
+                      <p className="font-bold text-red-700 text-xs uppercase tracking-wider">Allergen Warning</p>
+                      <p className="text-xs text-red-600 mt-0.5">Contains: {product.allergens.join(", ")}</p>
+                    </div>
+                  )}
+                </div>
+              )
+            },
+            {
+              id: "lab",
+              title: "Lab Testing Details",
+              icon: Shield,
+              content: (
+                <div className="text-sm text-walnut/70 leading-relaxed space-y-3">
+                  <p>Tested for over 34+ parameters including heavy metals, pesticide residues, and aflatoxins at NABL-accredited third-party laboratories.</p>
+                  <a href="/lab-report-sample.pdf" target="_blank" className="inline-flex items-center gap-1.5 text-xs font-bold text-terracotta hover:underline">
+                    Download Sample Lab Report <ChevronRight className="h-3 w-3" />
+                  </a>
+                </div>
+              )
+            }
+          ].map((section) => {
+            const Open = openSection === section.id;
+            const Icon = section.icon;
+            return (
+              <div key={section.id} className="border border-earth/10 rounded-2xl overflow-hidden bg-white shadow-sm transition-all duration-200">
+                <button
+                  onClick={() => toggleSection(section.id)}
+                  className="w-full flex items-center justify-between px-5 py-4 text-left font-bold text-walnut hover:bg-cream/20 transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 text-sm sm:text-base">
+                    <Icon className="h-4.5 w-4.5 text-terracotta" />
+                    {section.title}
+                  </span>
+                  <ChevronRight className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ${Open ? "rotate-180" : ""}`} />
+                </button>
+                {Open && (
+                  <div className="px-5 pb-5 pt-2 border-t border-earth/6 bg-[#FAF8F5]/30">
+                    {section.content}
                   </div>
                 )}
               </div>
-            </TabsContent>
-
-            <TabsContent value="reviews" className="mt-6">
-              <div className="text-center py-12">
-                <h2 className="text-xl font-semibold text-walnut mb-2">
-                  Customer Reviews
-                </h2>
-                <p className="text-muted-foreground">
-                  Reviews functionality coming soon!
-                </p>
-              </div>
-            </TabsContent>
-          </Tabs>
+            );
+          })}
         </div>
 
         {/* Related Products */}

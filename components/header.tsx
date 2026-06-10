@@ -39,18 +39,13 @@ const navLinks = [
 ];
 
 const announcementMessages = [
-  { icon: Truck,   text: "Free shipping on orders above ₹499" },
-  { icon: Shield,  text: "Lab-tested every batch — FSSAI Certified" },
-  { icon: Zap,     text: "New: Himalayan Shilajit now available" },
-  { icon: Gift,    text: "Premium gift boxes for every occasion" },
-  { icon: Star,    text: "4.8★ rated by 50,000+ customers across India" },
-  { icon: Leaf,    text: "100% natural — zero preservatives, zero compromise" },
-  { icon: Award,   text: "Export-grade quality, direct from Kashmir" },
+  { icon: Truck,   text: "Free shipping ₹499+ · 3–5 day delivery · Pan-India shipping" },
+  { icon: Shield,  text: "Lab tested every batch · FSSAI Certified · 100% Natural" },
+  { icon: Star,    text: "4.8★ Rating · 50K+ customers served · Mountain sourced" },
 ];
 
 const searchSuggestions = [
-  "Kashmiri Mamra Almonds", "Kashmiri Walnuts", "Pure Saffron", "Medjool Dates",
-  "Wild Honey", "Gift Box", "Cashew Nuts", "Dried Apricots",
+  "almonds", "walnuts", "gi box", "sugar-free", "gift", "saffron", "honey", "apricots"
 ];
 
 export function Header() {
@@ -345,7 +340,7 @@ export function Header() {
               {/* Search button */}
               <motion.button
                 onClick={() => setSearchOpen(v => !v)}
-                className={`hidden md:flex h-9 w-9 items-center justify-center rounded-full transition-all ${
+                className={`flex h-9 w-9 items-center justify-center rounded-full transition-all ${
                   searchOpen ? "bg-terracotta/10 text-terracotta" : "text-walnut/50 hover:text-walnut hover:bg-black/[0.06]"
                 }`}
                 whileTap={{ scale: 0.9 }}
@@ -542,7 +537,19 @@ export function Header() {
                     <div className="px-5 py-3 border-b border-black/[0.05]">
                       <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Search products…" className="pl-10 h-10 bg-muted/60 border-0 rounded-xl focus-visible:ring-terracotta/30" />
+                        <Input
+                          placeholder="Search products…"
+                          className="pl-10 h-10 bg-muted/60 border-0 rounded-xl focus-visible:ring-terracotta/30"
+                          onKeyDown={e => {
+                            if (e.key === "Enter") {
+                              const val = (e.target as HTMLInputElement).value;
+                              if (val.trim()) {
+                                setMobileOpen(false);
+                                window.location.href = `/shop?search=${encodeURIComponent(val)}`;
+                              }
+                            }
+                          }}
+                        />
                       </div>
                     </div>
 
@@ -668,7 +675,13 @@ export function Header() {
                       onChange={e => setSearchQuery(e.target.value)}
                       placeholder="Search almonds, walnuts, gift boxes…"
                       className="w-full pl-11 pr-12 h-12 rounded-2xl bg-muted/60 border border-earth/20 text-sm focus-visible:ring-terracotta/30 focus-visible:border-terracotta/40"
-                      onKeyDown={e => e.key === "Escape" && setSearchOpen(false)}
+                      onKeyDown={e => {
+                        if (e.key === "Escape") setSearchOpen(false);
+                        if (e.key === "Enter" && searchQuery.trim()) {
+                          setSearchOpen(false);
+                          window.location.href = `/shop?search=${encodeURIComponent(searchQuery)}`;
+                        }
+                      }}
                     />
                     <button
                       onClick={() => setSearchOpen(false)}
@@ -682,7 +695,11 @@ export function Header() {
                     {searchSuggestions.map(s => (
                       <button
                         key={s}
-                        onClick={() => setSearchQuery(s)}
+                        onClick={() => {
+                          setSearchQuery(s);
+                          setSearchOpen(false);
+                          window.location.href = `/shop?search=${encodeURIComponent(s)}`;
+                        }}
                         className="text-xs font-medium text-walnut/70 bg-muted/70 hover:bg-terracotta/10 hover:text-terracotta border border-transparent hover:border-terracotta/20 px-3 py-1.5 rounded-full transition-all"
                       >
                         {s}

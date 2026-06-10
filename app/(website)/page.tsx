@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { HeroSection } from "@/components/hero-section";
@@ -20,7 +21,7 @@ const PersonalizedRecommendations = dynamic(() => import("@/components/personali
 import { categories } from "@/lib/data";
 import { 
   ArrowRight, Shield, Truck, Award, Leaf, 
-  Sparkles, ShoppingBag, Play, MapPin, Star
+  Sparkles, ShoppingBag, Play, MapPin, Star, X, ChevronRight
 } from "lucide-react";
 
 const trustBadges = [
@@ -72,6 +73,7 @@ const websiteSchema = {
 };
 
 export default function Home() {
+  const [labReportOpen, setLabReportOpen] = useState(false);
   return (
     <div className="flex flex-col">
       {/* JSON-LD Structured Data */}
@@ -352,9 +354,27 @@ export default function Home() {
               <h2 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold text-walnut mb-2 sm:mb-3">
                 Shop by Category
               </h2>
-              <p className="text-muted-foreground text-sm sm:text-base max-w-lg">
+              <p className="text-muted-foreground text-sm sm:text-base max-w-lg mb-6">
                 Premium dry fruits for every need — from daily snacking to gifting
               </p>
+              {/* Use-case category tags */}
+              <div className="flex gap-2 overflow-x-auto pb-4 mb-8 -mx-4 px-4 sm:mx-0 sm:px-0 scrollbar-hide">
+                {[
+                  { label: "Bestsellers", href: "/shop?sort=rating", emoji: "🔥" },
+                  { label: "Everyday Snacking", href: "/shop?category=nuts", emoji: "🥜" },
+                  { label: "Fitness & Protein", href: "/shop?goal=fitness", emoji: "💪" },
+                  { label: "Premium/GI Tagged", href: "/shop?category=nuts&goal=brain-health", emoji: "🏔️" },
+                  { label: "Gifting & Hampers", href: "/shop?category=gift-boxes", emoji: "🎁" },
+                  { label: "Kids' Favourites", href: "/shop?goal=kids", emoji: "👶" },
+                ].map((tag) => (
+                  <Link key={tag.label} href={tag.href} className="shrink-0">
+                    <span className="inline-flex items-center gap-1.5 bg-white hover:bg-terracotta/10 hover:text-terracotta border border-earth/12 hover:border-terracotta/20 text-xs sm:text-sm font-semibold px-4 py-2 rounded-full transition-all shadow-sm">
+                      <span>{tag.emoji}</span>
+                      {tag.label}
+                    </span>
+                  </Link>
+                ))}
+              </div>
             </div>
             <Link href="/shop" className="shrink-0">
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.98 }}>
@@ -680,6 +700,7 @@ export default function Home() {
                 accent: "text-emerald-600",
                 bg: "bg-emerald-50",
                 border: "hover:border-emerald-200",
+                showModalLink: true,
               },
               {
                 icon: Leaf,
@@ -711,14 +732,24 @@ export default function Home() {
             ].map((feature, idx) => (
               <div
                 key={idx}
-                className={`group relative p-6 sm:p-7 rounded-2xl bg-cream border border-earth/10 ${feature.border} hover:bg-white hover:shadow-lg transition-all duration-300`}
+                className={`group relative p-6 sm:p-7 rounded-2xl bg-cream border border-earth/10 ${feature.border} hover:bg-white hover:shadow-lg transition-all duration-300 flex flex-col justify-between`}
               >
-                <div className={`h-11 w-11 rounded-xl ${feature.bg} flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300`}>
-                  <feature.icon className={`h-5 w-5 ${feature.accent}`} />
+                <div>
+                  <div className={`h-11 w-11 rounded-xl ${feature.bg} flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300`}>
+                    <feature.icon className={`h-5 w-5 ${feature.accent}`} />
+                  </div>
+                  <span className={`text-[10px] font-bold tracking-widest uppercase ${feature.accent} mb-2 block`}>{feature.tag}</span>
+                  <h3 className="text-base sm:text-lg font-bold text-walnut mb-2">{feature.title}</h3>
+                  <p className="text-walnut/50 text-xs sm:text-sm leading-relaxed">{feature.desc}</p>
                 </div>
-                <span className={`text-[10px] font-bold tracking-widest uppercase ${feature.accent} mb-2 block`}>{feature.tag}</span>
-                <h3 className="text-base sm:text-lg font-bold text-walnut mb-2">{feature.title}</h3>
-                <p className="text-walnut/50 text-xs sm:text-sm leading-relaxed">{feature.desc}</p>
+                {feature.showModalLink && (
+                  <button
+                    onClick={() => setLabReportOpen(true)}
+                    className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-600 transition-colors w-fit border-b border-emerald-700/30 hover:border-emerald-600"
+                  >
+                    View lab report sample <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -743,8 +774,8 @@ export default function Home() {
             {[
               { value: "50K+", label: "Happy Customers", sub: "Across India", icon: "👥" },
               { value: "100%", label: "Natural & Pure",   sub: "No additives ever", icon: "🌿" },
-              { value: "4.9★", label: "Average Rating",   sub: "Verified reviews", icon: "⭐" },
-              { value: "48h",  label: "Delivery",         sub: "Pan India shipping", icon: "🚚" },
+              { value: "4.8★", label: "Average Rating",   sub: "Verified reviews", icon: "⭐" },
+              { value: "3–5d", label: "Delivery",         sub: "Pan India shipping", icon: "🚚" },
             ].map((stat, idx) => (
               <div
                 key={idx}
@@ -926,7 +957,33 @@ export default function Home() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      </section>
 
+      {/* Sourcing Regions & Farmer Stories */}
+      <section className="py-16 bg-cream border-t border-earth/10">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <span className="text-terracotta text-xs font-bold tracking-widest uppercase mb-2 block">Our Roots</span>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-walnut">Sourced from the Heart of Kashmir</h2>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-2 max-w-md mx-auto">We partner directly with smallholder farmers in specific micro-regions known for producing the absolute best quality.</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { region: "Budgam", crop: "Mamra Almonds", farmer: "Abid & family", story: "Harvesting rare Mamra almonds using traditional mountain spring irrigation.", icon: "🏔️" },
+              { region: "Shopian", crop: "Kashmiri Walnuts", farmer: "Gulzar Ahmad", story: "Tending to 80-year-old walnut heritage trees for unmatched rich oil content.", icon: "🌳" },
+              { region: "Kargil", crop: "Dried Apricots", farmer: "Fatima Bi", story: "Sun-drying sweet, golden apricots naturally on terraces at 8,000 ft altitude.", icon: "☀️" },
+              { region: "Pahalgam", crop: "Wild Mountain Honey", farmer: "Mohammad Yusuf", story: "Migrating beehives along high-altitude wildflower meadows for raw honey.", icon: "🐝" },
+            ].map((item, idx) => (
+              <div key={idx} className="bg-white rounded-2xl border border-earth/8 p-5 hover:shadow-lg transition-all duration-300">
+                <span className="text-3xl mb-3 block">{item.icon}</span>
+                <span className="text-[10px] font-bold text-terracotta tracking-widest uppercase">{item.region}</span>
+                <h3 className="text-base font-bold text-walnut mt-1">{item.crop}</h3>
+                <p className="text-xs text-walnut/50 mt-1 italic font-medium">By {item.farmer}</p>
+                <p className="text-xs text-walnut/70 mt-3 leading-relaxed">"{item.story}"</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -1002,8 +1059,8 @@ export default function Home() {
               {
                 name: "Anita Patel",
                 location: "Bangalore",
-                product: "Fitness Trail Mix",
-                text: "Love the transparency in sourcing. Knowing exactly where my food comes from makes it even more special. The trail mix is my daily gym snack now.",
+                product: "Kashmiri Walnuts",
+                text: "Love the transparency in sourcing. Knowing exactly where my food comes from makes it even more special. The walnuts are my daily snack now.",
                 rating: 5,
                 verified: true,
                 date: "3 weeks ago",
@@ -1013,8 +1070,8 @@ export default function Home() {
               {
                 name: "Vikram Singh",
                 location: "Pune",
-                product: "Medjool Dates",
-                text: "Ordered the Medjool dates for my kids — they absolutely love them. Finally a healthy snack they actually ask for. Will be a repeat customer for sure.",
+                product: "Kashmiri Saffron",
+                text: "Ordered the Kashmiri Saffron for my family — they absolutely love the aroma. Finally pure saffron we can trust. Will be a repeat customer for sure.",
                 rating: 5,
                 verified: true,
                 date: "1 week ago",
@@ -1035,8 +1092,8 @@ export default function Home() {
               {
                 name: "Arjun Mehta",
                 location: "Hyderabad",
-                product: "Natural Almond Butter",
-                text: "The almond butter is pure gold — literally just almonds, nothing else. No weird oils or sugar. Perfect for my protein shakes. Reordered 3 times already.",
+                product: "Mamra Almonds",
+                text: "The Mamra almonds are pure gold — crisp, rich in natural oils, and nothing like standard store almonds. Perfect for my health goals. Reordered 3 times already.",
                 rating: 5,
                 verified: true,
                 date: "2 months ago",
@@ -1145,6 +1202,13 @@ export default function Home() {
             ))}
           </div>
 
+          {/* See All Reviews Link */}
+          <div className="mt-8 text-center">
+            <Link href="/reviews" className="inline-flex items-center gap-1.5 text-sm font-bold text-terracotta hover:text-terracotta/80 transition-colors group">
+              See All Customer Reviews <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+            </Link>
+          </div>
+
           {/* Bottom CTA */}
           <div className="mt-10 sm:mt-12 text-center">
             <p className="text-muted-foreground text-sm mb-4">
@@ -1156,6 +1220,89 @@ export default function Home() {
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Comparison strip */}
+      <section className="py-16 bg-gradient-to-b from-cream to-white border-y border-earth/10">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-10">
+            <span className="text-terracotta text-xs font-bold tracking-widest uppercase mb-2 block">Transparency</span>
+            <h3 className="text-2xl sm:text-3xl font-bold text-walnut">The ValleyNuts Difference</h3>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">Why buying direct and tested matters</p>
+          </div>
+          <div className="max-w-4xl mx-auto overflow-hidden rounded-2xl border border-earth/10 bg-white shadow-sm">
+            <div className="grid grid-cols-3 bg-walnut text-white text-xs sm:text-sm font-bold py-3.5 px-4">
+              <div>Feature</div>
+              <div className="text-center text-terracotta">ValleyNuts</div>
+              <div className="text-center text-stone-400">Typical Dry Fruits</div>
+            </div>
+            {[
+              { feature: "Origin", valley: "100% Kashmir (GI Tagged)", typical: "Unlabeled (often Iranian/US sold as Kashmiri)" },
+              { feature: "Lab Testing", valley: "Tested every batch (Pesticides, Heavy Metals)", typical: "No verification (high chemical load)" },
+              { feature: "Supply Chain", valley: "Direct from farm, zero middlemen", typical: "4-5 middlemen (inflated pricing)" },
+              { feature: "Harvest Time", valley: "Latest season crop only", typical: "Cold-stored up to 2 years" },
+            ].map((row, i) => (
+              <div key={i} className="grid grid-cols-3 text-xs sm:text-sm py-4 px-4 border-b border-earth/6 last:border-b-0 items-center">
+                <div className="font-bold text-walnut">{row.feature}</div>
+                <div className="text-center text-emerald-700 font-semibold bg-emerald-50 py-1.5 rounded-lg border border-emerald-100 mx-1">✓ {row.valley}</div>
+                <div className="text-center text-stone-500 mx-1">{row.typical}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Blog Teaser Section */}
+      <section className="py-16 bg-white">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-end mb-10">
+            <div>
+              <span className="text-sage text-xs font-bold tracking-widest uppercase mb-2 block">Valley Chronicles</span>
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-walnut">From Our Blog</h2>
+            </div>
+            <Link href="/blog" className="text-xs sm:text-sm font-bold text-terracotta hover:underline flex items-center gap-1 group">
+              Read All Articles <ArrowRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[
+              {
+                slug: "kashmiri-vs-california-almonds",
+                title: "Kashmiri vs California Almonds — What's the Difference?",
+                excerpt: "Discover why Kashmiri Mamra almonds are superior in oil content, taste, and nutrition compared to large California almonds.",
+                date: "June 8, 2026",
+                readTime: "5 min read",
+                emoji: "🥜"
+              },
+              {
+                slug: "what-gi-tag-means-for-walnuts",
+                title: "What GI Tag Means for Kashmiri Walnuts",
+                excerpt: "Learn how the Geographical Indication (GI) tag guarantees authenticity, premium quality, and supports local farm families.",
+                date: "May 24, 2026",
+                readTime: "4 min read",
+                emoji: "🏔️"
+              },
+              {
+                slug: "how-to-detect-adulterated-dry-fruits",
+                title: "How to Detect Adulterated Dry Fruits",
+                excerpt: "Simple home tests to detect sulphur dioxide, artificial coloring, and stale produce in your everyday dry fruits.",
+                date: "May 12, 2026",
+                readTime: "6 min read",
+                emoji: "🔬"
+              }
+            ].map((post, idx) => (
+              <Link key={idx} href={`/blog/${post.slug}`} className="group flex flex-col bg-cream/30 border border-earth/8 hover:border-terracotta/20 hover:bg-white rounded-2xl p-5 hover:shadow-lg transition-all duration-300">
+                <span className="text-4xl mb-4 block group-hover:scale-110 transition-transform duration-300">{post.emoji}</span>
+                <span className="text-[10px] text-muted-foreground font-semibold">{post.date} · {post.readTime}</span>
+                <h3 className="text-base font-bold text-walnut mt-2 group-hover:text-terracotta transition-colors line-clamp-2 leading-snug">{post.title}</h3>
+                <p className="text-xs text-walnut/60 mt-2 line-clamp-3 leading-relaxed">{post.excerpt}</p>
+                <span className="text-xs font-bold text-terracotta mt-4 inline-flex items-center gap-1">
+                  Read Article <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
@@ -1235,6 +1382,85 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Lab Report Modal */}
+      <AnimatePresence>
+        {labReportOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <motion.div
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setLabReportOpen(false)}
+            />
+            {/* Modal Content */}
+            <motion.div
+              className="relative bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl border border-earth/10 overflow-hidden"
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+            >
+              <button
+                onClick={() => setLabReportOpen(false)}
+                className="absolute top-4 right-4 h-8 w-8 rounded-full bg-muted flex items-center justify-center hover:bg-black/5"
+              >
+                <X className="h-4 w-4 text-walnut" />
+              </button>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="h-10 w-10 rounded-xl bg-emerald-50 flex items-center justify-center">
+                  <Shield className="h-5 w-5 text-emerald-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-walnut">Lab Testing Certificate</h3>
+                  <p className="text-xs text-muted-foreground">Sample Report · Batch #VN-2026-A</p>
+                </div>
+              </div>
+              <div className="space-y-3 text-xs sm:text-sm border border-earth/10 rounded-2xl p-4 bg-muted/30">
+                <div className="flex justify-between border-b border-earth/6 pb-2">
+                  <span className="font-semibold text-walnut">Parameter</span>
+                  <span className="font-semibold text-walnut">Result</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Moisture Content</span>
+                  <span className="text-emerald-700 font-bold">4.2% (Pass)</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Aflatoxins (B1, B2, G1, G2)</span>
+                  <span className="text-emerald-700 font-bold">Not Detected (Pass)</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Pesticide Residue (34+ tested)</span>
+                  <span className="text-emerald-700 font-bold">Not Detected (Pass)</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Heavy Metals (Pb, Cd, As)</span>
+                  <span className="text-emerald-700 font-bold">Below limit (Pass)</span>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground mt-4 leading-normal">
+                ValleyNuts certifies that every single batch is verified by NABL-accredited third-party laboratories. You can download the full sample certificate below.
+              </p>
+              <div className="mt-6 flex gap-3">
+                <a
+                  href="/lab-report-sample.pdf"
+                  target="_blank"
+                  className="flex-1 text-center py-2.5 bg-walnut hover:bg-walnut/90 text-white text-xs sm:text-sm font-bold rounded-xl shadow transition-all"
+                >
+                  Download PDF Report
+                </a>
+                <button
+                  onClick={() => setLabReportOpen(false)}
+                  className="flex-1 py-2.5 border border-earth/20 hover:bg-muted text-walnut text-xs sm:text-sm font-bold rounded-xl transition-all"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
