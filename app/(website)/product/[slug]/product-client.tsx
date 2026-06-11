@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import Image from "next/image";
+import { motion, AnimatePresence } from "framer-motion";
 import { Product } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -28,9 +29,12 @@ import {
   Zap,
   Minus,
   Plus,
+  ChevronLeft,
   ChevronRight,
   ShoppingBag,
   Sparkles,
+  Maximize2,
+  X,
 } from "lucide-react";
 
 interface Props {
@@ -48,6 +52,7 @@ export default function ProductPageClient({ product }: Props) {
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>("why");
   const [subscriptionInterval, setSubscriptionInterval] = useState<"monthly" | null>(null);
 
@@ -55,11 +60,27 @@ export default function ProductPageClient({ product }: Props) {
     setOpenSection(openSection === section ? null : section);
   };
 
-  const images = [
-    { label: "Front Pack", emoji: "📦", title: `${product.name} (Pack)` },
-    { label: "Inside Detail", emoji: product.category === "nuts" ? "🥜" : product.category === "dried-fruits" ? "🍇" : "🌿", title: "Premium Quality Detail" },
-    { label: "Lifestyle / Origin", emoji: "🏔️", title: "Direct from Kashmiri Farms" }
-  ];
+  const uploadedImages = (product.images || []).filter(Boolean);
+  
+  const displayImages = uploadedImages.length > 0
+    ? uploadedImages.map((imgUrl, idx) => ({
+        url: imgUrl,
+        label: idx === 0 ? "Front View" : idx === 1 ? "Detail View" : `Alternate View ${idx}`,
+        title: product.name,
+      }))
+    : [
+        { emoji: "📦", label: "Front Pack", title: `${product.name} (Pack)` },
+        { emoji: product.category === "nuts" ? "🥜" : product.category === "dried-fruits" ? "🍇" : "🌿", label: "Inside Detail", title: "Premium Quality Detail" },
+        { emoji: "🏔️", label: "Lifestyle / Origin", title: "Direct from Kashmiri Farms" }
+      ];
+
+  const nextImage = () => {
+    setActiveImgIdx((prev) => (prev + 1) % displayImages.length);
+  };
+
+  const prevImage = () => {
+    setActiveImgIdx((prev) => (prev - 1 + displayImages.length) % displayImages.length);
+  };
 
   // Track product view
   useEffect(() => {
@@ -164,19 +185,103 @@ export default function ProductPageClient({ product }: Props) {
             transition={{ duration: 0.5 }}
             className="space-y-4"
           >
-            <div className="relative aspect-square rounded-3xl overflow-hidden bg-gradient-to-br from-muted to-muted/50 shadow-xl">
-              {/* Custom Image Placeholder Carousel */}
-              <div className={`absolute inset-0 bg-gradient-to-br ${
-                product.category === "nuts" ? "from-amber-100 via-orange-50 to-yellow-100" :
-                product.category === "dried-fruits" ? "from-purple-100 via-pink-50 to-rose-100" :
-                "from-green-100 via-emerald-50 to-teal-100"
-              } flex flex-col items-center justify-center p-6 text-center`}>
-                <span className="text-[100px] mb-4 drop-shadow-md select-none">{images[activeImgIdx].emoji}</span>
-                <span className="text-xs sm:text-sm font-bold text-walnut/70 bg-white/50 backdrop-blur-xs px-3 py-1 rounded-full">{images[activeImgIdx].title}</span>
+            <div className="relative aspect-square rounded-3xl overflow-hidden bg-gradient-to-br from-[#FAF8F5] to-muted shadow-xl border border-earth/10 group">
+              {/* Main Image Slider with Framer Motion */}
+              <div className="absolute inset-0 w-full h-full">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeImgIdx}
+                    initial={{ opacity: 0, scale: 0.97 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 1.03 }}
+                    transition={{ duration: 0.25, ease: "easeInOut" }}
+                    className="absolute inset-0 w-full h-full cursor-zoom-in flex items-center justify-center"
+                    onClick={() => setIsLightboxOpen(true)}
+                  >
+                    {"url" in displayImages[activeImgIdx] ? (
+                      <Image
+                        src={(displayImages[activeImgIdx] as any).url}
+                        alt={`${product.name} - ${(displayImages[activeImgIdx] as any).label}`}
+                        fill
+                        className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        priority={activeImgIdx === 0}
+                        unoptimized={(displayImages[activeImgIdx] as any).url.startsWith("/uploads/")}
+                      />
+                    ) : (
+                      <div className={`absolute inset-0 bg-gradient-to-br ${
+                        product.category === "nuts" ? "from-amber-100 via-orange-50 to-yellow-100" :
+                        product.category === "dried-fruits" ? "from-purple-100 via-pink-50 to-rose-100" :
+                        "from-green-100 via-emerald-50 to-teal-100"
+                      } flex flex-col items-center justify-center p-6 text-center select-none`}>
+                        <span className="text-[100px] mb-4 drop-shadow-md">
+                          {(displayImages[activeImgIdx] as any).emoji}
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold text-walnut/70 bg-white/50 backdrop-blur-xs px-3 py-1 rounded-full">
+                          {(displayImages[activeImgIdx] as any).title}
+                        </span>
+                      </div>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
               </div>
 
+              {/* Navigation Arrows (on hover) */}
+              {displayImages.length > 1 && (
+                <>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      prevImage();
+                    }}
+                    className="absolute left-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 rounded-full bg-white/80 backdrop-blur-md shadow-lg flex items-center justify-center hover:bg-white hover:scale-105 active:scale-95 transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
+                    aria-label="Previous image"
+                  >
+                    <ChevronLeft className="h-5 w-5 text-walnut" />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      nextImage();
+                    }}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 z-20 h-10 w-10 rounded-full bg-white/80 backdrop-blur-md shadow-lg flex items-center justify-center hover:bg-white hover:scale-105 active:scale-95 transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
+                    aria-label="Next image"
+                  >
+                    <ChevronRight className="h-5 w-5 text-walnut" />
+                  </button>
+                </>
+              )}
+
+              {/* Dot Indicators */}
+              {displayImages.length > 1 && (
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-1.5 bg-walnut/10 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20">
+                  {displayImages.map((_, idx) => (
+                    <button
+                      key={idx}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveImgIdx(idx);
+                      }}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        activeImgIdx === idx ? "bg-terracotta w-3.5" : "bg-walnut/40 hover:bg-walnut/60 w-1.5"
+                      }`}
+                      aria-label={`Go to image ${idx + 1}`}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Zoom Action Trigger Overlay */}
+              <button
+                onClick={() => setIsLightboxOpen(true)}
+                className="absolute bottom-4 right-4 z-20 h-8 w-8 rounded-lg bg-white/85 backdrop-blur-xs hover:bg-white text-walnut shadow-sm flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 hover:scale-105 cursor-pointer"
+                aria-label="Zoom image"
+              >
+                <Maximize2 className="h-4 w-4" />
+              </button>
+
               {/* Badges */}
-              <div className="absolute top-4 left-4 flex flex-col gap-2">
+              <div className="absolute top-4 left-4 flex flex-col gap-2 z-20">
                 {product.origin?.toLowerCase().includes("kashmir") && (
                   <Badge className="bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg">
                     🏔️ From Kashmir
@@ -197,26 +302,39 @@ export default function ProductPageClient({ product }: Props) {
               {/* Wishlist */}
               <button
                 aria-label="Add to wishlist"
-                className="absolute top-4 right-4 h-12 w-12 rounded-full bg-white/90 backdrop-blur-sm shadow-lg flex items-center justify-center hover:scale-110 transition-transform"
+                className="absolute top-4 right-4 h-12 w-12 rounded-full bg-white/95 backdrop-blur-sm shadow-lg flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-20"
               >
                 <Heart className="h-5 w-5 text-walnut" />
               </button>
             </div>
 
             {/* Thumbnail Selectors */}
-            <div className="flex gap-3 justify-center">
-              {images.map((img, i) => (
-                <button
-                  key={i}
-                  onClick={() => setActiveImgIdx(i)}
-                  className={`w-16 h-16 rounded-xl border-2 overflow-hidden flex items-center justify-center text-2xl transition-all ${
-                    activeImgIdx === i ? "border-terracotta bg-terracotta/5 shadow-md scale-105" : "border-earth/10 hover:border-earth/30 bg-white"
-                  }`}
-                >
-                  {img.emoji}
-                </button>
-              ))}
-            </div>
+            {displayImages.length > 1 && (
+              <div className="flex gap-3 justify-center flex-wrap">
+                {displayImages.map((img, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setActiveImgIdx(i)}
+                    className={`w-16 h-16 rounded-xl border-2 overflow-hidden flex items-center justify-center relative cursor-pointer transition-all ${
+                      activeImgIdx === i ? "border-terracotta bg-terracotta/5 shadow-md scale-105" : "border-earth/10 hover:border-earth/30 bg-white"
+                    }`}
+                  >
+                    {"url" in img ? (
+                      <Image
+                        src={(img as any).url}
+                        alt={`Thumbnail ${i + 1}`}
+                        fill
+                        className="object-cover"
+                        sizes="64px"
+                        unoptimized={(img as any).url.startsWith("/uploads/")}
+                      />
+                    ) : (
+                      <span className="text-2xl select-none">{(img as any).emoji}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Certifications Bar */}
             <div className="flex flex-wrap gap-3 justify-center pt-2">
@@ -658,6 +776,111 @@ export default function ProductPageClient({ product }: Props) {
         currentProductSlug={product.slug}
         currentProductName={product.name}
       />
+
+      {/* Lightbox / Modal */}
+      <AnimatePresence>
+        {isLightboxOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/95 backdrop-blur-md p-4"
+            onClick={() => setIsLightboxOpen(false)}
+          >
+            {/* Close Button */}
+            <button
+              onClick={() => setIsLightboxOpen(false)}
+              className="absolute top-6 right-6 h-12 w-12 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20 active:scale-95 transition-all cursor-pointer"
+              aria-label="Close image overlay"
+            >
+              <X className="h-6 w-6" />
+            </button>
+
+            {/* Previous Image Button */}
+            {displayImages.length > 1 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  prevImage();
+                }}
+                className="absolute left-4 md:left-8 h-14 w-14 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20 active:scale-95 transition-all cursor-pointer"
+                aria-label="Previous image"
+              >
+                <ChevronLeft className="h-8 w-8" />
+              </button>
+            )}
+
+            {/* Main Image Container */}
+            <div
+              className="relative max-w-[95vw] max-h-[75vh] aspect-square w-full md:w-[600px] flex items-center justify-center bg-transparent"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeImgIdx}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.22 }}
+                  className="w-full h-full relative"
+                >
+                  {"url" in displayImages[activeImgIdx] ? (
+                    <Image
+                      src={(displayImages[activeImgIdx] as any).url}
+                      alt={`${product.name} - ${(displayImages[activeImgIdx] as any).label}`}
+                      fill
+                      className="object-contain"
+                      unoptimized={(displayImages[activeImgIdx] as any).url.startsWith("/uploads/")}
+                    />
+                  ) : (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-white p-6">
+                      <span className="text-[120px] mb-4 select-none">
+                        {(displayImages[activeImgIdx] as any).emoji}
+                      </span>
+                      <span className="text-sm font-bold text-white/70 bg-white/10 px-4 py-2 rounded-full">
+                        {(displayImages[activeImgIdx] as any).title}
+                      </span>
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* Next Image Button */}
+            {displayImages.length > 1 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  nextImage();
+                }}
+                className="absolute right-4 md:right-8 h-14 w-14 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20 active:scale-95 transition-all cursor-pointer"
+                aria-label="Next image"
+              >
+                <ChevronRight className="h-8 w-8" />
+              </button>
+            )}
+
+            {/* Dots inside Lightbox */}
+            {displayImages.length > 1 && (
+              <div className="absolute bottom-8 flex gap-2">
+                {displayImages.map((_, idx) => (
+                  <button
+                    key={idx}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveImgIdx(idx);
+                    }}
+                    className={`h-2.5 rounded-full transition-all duration-300 ${
+                      activeImgIdx === idx ? "bg-white w-5" : "bg-white/30 hover:bg-white/60 w-2.5"
+                    }`}
+                    aria-label={`Go to slide ${idx + 1}`}
+                  />
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

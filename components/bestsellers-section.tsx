@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useProductStore } from "@/lib/store";
@@ -117,14 +118,26 @@ function EnhancedBestsellerCard({
             </div>
           )}
 
-          {/* Floating emoji */}
-          <motion.div
-            className="absolute inset-0 flex items-center justify-center"
-            animate={{ y: [0, -8, 0] }}
-            transition={{ duration: 4, repeat: Infinity, ease: "easeInOut", delay: rank * 0.4 }}
-          >
-            <span className="text-[80px] drop-shadow-lg select-none filter">{emoji}</span>
-          </motion.div>
+          {/* Product Image / Floating emoji fallback */}
+          {product.images?.[0] ? (
+            <Image
+              src={product.images[0]}
+              alt={product.name}
+              fill
+              className="object-cover group-hover:scale-[1.03] transition-transform duration-500"
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              unoptimized={product.images[0].startsWith("/uploads/")}
+              onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+            />
+          ) : (
+            <motion.div
+              className="absolute inset-0 flex items-center justify-center"
+              animate={{ y: [0, -8, 0] }}
+              transition={{ duration: 4, repeat: Infinity, ease: "easeInOut", delay: rank * 0.4 }}
+            >
+              <span className="text-[80px] drop-shadow-lg select-none filter">{emoji}</span>
+            </motion.div>
+          )}
 
           {/* Decorative circles */}
           <div className="absolute -bottom-10 -right-10 w-36 h-36 rounded-full bg-white/20 pointer-events-none" />

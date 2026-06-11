@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { Star, ShoppingBag, Check, MapPin, Zap, Heart, TrendingUp } from "lucide-react";
 import { Product } from "@/lib/data";
@@ -81,14 +82,26 @@ export function BestsellerCard({ product, rank, rankColor, discount, pricePer100
               </div>
             )}
 
-            {/* Emoji */}
-            <motion.div
-              className="absolute inset-0 flex items-center justify-center"
-              whileHover={{ scale: 1.1 }}
-              transition={{ duration: 0.3 }}
-            >
-              <span className="text-[72px] drop-shadow-md select-none">{emoji}</span>
-            </motion.div>
+            {/* Product Image / Emoji Fallback */}
+            {product.images?.[0] ? (
+              <Image
+                src={product.images[0]}
+                alt={product.name}
+                fill
+                className="object-cover group-hover:scale-105 transition-transform duration-500"
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                unoptimized={product.images[0].startsWith("/uploads/")}
+                onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+            ) : (
+              <motion.div
+                className="absolute inset-0 flex items-center justify-center"
+                whileHover={{ scale: 1.1 }}
+                transition={{ duration: 0.3 }}
+              >
+                <span className="text-[72px] drop-shadow-md select-none">{emoji}</span>
+              </motion.div>
+            )}
 
             {/* Subtle circles */}
             <div className="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-white/15 pointer-events-none" />
