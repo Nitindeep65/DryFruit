@@ -230,6 +230,7 @@ export function FrequentlyBoughtTogether({
                         src={product.images[0] || "/placeholder.jpg"}
                         alt={product.name}
                         fill
+                        unoptimized={product.images[0]?.startsWith("/uploads/")}
                         className="object-cover hover:scale-110 transition-transform"
                       />
                     </div>

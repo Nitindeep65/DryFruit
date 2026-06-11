@@ -247,7 +247,9 @@ export function CartDrawer() {
                           <Image
                             src={item.product.images[0]}
                             alt={item.product.name}
-                            width={72} height={72}
+                            width={72}
+                            height={72}
+                            unoptimized={item.product.images[0].startsWith("/uploads/")}
                             className="w-full h-full object-cover"
                             onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
                           />

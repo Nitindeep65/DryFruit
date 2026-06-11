@@ -229,6 +229,7 @@ export function PersonalizedRecommendations({
                         src={product.images[0] || "/placeholder.jpg"}
                         alt={product.name}
                         fill
+                        unoptimized={product.images[0]?.startsWith("/uploads/")}
                         className="object-cover group-hover:scale-110 transition-transform duration-500"
                       />
                       {discount > 0 && (
