@@ -6,21 +6,20 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, ChevronRight, LogOut, Menu, Search, ShoppingBag, User } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { DELIVERY, SHOP_GROUPS } from "@/lib/shop-facts";
+import type { ShopGroup } from "@/lib/groups-on-sale";
+import { DELIVERY } from "@/lib/shop-facts";
 import { useCart } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
 import { groupIcons } from "@/components/site/icons";
+import { ShopMenu } from "@/components/shop-menu";
 import { SearchPanel } from "@/components/site/search-panel";
 import { Container } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-const shopLinks = [
-  { href: "/shop", label: "Shop all" },
-  ...SHOP_GROUPS.map((group) => ({ href: `/shop?category=${group.category}`, label: group.label })),
-  { href: "/gifting", label: "Gifts" },
-];
+const gifts = { href: "/gifting", label: "Gifts" };
+const groupLinks = (groups: ShopGroup[]) => groups.map(({ category, label }) => ({ href: `/shop?category=${category}`, label }));
 
 const moreLinks = [
   { href: "/why-us", label: "Our story" },
@@ -45,8 +44,8 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-/** `greeting` is the line of a running festival, and its own dark colour if it has one. */
-export function Header({ greeting }: { greeting: { text: string; ground: string | null } | null }) {
+/** `greeting` is the line of a running festival, and its own dark colour if it has one. `groups` are those with something to buy. */
+export function Header({ greeting, groups }: { greeting: { text: string; ground: string | null } | null; groups: ShopGroup[] }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -85,15 +84,16 @@ export function Header({ greeting }: { greeting: { text: string; ground: string 
         <Container className="flex h-16 items-center gap-2 lg:h-[4.5rem]">
           <Link href="/" aria-label="ValleyNuts home" className="shrink-0 rounded-lg"><Logo /></Link>
 
-          <nav aria-label="Shop" className="ml-6 hidden min-w-0 flex-1 items-center xl:ml-10 lg:flex">
-            {[...shopLinks, ...moreLinks].map((link) => (
+          <nav aria-label="Shop" className="ml-5 hidden min-w-0 flex-1 items-center xl:ml-10 lg:flex">
+            <ShopMenu groups={groups} className={navLink} />
+            {[...groupLinks(groups), gifts, ...moreLinks].map((link) => (
               <NavLink key={link.href} {...link} pathname={pathname} />
             ))}
           </nav>
 
           <div className="ml-auto flex items-center">
-            <button type="button" className={iconButton} aria-label="Search" onClick={() => setSearchOpen(true)}>
-              <Search className="size-5" />
+            <button type="button" className={cn(iconButton, "xl:mr-2 xl:flex xl:w-48 xl:items-center xl:gap-2.5 xl:border xl:border-walnut/25 xl:px-3 xl:text-[0.9375rem] xl:text-muted-foreground xl:hover:border-walnut/60 xl:hover:bg-transparent")} aria-label="Search" onClick={() => setSearchOpen(true)}>
+              <Search className="size-5 xl:size-4.5" /><span aria-hidden="true" className="hidden xl:inline">Search the shop</span>
             </button>
             {user ? (
               <Link href="/account" className={cn(iconButton, "hidden lg:grid")} aria-label="Your account">
@@ -108,13 +108,14 @@ export function Header({ greeting }: { greeting: { text: string; ground: string 
             )}
             <button
               type="button"
+              data-cart
               className={iconButton}
               aria-label={pieces ? `Cart, ${pieces} ${pieces === 1 ? "item" : "items"}` : "Cart"}
               onClick={() => setIsOpen(true)}
             >
               <ShoppingBag className="size-5" />
               {pieces > 0 && (
-                <span className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-terracotta px-1 text-[0.6875rem] font-bold tabular-nums text-white">
+                <span key={pieces} className="pop absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-terracotta px-1 text-[0.6875rem] font-bold tabular-nums text-white">
                   {pieces > 99 ? "99+" : pieces}
                 </span>
               )}
@@ -126,7 +127,7 @@ export function Header({ greeting }: { greeting: { text: string; ground: string 
               </SheetTrigger>
               <SheetContent side="right" className="gap-0 overflow-y-auto overscroll-contain bg-background data-[side=right]:w-full data-[side=right]:sm:max-w-sm">
                 <div className="flex h-16 shrink-0 items-center px-4"><SheetTitle className="sr-only">Menu</SheetTitle><Logo /></div>
-                <MenuLinks title="Shop" links={shopLinks} withIcons />
+                <MenuLinks title="Shop" links={[{ href: "/shop", label: "Everything", picture: undefined }, ...groups.map(({ category, label, picture }) => ({ href: `/shop?category=${category}`, label, picture })), { ...gifts, picture: "/products/gift-box.jpg" }]} withPictures />
                 <MenuLinks title="About" links={moreLinks} />
                 <MenuLinks title="Help" links={helpLinks} />
                 <div className="mt-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -153,6 +154,10 @@ export function Header({ greeting }: { greeting: { text: string; ground: string 
   );
 }
 
+/** The line under a word grows from the left. It stays under the page that is open. */
+const navLink =
+  "relative flex h-11 items-center whitespace-nowrap rounded-lg px-2.5 text-[0.9375rem] font-medium text-walnut xl:px-3 after:absolute after:inset-x-2.5 after:bottom-1.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-terracotta after:transition-transform after:duration-250 after:ease-out hover:after:scale-x-100 aria-[current=page]:after:scale-x-100 xl:after:inset-x-3";
+
 function NavLink({ href, label, pathname }: { href: string; label: string; pathname: string }) {
   // The groups are filters of one page, so only whole pages are marked as current.
   const current = !href.includes("?") && (pathname === href || pathname.startsWith(`${href}/`));
@@ -160,33 +165,31 @@ function NavLink({ href, label, pathname }: { href: string; label: string; pathn
     <Link
       href={href}
       aria-current={current ? "page" : undefined}
-      className={cn(
-        "flex h-11 items-center whitespace-nowrap rounded-lg px-2.5 text-[0.9375rem] font-medium text-walnut underline-offset-8 decoration-2 decoration-terracotta hover:underline xl:px-3.5",
-        current && "underline"
-      )}
+      className={navLink}
     >
       {label}
     </Link>
   );
 }
 
-function MenuLinks({ title, links, withIcons }: { title: string; links: { href: string; label: string }[]; withIcons?: boolean }) {
+function MenuLinks({ title, links, withPictures }: { title: string; links: { href: string; label: string; picture?: string }[]; withPictures?: boolean }) {
   return (
     <nav aria-label={title} className="border-t border-border px-4 py-3">
       <p className="pb-1 pt-1 text-sm font-semibold text-muted-foreground">{title}</p>
       <ul>
-        {links.map(({ href, label }) => {
-          const Icon = groupIcons[href.split("category=")[1] ?? (href === "/gifting" ? "gift-boxes" : "")];
-          return (
-            <li key={href}>
-              <SheetClose nativeButton={false} render={<Link href={href} className="flex h-12 items-center gap-3 text-lg text-walnut" />}>
-                {withIcons && (Icon ? <Icon className="size-6 text-terracotta" /> : <ShoppingBag className="size-6 text-terracotta" strokeWidth={1.5} />)}
-                {label}
-                <ChevronRight className="ml-auto size-4 text-earth" />
-              </SheetClose>
-            </li>
-          );
-        })}
+        {links.map(({ href, label, picture }, index) => (
+          <li key={href} className={cn(withPictures && "rise")} style={{ animationDelay: `${60 + index * 45}ms` }}>
+            <SheetClose nativeButton={false} render={<Link href={href} className={cn("flex items-center gap-4 text-walnut", withPictures ? "h-17 font-heading text-[1.375rem]" : "h-12 text-lg")} />}>
+              {withPictures && (
+                <span className="relative grid size-13 shrink-0 place-items-center overflow-hidden rounded-lg bg-sand">
+                  {picture ? <Image src={picture} alt="" fill sizes="52px" className="object-cover" /> : <ShoppingBag className="size-6 text-terracotta" strokeWidth={1.5} />}
+                </span>
+              )}
+              {label}
+              <ChevronRight className="ml-auto size-4 text-earth" />
+            </SheetClose>
+          </li>
+        ))}
       </ul>
     </nav>
   );
@@ -207,7 +210,7 @@ export function PhoneBar() {
   }, [hidden]);
 
   if (hidden) return null;
-  const style = "flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground aria-[current=page]:text-terracotta";
+  const style = "relative flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors duration-200 before:absolute before:-top-px before:h-0.5 before:w-10 before:scale-x-0 before:bg-terracotta before:transition-transform before:duration-250 active:text-walnut aria-[current=page]:text-terracotta aria-[current=page]:before:scale-x-100";
   const Gift = groupIcons["gift-boxes"];
   const at = (href: string) => (pathname === href ? "page" as const : undefined);
   return (
@@ -216,9 +219,9 @@ export function PhoneBar() {
       <Link href="/shop" className={style} aria-current={at("/shop")}><Search className="size-5" /> Shop</Link>
       <Link href="/gifting" className={style} aria-current={at("/gifting")}><Gift className="size-5" /> Gifts</Link>
       <button type="button" className={style} onClick={() => setIsOpen(true)}>
-        <span className="relative">
+        <span data-cart className="relative">
           <ShoppingBag className="size-5" />
-          {pieces > 0 && <span className="absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terracotta px-1 text-[0.6875rem] font-bold leading-none text-white">{pieces > 99 ? "99+" : pieces}</span>}
+          {pieces > 0 && <span key={pieces} className="pop absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terracotta px-1 text-[0.6875rem] font-bold leading-none text-white">{pieces > 99 ? "99+" : pieces}</span>}
         </span>
         Cart
       </button>

@@ -15,7 +15,7 @@ The tokens are in `app/globals.css`. Use them instead of new hex values. Measure
 | Token | Contrast | Use for |
 | --- | --- | --- |
 | `walnut` | 13.8 | headings, body text, chosen options |
-| `deodar` | 13.4 | the one dark band of a page, with `cream` text |
+| `deodar` | 13.4 | the one dark band of a page, with `cream` text (the landing page has more, see below) |
 | `terracotta-dark` | 7.9 | hover of the main button |
 | `muted-foreground` | 6.5 | secondary text |
 | `sage` | 6.0 | success, always with a word or icon |
@@ -40,7 +40,7 @@ The tokens are in `app/globals.css`. Use them instead of new hex values. Measure
 - Page width and air come from `Container` and `Section` in `components/site/section.tsx`.
 - One khatamband strip (`khatamband`) per page at most besides the footer, never behind text.
 - Product pictures are our own drawings of a bowl on sand, in `/public/products`. They are illustrations, and the footer says so. Photos uploaded by the owner win over them.
-- The picture at the top of the home page has a dot on each bowl that opens the product (`HeroPicture`). The heaps under "What does a handful cost?" (`Handful`) have price tags. The places of both are in `lib/scenes.ts`: when a picture changes, measure them again.
+- The picture at the top of the home page has a dot on each bowl that opens the product (`HeroPicture`). The places are in `lib/scenes.ts`: when a picture changes, measure them again. "What does a handful cost?" (`Handful`) shows a close-up for each food; a food without a true picture of 30 g is left out.
 - A picture that shows an amount shows the true one. The heaps are 30 g each, counted.
 - Icons: lucide, 1.5 to 1.75 stroke, plus the food icons in `components/site/icons.tsx`. No emoji.
 
@@ -51,6 +51,17 @@ The tokens are in `app/globals.css`. Use them instead of new hex values. Measure
 Nothing is drawn by the browser itself. Use `SelectField`, `DateField`, `Checkbox`, `NumberField` and `ConfirmDialog` from `components/ui/` instead of `<select>`, `<input type="date">`, `<input type="checkbox">`, number arrows, `alert()` and `confirm()`.
 
 Buttons are `Button` or, for links, `buttonVariants`: `variant="cta"` for the one main action, `quiet` for the second, `light` on dark bands, with `size="xl"` or `"touch"`. `components/ui/*` wrap Base UI, so there is no `asChild`: pass `render={<Link />}` with `nativeButton={false}`.
+
+## The landing page
+
+It is the one page that may show off: an evening at a Kashmiri table, from the window arch at the top to the lanterns at the end. The owner asked for the best effects here, so these go beyond the rules for other pages. Its own movement is in `components/home/home.module.css` and `journey.module.css`; do not copy it to pages where people buy.
+
+- **One idea per part**: the wall with the arch opens (`HeroPicture`), line icons draw themselves (`Promises`), the next picture is drawn over the last (`Moments`), prices roll (`Handful`), the lid slides off (`BoxBuilder`), the landscape travels (`Journey`), the lanterns are lit (`Evening`), the name comes up behind the hills (`Footer`). Take one away before adding another.
+- **Words first.** The headline and its buttons are readable and work from the first moment. The wall lies behind them and is gone after 1.4 s.
+- **The scroll belongs to the visitor.** Effects follow the page's own scrolling. Nothing changes its speed, and only the journey stays in place for a while: about two screens with three places, three with eight.
+- **Only `transform`, `translate`, `scale`, `opacity` and `clip-path` move**, so it stays smooth on cheap phones. No library for it: `animation-timeline: view()`, and a small script for the journey. An ancestor with `overflow-hidden` breaks `view()`; use `overflow-clip`.
+- **Without it everything is finished**: under "reduce motion", in browsers without `animation-timeline`, and on low screens, where the journey moves by tapping a sign.
+- **It shows what is sold.** Groups, bowls, heaps, places and answers come from the products, so the page is whole with four products or with twenty. Look at it with both.
 
 ## Decisions on a page
 

@@ -9,6 +9,7 @@ This folder is your plan for the first month without paid adverts. Claude writes
 | [reels.md](reels.md) | Five films with your phone |
 | [weekly-numbers.md](weekly-numbers.md) | 20 minutes every Sunday |
 | [blog-plan.md](blog-plan.md) | Articles, for the months after this one |
+| [get-listed.md](get-listed.md) | Google, Bing, ChatGPT and Google Shopping: what only you can do, once |
 
 ## Do these three first
 

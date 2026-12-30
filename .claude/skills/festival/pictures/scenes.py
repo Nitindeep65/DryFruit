@@ -348,13 +348,15 @@ elif WIDE=="fruits":
     camera((0,-40,29),(0,.6,1.2),lens=52,f=4.5,focus=(0,-3,3),w=size,h=int(size*.5))
 elif WIDE=="close":
     # one handful, about 30 g, seen from close by
-    it=what.split("-")[1]; n0=dict(almond=26,kernel=13,cashew=16,apricot=4,date=3,cherry=22)[it]
+    it=what.split("-")[1]
+    # Cashews W320 weigh 1.42 g each, W240 1.89 g. The length goes with the third root of the weight.
+    small=what.endswith("-320"); n0=21 if small else dict(almond=26,kernel=13,cashew=16,apricot=4,date=3,cherry=22)[it]
     area((-24,12,20),(0,0,0),9,9500,"#FFEBD2"); area((18,-14,26),(0,0,0),22,1900,"#F4F1EC"); area((10,18,16),(0,0,1),9,1500,"#FFD9AE")
     w0=bpy.data.worlds.new("w"); scene.world=w0; w0.use_nodes=True; bg=w0.node_tree.nodes["Background"]; bg.inputs[0].default_value=rgb("#EFE6DA"); bg.inputs[1].default_value=.30
     boards("#2C180C","#6B4226",9.4)
     big=it in ("apricot","date"); R0=3.6 if big else 4.1
     r=lathe([(R0,0),(R0,14),(R0+.2,14),(R0+.2,0)],"bowl",plain("#FFFFFF"),48)
-    pour([(it,n0,0,0,1.1,1)],loose=0,bowls=((0,0,R0+.8),),frames=130); bpy.data.objects.remove(r)
+    pour([(it,n0,0,0,1.1,.91 if small else 1)],loose=0,bowls=((0,0,R0+.8),),frames=130); bpy.data.objects.remove(r)
     b0=bpy.data.materials["board"].node_tree.nodes["Principled BSDF"]; b0.inputs["Roughness"].default_value=.72; b0.inputs["Specular IOR Level"].default_value=.2
     camera((-3,-27,23),(0,-.2,.5),lens=138 if big else 122,f=6,focus=(0,-1.2,1))
 elif WIDE=="holi":

@@ -123,6 +123,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
       <>
         <p>We collect and use your personal data (name, phone, email, address and your orders) to fulfil orders and to improve your experience. We do not sell your data to third parties.</p>
         <p>Some companies receive the details they need for their part: Razorpay for online payments, Google for signing in, the courier for the delivery, and the companies that run our website and its database.</p>
+        <p>If you tick “Remember this address on this device” at checkout, your name, address, email and phone number are also kept in your browser, so that the next order needs no typing. Signing out deletes them there, and so does “Remove this address” in the settings of your account.</p>
         <p>We also record what is added to carts. We count visits and record which products you look at only after you choose “Accept All” in the cookie notice.</p>
         <p>By using the Website, you consent to this collection of data. For questions about your data, write to {email}.</p>
       </>

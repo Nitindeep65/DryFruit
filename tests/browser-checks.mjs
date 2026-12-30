@@ -12,8 +12,8 @@ export async function runBrowserChecks({ base, services }) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
 
   /** Runs one visitor's steps in a clean browser. Errors on the page count as a failure. */
-  async function visitor(name, viewport, steps) {
-    const context = await browser.newContext({ viewport });
+  async function visitor(name, viewport, steps, options) {
+    const context = await browser.newContext({ viewport, ...options });
     context.setDefaultTimeout(12_000);
     const page = await context.newPage();
     const errors = [];
@@ -49,14 +49,12 @@ export async function runBrowserChecks({ base, services }) {
     );
   }
 
-  /** From the empty address form to the last step of checkout. */
+  /** Fills in the address. Everything is on one page, so the next press can be the one that pays. */
   async function fillCheckout(page) {
     await page.goto(`${base}/checkout`);
     const fields = {
-      Rahul: "Alice",
-      Sharma: "A",
-      "rahul@email.com": ALICE.email,
-      "+91 98765 43210": "9876500001",
+      "Rahul Sharma": "Alice A",
+      "98765 43210": "9876500001",
       "House no., Street, Area": "12 Test Road",
       Mumbai: "Pune",
       400001: "411001",
@@ -66,8 +64,6 @@ export async function runBrowserChecks({ base, services }) {
     }
     await page.getByRole("combobox", { name: "State" }).click();
     await page.getByRole("option", { name: "Maharashtra" }).click();
-    await page.getByRole("button", { name: /continue to payment/i }).click();
-    await page.getByRole("button", { name: /review/i }).last().click();
     await payButton(page).waitFor();
   }
   const cartItems = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("cart-storage")).state.items);
@@ -150,13 +146,15 @@ export async function runBrowserChecks({ base, services }) {
     const number = receipt.match(/VN-[2-9A-Z]{10}/)[0];
     check("the receipt shows the coupon and the address", receipt.includes("DISCOUNT (VALLEY10)") && /12 test road/i.test(receipt), receipt);
     const { order } = await (await fetch(`${base}/api/orders/track?orderNumber=${number}`)).json();
+    const kept = await page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith("valleynuts-address")));
+    check("an address is not remembered unless it was asked for", kept.length === 0, kept);
     check("the order is paid at the right price", order.paymentStatus === "completed" && order.total === total * 100, order);
 
     // The next person on the same computer, without leaving the page.
     await page.getByRole("button", { name: "Essential Only" }).click(); // the cookie banner covers the end of the page
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.getByText("Sign in to checkout").waitFor();
-    await page.getByRole("button", { name: "Sign in to continue" }).click();
+    await page.getByRole("button", { name: "Continue with Google" }).click();
     await page.getByText("Your cart is empty").waitFor();
     const nextPerson = await page.locator("body").innerText();
     check("the next person to sign in does not see the last receipt", !nextPerson.includes(number) && !/12 test road/i.test(nextPerson));
@@ -195,9 +193,7 @@ export async function runBrowserChecks({ base, services }) {
     await fillCheckout(page);
   }
   async function chooseCash(page) {
-    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByText("Cash on Delivery (COD)").click();
-    await page.getByRole("button", { name: /review/i }).last().click();
     await page.getByRole("button", { name: /place cod/i }).waitFor();
   }
   const statusOf = async (number) => (await (await fetch(`${base}/api/orders/track?orderNumber=${number}`)).json()).order.orderStatus;
@@ -345,10 +341,7 @@ export async function runBrowserChecks({ base, services }) {
     services.settle(razorpay.payments.at(-1), "failed");
     await page.getByRole("button", { name: "Check my payment" }).click();
     await payButton(page).waitFor();
-    await page.getByRole("button", { name: "Edit" }).first().click();
     await page.getByPlaceholder("House no., Street, Area").fill("13 Test Road");
-    await page.getByRole("button", { name: /continue to payment/i }).click();
-    await page.getByRole("button", { name: /review/i }).last().click();
     razorpay.plan = ["closes"];
     await payButton(page).click();
     await page.getByText("You closed the payment window before paying.").waitFor();
@@ -413,6 +406,99 @@ export async function runBrowserChecks({ base, services }) {
     await payButton(page).click();
     await receipt(page);
     check("an unpaid order that the shop deleted does not block the customer", orders.length === 4 && razorpay.payments.length === 1, orders);
+  });
+
+  /** From a product to an order: twice, because the second time must need no typing. */
+  const quick = visitor("quick checkout", PHONE, async (page, context) => {
+    await signIn(context);
+    const orders = countOrders(page);
+    const walnuts = products.find(({ slug }) => slug === "kashmiri-walnuts");
+    const buyNow = async (address) => {
+      await page.goto(`${base}${address}`);
+      await page.getByRole("button", { name: /^Buy now/ }).first().click();
+      await page.waitForURL(/\/checkout$/);
+      await payButton(page).waitFor();
+    };
+    await buyNow("/product/kashmiri-walnuts?pack=500g");
+    let cart = await cartItems(page);
+    check("Buy now opens the checkout with the pack that the link names", cart.length === 1 && cart[0].variant.weight === 500 && cart[0].quantity === 1, cart);
+    await buyNow("/product/kashmiri-walnuts?pack=500g");
+    cart = await cartItems(page);
+    check("a second press on Buy now does not double the order", cart.length === 1 && cart[0].quantity === 1, cart);
+
+    // The admin's changes give packs new ids. A cart from before must not get the same pack twice.
+    await saveCart(page, cart.map((line) => ({ ...line, quantity: 3, product: { ...line.product, id: "product-old" }, variant: { ...line.variant, id: "variant-old" } })));
+    await page.goto(`${base}/product/kashmiri-walnuts?pack=500g`);
+    const three = new RegExp(`^Buy now · ₹${((walnuts.variants.find(({ weight }) => weight === 500).price / 100) * 3).toLocaleString("en-IN")}$`);
+    await page.getByRole("button", { name: three }).waitFor();
+    await page.getByRole("button", { name: three }).click();
+    await payButton(page).waitFor();
+    cart = await cartItems(page);
+    check("Buy now names the price of what is in the cart already, and adds nothing to it", cart.length === 1 && cart[0].quantity === 3, cart);
+    await saveCart(page, [{ ...cart[0], quantity: 1 }]);
+    await page.goto(`${base}/checkout`);
+    await payButton(page).waitFor();
+
+    const button = await payButton(page).boundingBox();
+    check("the button that pays is in sight without scrolling", button.y + button.height <= PHONE.height, button);
+    await page.getByPlaceholder("98765 43210").fill("098765-00001");
+    await page.getByPlaceholder("400001", { exact: true }).fill("411001");
+    await page.getByPlaceholder("House no., Street, Area").fill("12 Test Road");
+    await page.getByText("Remember this address on this device").click();
+    await chooseCash(page);
+    await payButton(page).click();
+    await receipt(page);
+    const { orders: mine } = await (await context.request.get(`${base}/api/orders/user`, { headers: { Authorization: `Bearer ${await services.token(ALICE)}` } })).json();
+    const first = mine.find(({ orderNumber }) => orderNumber === orders[0]);
+    check("four fields are enough: the name comes from the account, city and state from the PIN code", first?.shippingAddress.city === "Pune" && first.shippingAddress.state === "Maharashtra", first);
+
+    await buyNow("/product/kashmiri-walnuts");
+    check("the next time the address is there, and nothing has to be typed", (await page.getByText("12 Test Road").isVisible()) && (await page.getByPlaceholder("House no., Street, Area").count()) === 0);
+    await chooseCash(page);
+    await payButton(page).click();
+    await receipt(page);
+    check("and the order goes through", orders.length === 2, orders);
+
+    await saveCart(page, [cartLine(walnuts, walnuts.variants[0], { price: walnuts.variants[0].price / 100, quantity: 2 })]);
+    const bar = page.getByRole("region", { name: "Your order so far" });
+    await page.goto(`${base}/shop`);
+    await bar.waitFor();
+    check("the shop shows what is in the cart", /2 items/.test(await bar.innerText()), await bar.innerText());
+
+    await bar.getByRole("button").click();
+    const drawer = page.getByRole("dialog");
+    await drawer.getByText("Have a coupon code?").click();
+    await drawer.getByPlaceholder("Enter coupon code").fill("save50");
+    await drawer.getByPlaceholder("Enter coupon code").press("Enter");
+    await drawer.getByText("Discount (SAVE50)").waitFor();
+    await drawer.getByRole("button", { name: "Close the cart" }).click();
+    await bar.getByRole("link", { name: "Checkout" }).click();
+    await payButton(page).waitFor();
+    check("a coupon from the cart comes along to the checkout", await page.getByText("Discount (SAVE50)").isVisible());
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`${base}/shop`);
+    const boxes = await Promise.all([bar, page.getByRole("region", { name: "Cookies" })].map(async (part) => {
+      await part.waitFor();
+      await part.evaluate((element) => Promise.all(element.getAnimations().map(({ finished }) => finished)));
+      return part.boundingBox();
+    }));
+    check("the cookie notice does not cover the cart bar", boxes[1].y + boxes[1].height <= boxes[0].y, boxes);
+    await page.setViewportSize(PHONE);
+    await page.goto(base);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    check("the home page has no such bar", (await bar.count()) === 0);
+    await page.goto(`${base}/blog`);
+    await bar.getByRole("link", { name: "Checkout" }).click();
+    await page.waitForURL(/\/checkout$/);
+    await page.getByRole("button", { name: "Change the delivery address" }).click();
+    check("a remembered address can be changed", (await page.getByPlaceholder("House no., Street, Area").inputValue()) === "12 Test Road");
+
+    const remembered = () => page.evaluate(() => Object.keys(localStorage).filter((name) => name.startsWith("valleynuts-address")).length);
+    const before = await remembered();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByText("Sign in to checkout").waitFor();
+    check("signing out removes the address from the device", before === 1 && (await remembered()) === 0);
   });
 
   const soldOut = visitor("product sells out", PHONE, async (page, context) => {
@@ -494,7 +580,7 @@ export async function runBrowserChecks({ base, services }) {
     await page.goto(`${base}/shop?category=dried-fruits`);
     await card(other).waitFor();
     const openNuts = async () => {
-      await page.locator('footer a[href="/shop?category=nuts"]').first().click();
+      await page.locator('header a[href="/shop?category=nuts"]:visible').first().click();
       await page.waitForURL(/category=nuts/);
       await card(other).waitFor({ state: "detached" });
     };
@@ -508,7 +594,7 @@ export async function runBrowserChecks({ base, services }) {
     // A slow phone handles both presses at once.
     await page.evaluate(() => {
       [...document.querySelectorAll("button")].find((button) => /^All/.test(button.innerText)).click();
-      document.querySelector('footer a[href="/shop?category=dried-fruits"]').click();
+      document.querySelector('header a[href="/shop?category=dried-fruits"]').click();
     });
     await card(first).waitFor({ state: "detached" });
     check("a link pressed right after a filter wins", await card(other).isVisible());
@@ -536,8 +622,9 @@ export async function runBrowserChecks({ base, services }) {
     await page.goto(`${base}/checkout`);
     const state = page.getByRole("combobox", { name: "State", exact: true });
     const chosen = page.locator("input[name=state]");
-    await page.getByRole("button", { name: /continue to payment/i }).click();
+    await payButton(page).click();
     await page.getByText("Choose your state").waitFor();
+    check("a wrong form is not sent, and the first wrong field has the focus", await page.evaluate(() => document.activeElement?.id === "checkout-phone"));
     check("a missing state is shown on its field", (await state.getAttribute("aria-invalid")) === "true" && (await state.getAttribute("aria-describedby")) === "checkout-state-error");
 
     await state.focus();
@@ -717,12 +804,39 @@ export async function runBrowserChecks({ base, services }) {
     const pin = page.getByPlaceholder("400001", { exact: true });
     const state = page.locator('input[name="state"]');
     await pin.fill("560001");
+    const city = page.getByPlaceholder("Mumbai", { exact: true });
     check("the PIN code fills in the state", (await state.inputValue()) === "Karnataka", await state.inputValue());
+    check("and the city, for a large one", (await city.inputValue()) === "Bengaluru", await city.inputValue());
+    const typePin = async (digits) => {
+      await pin.focus();
+      for (let i = 0; i < 6; i++) await page.keyboard.press("Backspace");
+      await page.keyboard.type(digits);
+    };
+    await typePin("400001");
+    check("a PIN code that is corrected by typing changes both", (await city.inputValue()) === "Mumbai" && (await state.inputValue()) === "Maharashtra", await city.inputValue());
+    await typePin("415612");
+    check("and takes back a city that no longer fits", (await city.inputValue()) === "" && (await state.inputValue()) === "Maharashtra", await city.inputValue());
+    await typePin("560001");
+    await city.fill("Mysuru");
     await page.getByRole("combobox", { name: "State" }).click();
     await page.getByRole("option", { name: "Kerala" }).click();
     await pin.fill("411001");
     check("a state chosen by hand stays", (await state.inputValue()) === "Kerala", await state.inputValue());
+    check("and so does a city", (await city.inputValue()) === "Mysuru", await city.inputValue());
     check("nothing leads away while paying but the way back", (await page.getByRole("button", { name: "Search" }).count()) === 0 && (await page.getByRole("link", { name: "Back to the shop" }).isVisible()));
+
+    await page.goto(`${base}/product/kashmiri-walnuts?pack=1kg`);
+    const packs = page.getByRole("group", { name: "Pack size" });
+    const chosenPack = () => packs.locator("input:checked").evaluate((input) => input.closest("label").innerText);
+    await packs.getByRole("radio", { name: /^1 kg/, checked: true }).waitFor();
+    const other = page.locator('main a[href^="/product/"]:not([href*="walnuts"])').first();
+    const otherAddress = await other.getAttribute("href");
+    await other.click();
+    await page.waitForURL(`${base}${otherAddress}`);
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    const opened = await chosenPack();
+    await page.getByRole("button", { name: "One more" }).first().click();
+    check("the pack named in a link does not follow to the next product", !/^1 kg/.test(opened) && (await chosenPack()) === opened, [opened, await chosenPack()]);
 
     await page.goto(`${base}/product/kashmiri-walnuts`);
     await page.getByRole("button", { name: "Show picture 2 of 2" }).click();
@@ -730,7 +844,95 @@ export async function runBrowserChecks({ base, services }) {
     check("a product has a second picture and ways to use it", await page.getByRole("heading", { name: "Ways to use it" }).isVisible());
   });
 
-  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, soldOut, browses, usesControls, landing, admin]);
+  const wideLanding = visitor("landing page on a wide screen", DESKTOP, async (page) => {
+    await page.addInitScript(() => localStorage.setItem("df_cookie_consent", "essential")); // the notice would lie over the signs
+    await page.goto(base);
+    await page.waitForFunction(() => document.querySelector("header [aria-controls=shop-menu]"));
+    const panel = page.locator("#shop-menu");
+    const more = page.getByRole("button", { name: "What is in the shop" });
+    await page.locator('header nav a[href="/shop"]').first().hover();
+    await panel.getByRole("link", { name: /Kashmiri Walnuts/ }).waitFor();
+    check("the shop menu shows groups and products", await panel.getByRole("link", { name: /^Nuts/ }).isVisible());
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    await page.mouse.move(640, 700);
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await panel.getByRole("link", { name: /^Nuts/ }).waitFor();
+    await page.keyboard.press("Tab");
+    check("the keyboard opens the menu and goes into it", await page.evaluate(() => !!document.activeElement.closest("#shop-menu")));
+    await page.keyboard.press("Escape");
+    check("Escape closes it and gives the focus back", (await more.getAttribute("aria-expanded")) === "false" && (await more.evaluate((button) => button === document.activeElement)));
+
+    // The words lie over the picture on wide screens. They must not keep the mouse from the bowls.
+    await page.getByRole("button", { name: "Kashmiri Mamra Almonds", exact: true }).first().click();
+    const bowl = page.getByRole("dialog", { name: "Kashmiri Mamra Almonds" });
+    await bowl.waitFor();
+    check("a mouse can open a bowl in the picture", true);
+    await page.keyboard.press("Escape");
+
+    // The journey: the scene stays on the screen while the page scrolls, and stops at every place.
+    const scene = page.locator("#origins");
+    const go = (part) => page.evaluate((part) => {
+      const section = document.querySelector("#origins"), stage = section.querySelector("[style*='--cam']");
+      window.scrollTo({ top: section.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stage).top) + part * (section.offsetHeight - stage.offsetHeight), behavior: "instant" });
+      return new Promise((done) => setTimeout(() => done(Math.round(stage.getBoundingClientRect().top)), 250));
+    }, part);
+    const tops = [await go(0)];
+    const first = await scene.getByRole("tab", { selected: true }).innerText();
+    tops.push(await go(0.5), await go(1));
+    const last = await scene.getByRole("tab", { selected: true }).innerText();
+    check("scrolling travels from the valley to the last place", new Set(tops).size === 1 && /Kashmir|Budgam/.test(first) && first !== last, [tops, first, last]);
+    await go(0);
+    await scene.getByRole("tab").nth(1).click();
+    await page.waitForFunction(() => document.querySelectorAll("#origins [role=tab]")[1].getAttribute("aria-selected") === "true");
+    await page.waitForTimeout(900);
+    const sign = await scene.getByRole("tab").nth(1).boundingBox();
+    check("a tap on a sign travels there", Math.abs(sign.x + sign.width / 2 - DESKTOP.width / 2) < 40, sign);
+    check("and shows what grows there", await scene.getByRole("tabpanel").getByRole("link").isVisible());
+    // The browser gives the focus back to the last sign when someone returns from another tab.
+    await go(1);
+    const left = await page.evaluate(() => { const sign = document.activeElement; sign.blur(); const y = scrollY; sign.focus({ preventScroll: true }); return y; });
+    await page.waitForTimeout(500);
+    check("coming back to the tab does not move the page", Math.abs((await page.evaluate(() => scrollY)) - left) < 3 && left > 0);
+  });
+
+  const nextPerson = visitor("two people on one phone", PHONE, async (page, context) => {
+    await signIn(context);
+    await page.addInitScript(() => localStorage.setItem("df_cookie_consent", "essential"));
+    const [bought] = products;
+    const row = { id: bought.id, slug: bought.slug, name: bought.name, category: bought.category, variant_id: 1, price: 40000, weight: 250, weight_unit: "g" };
+    let asked = 0;
+    // The first person has earlier orders. For the next one the list cannot be read.
+    await page.route(/\/api\/recommendations\?type=reorder/, (route) => (++asked === 1 ? route.fulfill({ json: { recommendations: [row] } }) : route.fulfill({ status: 500, json: {} })));
+    await page.goto(base);
+    const again = page.getByRole("heading", { name: "Buy again" });
+    await again.waitFor();
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await again.waitFor({ state: "detached" });
+    const answer = page.waitForResponse(/\/api\/recommendations\?type=reorder/);
+    await page.getByRole("button", { name: "Sign in" }).last().click();
+    await answer;
+    await page.waitForTimeout(300);
+    check("the next person never sees what the last one bought", asked === 2 && (await again.count()) === 0, asked);
+  });
+
+  const calmLanding = visitor("landing page with less movement", PHONE, async (page) => {
+    await page.goto(base);
+    const scene = page.locator("#origins");
+    const hidden = await page.evaluate(() => [...document.querySelectorAll("h1, h2, main a, main button")].filter((el) => el.checkVisibility() && !el.checkVisibility({ opacityProperty: true })).length);
+    check("nothing waits for a movement", hidden === 0 && (await page.getByRole("heading", { level: 1 }).isVisible()), hidden);
+    check("the journey does not hold the page", await scene.evaluate((section) => section.offsetHeight < innerHeight * 1.2));
+    const sign = scene.getByRole("tab").nth(1);
+    await scene.getByRole("tab").first().focus();
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => document.querySelectorAll("#origins [role=tab]")[1].getAttribute("aria-selected") === "true");
+    const place = await sign.boundingBox();
+    check("a sign still moves the scene, with the keyboard too", Math.abs(place.x + place.width / 2 - PHONE.width / 2) < 20, place);
+  }, { reducedMotion: "reduce" });
+
+  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin]);
 
   // After the others, because it changes the home page for everybody.
   await visitor("festivals", PHONE, async (page, context) => {

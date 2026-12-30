@@ -10,6 +10,7 @@ const OLD_PICTURE = /images\.unsplash\.com|^\/(walnut|almond|cashew|dates)\.webp
 const PICTURES: [word: RegExp, files: string[]][] = [
   [/almond/, ["almonds", "almonds-handful"]],
   [/walnut/, ["walnuts", "walnuts-handful"]],
+  [/cashew.*w320/, ["cashews", "cashews-w320-handful"]],
   [/cashew/, ["cashews", "cashews-handful"]],
   [/apricot/, ["apricots", "apricots-handful"]],
   [/date/, ["dates", "dates-handful"]],

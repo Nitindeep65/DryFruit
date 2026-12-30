@@ -3,11 +3,15 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { findPost, headingId, type Block } from "@/lib/blog";
 import type { Product } from "@/lib/data";
+import { findSameProduct } from "@/lib/same-product";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 
-/** Turns [words](address) into links and **words** into bold. All other signs stay text. */
-export function RichText({ text }: { text: string }) {
+/**
+ * Turns [words](address) into links and **words** into bold. All other signs stay text. A link to a
+ * product goes to the address that the shop uses today, and stays plain text if it is not sold.
+ */
+export function RichText({ text, products }: { text: string; products: Product[] }) {
   return text.split(/(\[[^\]]+\]\([^)\s]+\)|\*\*[^*]+\*\*)/).map((part, index) => {
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
     const style = "font-medium text-terracotta underline underline-offset-4 hover:text-terracotta-dark";
@@ -15,6 +19,10 @@ export function RichText({ text }: { text: string }) {
       // An article that is still a draft has no page on the live site, so its name stays plain text.
       const article = /^\/blog\/([^#?/]+)/.exec(link[2]);
       if (article && !findPost(article[1])) return <Fragment key={index}>{link[1]}</Fragment>;
+      const sold = /^\/product\/([^#?/]+)$/.exec(link[2]);
+      const product = sold && findSameProduct(products, sold[1]);
+      if (sold && !product) return <Fragment key={index}>{link[1]}</Fragment>;
+      if (product) return <Link key={index} href={`/product/${product.slug}`} className={style}>{link[1]}</Link>;
       return link[2].startsWith("/") || link[2].startsWith("#") ? (
         <Link key={index} href={link[2]} className={style}>{link[1]}</Link>
       ) : (
@@ -44,12 +52,12 @@ function BlockView({ block, products }: { block: Block; products: Product[] }) {
     case "h3":
       return <h3 id={headingId(block.text)} className="scroll-mt-24 pt-2 text-xl font-semibold leading-snug text-walnut">{block.text}</h3>;
     case "p":
-      return <p><RichText text={block.text} /></p>;
+      return <p><RichText text={block.text} products={products} /></p>;
     case "list": {
       const List = block.ordered ? "ol" : "ul";
       return (
         <List className={`${block.ordered ? "list-decimal" : "list-disc"} space-y-2 pl-6 marker:text-terracotta`}>
-          {block.items.map((item) => <li key={item} className="pl-1"><RichText text={item} /></li>)}
+          {block.items.map((item) => <li key={item} className="pl-1"><RichText text={item} products={products} /></li>)}
         </List>
       );
     }
@@ -65,8 +73,8 @@ function BlockView({ block, products }: { block: Block; products: Product[] }) {
                   <tr key={row.join("|")} className="border-b border-border last:border-0">
                     {row.map((cell, column) =>
                       column === 0
-                        ? <th key={column} scope="row" className={cn("px-3 py-3 align-top font-semibold text-walnut sm:px-4", firstColumn)}><RichText text={cell} /></th>
-                        : <td key={column} className="px-3 py-3 align-top sm:px-4"><RichText text={cell} /></td>
+                        ? <th key={column} scope="row" className={cn("px-3 py-3 align-top font-semibold text-walnut sm:px-4", firstColumn)}><RichText text={cell} products={products} /></th>
+                        : <td key={column} className="px-3 py-3 align-top sm:px-4"><RichText text={cell} products={products} /></td>
                     )}
                   </tr>
                 ))}
@@ -80,7 +88,7 @@ function BlockView({ block, products }: { block: Block; products: Product[] }) {
       return (
         <aside className="rounded-xl bg-sand p-4 sm:p-5">
           <p className="font-semibold text-walnut">{block.title}</p>
-          <p className="mt-1 text-base leading-relaxed"><RichText text={block.text} /></p>
+          <p className="mt-1 text-base leading-relaxed"><RichText text={block.text} products={products} /></p>
         </aside>
       );
     case "picture":
@@ -91,7 +99,7 @@ function BlockView({ block, products }: { block: Block; products: Product[] }) {
         </figure>
       );
     case "products": {
-      const shown = block.slugs.flatMap((slug) => products.find((product) => product.slug === slug) ?? []);
+      const shown = block.slugs.flatMap((slug) => findSameProduct(products, slug) ?? []);
       if (shown.length === 0) return null;
       return (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-8 py-2 sm:grid-cols-3">

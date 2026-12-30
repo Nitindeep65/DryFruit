@@ -1,4 +1,5 @@
 import type { Product } from "./data";
+import { findKind, isSameKind } from "./same-product";
 
 const [walnuts, almonds, cherries, cashews, dates, apricots, honey] = [
   "kashmiri-walnuts", "kashmiri-mamra-almonds", "kashmiri-dried-shahi-cherries", "premium-cashew-nuts", "kashmiri-mazafati-dates", "kashmiri-dried-apricots", "kashmiri-wild-mountain-honey",
@@ -73,12 +74,12 @@ export const MOMENTS: Moment[] = [
 export function momentsWith(products: Product[]) {
   return MOMENTS.map((moment) => ({
     ...moment,
-    products: moment.uses.flatMap(([slug]) => products.find((product) => product.slug === slug && product.variants.some((pack) => pack.inStock)) ?? []).slice(0, 3),
+    products: moment.uses.flatMap(([slug]) => findKind(products.filter(({ variants }) => variants.some((pack) => pack.inStock)), slug) ?? []).slice(0, 3),
   })).filter((moment) => moment.products.length > 0);
 }
 
 /** What one product is good for, with its own tip. */
 export const usesOf = (slug: string) => MOMENTS.flatMap(({ uses, ...moment }) => {
-  const use = uses.find(([other]) => other === slug);
+  const use = uses.find(([other]) => isSameKind(other, slug));
   return use ? [{ ...moment, tip: use[1] }] : [];
 }).slice(0, 3);

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { Product } from "@/lib/data";
 import { packSize, percentOff, pricePer100g, rupees } from "@/lib/format";
+import { flyToCart } from "@/lib/fly-to-cart";
 import { useCart } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,7 @@ export function ProductCard({ product, sizes = "(max-width: 767px) 50vw, (max-wi
         category={product.category}
         sizes={sizes}
         preload={preload}
-        className="transition-transform duration-300 [@media(hover:hover)]:group-hover:scale-[1.03]"
+        className="transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.06]"
       />
       {!variant.inStock ? (
         <span className="absolute left-2 top-2 rounded-md bg-card px-2 py-1 text-xs font-semibold text-walnut">Sold out</span>
@@ -56,7 +57,7 @@ export function ProductCard({ product, sizes = "(max-width: 767px) 50vw, (max-wi
   );
 
   return (
-    <article className="group flex h-full min-w-0 flex-col">
+    <article data-flies className="group flex h-full min-w-0 flex-col">
       {morph ? <Morph slug={product.slug}>{picture}</Morph> : picture}
 
       <div className="flex flex-1 flex-col pt-3">
@@ -89,7 +90,7 @@ export function ProductCard({ product, sizes = "(max-width: 767px) 50vw, (max-wi
 
         <div className="pt-3">
           <p className="flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-lg font-bold tabular-nums text-walnut">{rupees(variant.price)}</span>
+            <span key={variant.id} className={cn("text-lg font-bold tabular-nums text-walnut", chosen !== firstInStock && "enter")}>{rupees(variant.price)}</span>
             {off > 0 && (
               <s className="text-sm tabular-nums text-muted-foreground"><span className="sr-only">Before </span>{rupees(variant.compareAtPrice!)}</s>
             )}
@@ -109,7 +110,7 @@ export function ProductCard({ product, sizes = "(max-width: 767px) 50vw, (max-wi
               size="touch"
               className="mt-3 w-full"
               disabled={!variant.inStock}
-              onClick={() => addItem(product, variant, 1, null, false)}
+              onClick={(event) => { flyToCart(event.currentTarget); addItem(product, variant, 1, null, false); }}
               aria-label={variant.inStock ? `Add ${product.name}, ${packSize(variant)}, to cart` : `${product.name}, ${packSize(variant)}, is sold out`}
             >
               {variant.inStock ? <><Plus /> Add</> : "Sold out"}

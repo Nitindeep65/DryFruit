@@ -1,0 +1,7 @@
+/* Behind the hills at the foot of the page. Browsers without this feature show the name in its place. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .sunrise { animation: sunrise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+  }
+}
+@keyframes sunrise { from { translate: 0 55%; } }

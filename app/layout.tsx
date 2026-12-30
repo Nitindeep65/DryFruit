@@ -35,6 +35,11 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", images: ["/og-image.jpg"] },
   category: "food",
+  // Codes that show Google and Bing that the shop is ours. They are set at the host and are not secret.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    ...(process.env.BING_SITE_VERIFICATION && { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } }),
+  },
   icons: { icon: "/logo-mark.png", apple: "/logo-mark.png" },
 };
 

@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { Toaster } from "sonner";
+import { CartBar } from "@/components/cart-bar";
 import { useProductStore } from "@/lib/store";
 
 const CartDrawer = dynamic(() => import("@/components/cart-drawer").then((mod) => mod.CartDrawer), {
@@ -19,6 +20,7 @@ export function WebsiteOverlays() {
   return (
     <>
       <CartDrawer />
+      <CartBar />
       <Toaster
         position="bottom-center"
         mobileOffset={{ bottom: "calc(var(--phone-bar, 0px) + var(--buy-bar, 0px) + env(safe-area-inset-bottom) + 12px)" }}

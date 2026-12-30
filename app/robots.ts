@@ -1,15 +1,14 @@
 import type { MetadataRoute } from "next";
+import { SHOP } from "@/lib/shop-facts";
 
+/**
+ * Open to every search engine and AI assistant (Google, Bing, ChatGPT, Perplexity, Claude and others).
+ * The checkout and account pages are not closed here: they say "noindex" themselves, and a crawler
+ * has to be able to read that.
+ */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [
-      {
-        userAgent: "*",
-        allow: "/",
-        disallow: ["/admin/", "/checkout/", "/api/"],
-      },
-    ],
-    sitemap: "https://www.valleynuts.shop/sitemap.xml",
-    host: "https://www.valleynuts.shop",
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/api/"] }],
+    sitemap: `${SHOP.url}/sitemap.xml`,
   };
 }

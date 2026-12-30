@@ -1,24 +1,45 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ShoppingBag } from "lucide-react";
 import type { Product, ProductVariant } from "@/lib/data";
-import { packSize, percentOff, pricePer100g, rupees } from "@/lib/format";
+import { packId, packSize, percentOff, pricePer100g, rupees } from "@/lib/format";
 import { unitPrice } from "@/lib/pricing";
 import { enquiryLink } from "@/lib/shop-facts";
-import { useCart } from "@/lib/store";
+import { checkoutPath, useCart } from "@/lib/store";
+import { useBarHeight } from "@/lib/use-bar-height";
+import { useMounted } from "@/lib/use-mounted";
 import { useTracking } from "@/lib/use-tracking";
 import { cn } from "@/lib/utils";
 import { QuantityStepper } from "@/components/site/quantity-stepper";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
-/** Price, pack, quantity and the main button, with a bar on phones once that button has scrolled away. */
+/**
+ * Price, pack, quantity and the buttons, with a bar on phones while those buttons are out of sight.
+ * A link from a price list or a search result can name a pack: ?pack=500g. The page itself is built
+ * without it, so that its price is in the page before any script runs.
+ */
 export function BuyBox({ product }: { product: Product }) {
-  const addItem = useCart((state) => state.addItem);
+  return <Suspense fallback={<Buy product={product} named={null} />}><BuyNamed product={product} /></Suspense>;
+}
+
+function BuyNamed({ product }: { product: Product }) {
+  return <Buy product={product} named={useSearchParams().get("pack")} />;
+}
+
+function Buy({ product, named }: { product: Product; named: string | null }) {
+  const router = useRouter();
+  const { items, addItem, updateQuantity } = useCart();
   const { trackView, trackAddToCart } = useTracking();
-  const [chosen, setChosen] = useState((product.variants.find((pack) => pack.inStock) ?? product.variants[0]).id);
-  const pack = product.variants.find(({ id }) => id === chosen) ?? product.variants[0];
+  const mounted = useMounted();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const pack =
+    product.variants.find(({ id }) => id === chosen) ??
+    product.variants.find((other) => named && packId(other) === named) ??
+    product.variants.find(({ inStock }) => inStock) ??
+    product.variants[0];
   const [quantity, setQuantity] = useState(1);
   const [interval, setInterval] = useState<"monthly" | null>(null);
   const [added, setAdded] = useState(false);
@@ -41,9 +62,14 @@ export function BuyBox({ product }: { product: Product }) {
   // Honey and resin are not eaten by the handful.
   const handfuls = product.category !== "mixes" && pack.weightUnit === "g" ? Math.round(pack.weight / 30) : null;
 
-  const add = () => {
-    if (added) return; // a second press while the cart is still opening
-    addItem(product, pack, quantity, interval);
+  // A pack gets a new id when the admin changes the product, so its SKU counts too, as on the server.
+  const findSame = (lines: typeof items) => lines.find((line) =>
+    line.product.slug === product.slug && (line.variant.id === pack.id || line.variant.sku === pack.sku) && (line.subscriptionInterval || null) === interval);
+  // "Buy now" never takes packs out of the cart, so its price counts those that are in it already.
+  const inCart = (mounted && findSame(items)?.quantity) || 0;
+  const buying = Math.max(quantity, inCart);
+
+  const track = () =>
     trackAddToCart(product.slug, pack.id, quantity, {
       category: product.category,
       name: product.name,
@@ -51,7 +77,24 @@ export function BuyBox({ product }: { product: Product }) {
       variant: `${pack.weight}${pack.weightUnit}`,
       subscriptionInterval: interval || "once",
     });
+
+  const add = () => {
+    if (added) return; // a second press while the cart is still opening
+    addItem(product, pack, quantity, interval);
+    track();
     setAdded(true);
+  };
+
+  /** Straight to the checkout. Someone who has just added this pack does not get it twice. */
+  const buyNow = () => {
+    const same = findSame(useCart.getState().items);
+    if (!same) {
+      addItem(product, pack, quantity, interval, false);
+      track();
+    } else if (same.quantity < quantity) {
+      updateQuantity(same.product.id, same.variant.id, quantity, interval);
+    }
+    router.push(checkoutPath(useCart.getState().couponCode));
   };
 
   return (
@@ -82,11 +125,17 @@ export function BuyBox({ product }: { product: Product }) {
       {pack.inStock && <SubscribeOption price={pack.price} on={!!interval} onChange={(on) => setInterval(on ? "monthly" : null)} />}
 
       {pack.inStock ? (
-        <div ref={mainButton} className="mt-3 flex flex-wrap gap-3">
-          <QuantityStepper value={quantity} onChange={setQuantity} label={product.name} className="h-12" />
-          <Button variant="cta" size="xl" className="min-w-52 flex-1 px-4 tabular-nums" onClick={add}>
-            {added ? <><Check /> Added to cart</> : `Add to cart · ${rupees(price * quantity)}`}
-          </Button>
+        <div ref={mainButton} className="mt-3">
+          <div className="flex flex-wrap gap-3">
+            <QuantityStepper value={quantity} onChange={setQuantity} label={product.name} className="h-12" />
+            <Button variant="quiet" size="xl" className="min-w-36 flex-1 px-4" onClick={add}>
+              {added ? <><Check /> Added to cart</> : <><ShoppingBag /> Add to cart</>}
+            </Button>
+          </div>
+          <Button variant="cta" size="xl" className="mt-3 h-13 w-full px-4 text-lg tabular-nums" onClick={buyNow}>Buy now · {rupees(price * buying)}</Button>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {inCart > quantity ? `For the ${inCart} packs in your cart. ` : ""}Buy now takes you straight to the checkout.
+          </p>
         </div>
       ) : (
         <div className="mt-4">
@@ -104,13 +153,14 @@ export function BuyBox({ product }: { product: Product }) {
         <BuyBar mainButton={mainButton}>
           <p className="min-w-0 flex-1">
             <span className="block truncate text-sm text-muted-foreground">
-              {packSize(pack)}{quantity > 1 && ` × ${quantity}`}{interval && ", monthly"}
+              {packSize(pack)}{buying > 1 && ` × ${buying}`}{interval && ", monthly"}
             </span>
-            <span className="block text-lg font-bold leading-tight tabular-nums text-walnut">{rupees(price * quantity)}</span>
+            <span className="block text-lg font-bold leading-tight tabular-nums text-walnut">{rupees(price * buying)}</span>
           </p>
-          <Button variant="cta" size="xl" className="px-5" onClick={add}>
-            {added ? <><Check /> Added</> : <><ShoppingBag /> Add to cart</>}
+          <Button variant="quiet" size="xl" className="px-3.5" onClick={add} aria-label={added ? "Added to cart" : "Add to cart"}>
+            {added ? <Check className="size-5" /> : <ShoppingBag className="size-5" />}<span className="max-[359px]:hidden">{added ? "Added" : "Add"}</span>
           </Button>
+          <Button variant="cta" size="xl" className="px-5" onClick={buyNow}>Buy now</Button>
         </BuyBar>
       )}
     </>
@@ -176,31 +226,22 @@ function BuyBar({ mainButton, children }: { mainButton: React.RefObject<HTMLElem
 
   useEffect(() => {
     if (!mainButton.current) return;
-    // The area watched reaches far below the screen, so "outside" can only mean scrolled away above.
-    const observer = new IntersectionObserver(([entry]) => setShown(!entry.isIntersecting), { rootMargin: `${HEADER} 0px 100000px 0px` });
+    // The part of the screen under the header. The bar shows whenever the buttons are not in it, so also on opening the page.
+    const observer = new IntersectionObserver(([entry]) => setShown(!entry.isIntersecting), { rootMargin: `${HEADER} 0px 0px 0px` });
     observer.observe(mainButton.current);
     return () => observer.disconnect();
   }, [mainButton]);
 
-  // The cookie notice, messages and footer keep clear of the bar by this height. It is 0 on wide and very low screens, where the bar is hidden.
-  useEffect(() => {
-    if (!shown || !row.current) return;
-    const page = document.documentElement.style;
-    const observer = new ResizeObserver(() => page.setProperty("--buy-bar", `${row.current?.offsetHeight ?? 0}px`));
-    observer.observe(row.current);
-    return () => {
-      observer.disconnect();
-      page.setProperty("--buy-bar", "0px");
-    };
-  }, [shown]);
+  useBarHeight(row, shown);
 
   if (!shown) return null;
   return (
     <section
-      aria-label="Add to cart"
+      data-bar
+      aria-label="Buy"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] duration-200 animate-in slide-in-from-bottom-4 fade-in lg:hidden print:hidden [@media(max-height:30rem)]:hidden"
     >
-      <div ref={row} className="mx-auto flex max-w-2xl items-center gap-4 px-4 py-2.5">{children}</div>
+      <div ref={row} className="mx-auto flex max-w-2xl items-center gap-2.5 px-4 py-2.5">{children}</div>
     </section>
   );
 }

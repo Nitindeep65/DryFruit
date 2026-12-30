@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import type { Product, ProductVariant } from "@/lib/data";
 import { packSize, rupees } from "@/lib/format";
+import { flyToCart } from "@/lib/fly-to-cart";
 import { useCart } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function ProductLine({ product, pack, onLeave, onAdded }: {
     : 0;
 
   return (
-    <div className="flex items-center gap-3">
+    <div data-flies className="flex items-center gap-3">
       <Link href={`/product/${product.slug}`} onClick={onLeave} tabIndex={-1} aria-hidden="true" className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
         <ProductImage src={product.images[0]} alt="" category={product.category} sizes="64px" />
       </Link>
@@ -43,7 +44,7 @@ export function ProductLine({ product, pack, onLeave, onAdded }: {
           variant="quiet"
           size="icon-touch"
           disabled={!variant.inStock}
-          onClick={() => { addItem(product, variant, 1, null, false); onAdded?.(); }}
+          onClick={(event) => { flyToCart(event.currentTarget); addItem(product, variant, 1, null, false); onAdded?.(); }}
           aria-label={variant.inStock ? `Add ${product.name}, ${packSize(variant)}, to cart` : `${product.name} is sold out`}
         >
           <Plus />

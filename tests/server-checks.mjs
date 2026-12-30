@@ -154,6 +154,45 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   check("a new gift box shows in rupees on the gift page", (await shows("/gifting", 1234)) && !(await shows("/gifting", 123400)));
   check("a new product is in the sitemap", (await call("/sitemap.xml")).text.includes(`/product/${partner}<`));
 
+  // ── What search engines and AI answers read ───────────────────────────────
+  const pictured = `${slug}-photo`;
+  const photo = { slug: pictured, name: "Nuts & <Seeds>", description: "Fine </script> nuts", category: "nuts", images: ["/uploads/a.jpg"], variants: [{ ...variant(300), sku: `${pictured}-1` }, { ...variant(550), sku: `${pictured}-2`, weight: 500 }] };
+  await post("/api/products", photo, admin);
+  const textOf = async (url) => (await call(url)).text;
+  const dataOf = (html) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].flatMap(([, json]) => JSON.parse(json));
+  const [nutsPage, siteMap, sitemapXml, feed, articleFeed, photoPage, blogPage] = await Promise.all(
+    ["/shop/nuts", "/sitemap", "/sitemap.xml", "/feeds/google.xml", "/feeds/blog.xml", `/product/${pictured}`, "/blog"].map(textOf)
+  );
+  check("a group has its own page with products and prices", nutsPage.includes(`/product/${partner}`) && nutsPage.replaceAll("<!-- -->", "").includes("₹888"));
+  // "Test Nuts" has its cheapest pack, ₹10 for 100 g, sold out.
+  const compared = nutsPage.replaceAll("<!-- -->", "");
+  check("the comparison names no sold-out pack as the cheapest", /₹50 \(sold out\)/.test(compared) && !/₹10 in the/.test(compared) && /₹300 in the/.test(compared));
+  check("an unknown group has no page", (await call("/shop/no-such-group")).status === 404);
+  check("the site map lists products, groups and articles", [`/product/${partner}`, "/shop/nuts", "/blog/what-gi-tag-means-for-walnuts", "/track"].every((url) => siteMap.includes(`href="${url}"`)));
+  // The menu, the footer and the site map are all on this page.
+  const onSale = new Set((await call("/api/products")).json.products.map(({ category }) => category));
+  const linked = [["nuts", "/shop/nuts"], ["dried-fruits", "/shop/dried-fruits"], ["mixes", "/shop/honey-and-more"]].map(([category, page]) => [onSale.has(category), siteMap.includes(`href="${page}"`), siteMap.includes(`href="/shop?category=${category}"`)]);
+  check("no page links to a group that holds nothing", linked.every(([sold, footer, menu]) => sold === footer && sold === menu), linked);
+  check("the sitemap file lists the group pages and no private page", sitemapXml.includes("/shop/nuts<") && !/\/(checkout|account|admin)</.test(sitemapXml));
+  const group = dataOf(photoPage).find((data) => data["@type"] === "ProductGroup");
+  const offers = group?.hasVariant.map(({ offers: { price, url } }) => `${price} ${new URL(url).search}`);
+  check("a product page names every pack with its price in rupees", `${offers}` === "300 ?pack=250g,550 ?pack=500g", offers);
+  check("a text cannot break out of the page's data", !photoPage.includes("Fine </script>"));
+  check("the way to the page is in its data", dataOf(photoPage).some((data) => data["@type"] === "BreadcrumbList" && data.itemListElement.length === 4));
+  const entry = feed.split("<item>").find((item) => item.includes(`<g:id>${pictured}-2<`));
+  check("the Google list has the right price and safe text", entry?.includes("<g:price>550.00 INR</g:price>") && entry.includes("Nuts &amp; &lt;Seeds&gt;, 500 g") && entry.includes("?pack=500g"), entry);
+  check("and leaves out products without an uploaded photo", !feed.includes(`<g:id>${partner}<`));
+  const drafts = ["how-to-make-kashmiri-kahwa", "soaked-or-raw-almonds", "which-dates-for-ramadan"];
+  check("a draft article is nowhere on the site", (await call(`/blog/${drafts[0]}`)).status === 404 && ![siteMap, sitemapXml, articleFeed, blogPage, nutsPage].some((text) => drafts.some((name) => text.includes(name))));
+  const hiddenPages = await Promise.all(["/checkout", "/account"].map(textOf));
+  check("checkout and account ask search engines to leave them out", hiddenPages.every((text) => /<meta name="robots" content="noindex/.test(text)));
+  const moved = await call("/product/kashmiri-almonds");
+  // The database starts empty, so there is nothing to lead to.
+  const leads = catalogue.some((p) => p.slug === "kashmiri-mamra-almonds") ? moved.headers.get("location")?.endsWith("/product/kashmiri-mamra-almonds") : moved.status === 404;
+  check("another address of the same food leads to its page", leads, `${moved.status} ${moved.headers.get("location")}`);
+  await call(`/api/products/${pictured}`, { method: "DELETE", ...admin }); // it has no real photo, and the home page would show it
+  check("a food that is not sold has no page", (await call("/product/medjool-dates")).status === 404);
+
   const unsold = `${slug}-empty`;
   await post("/api/products", { slug: unsold, name: "No Packs", category: "nuts" }, admin);
   const hasNoPage = (await call(`/product/${unsold}`)).status === 404 && !(await call("/sitemap.xml")).text.includes(unsold);

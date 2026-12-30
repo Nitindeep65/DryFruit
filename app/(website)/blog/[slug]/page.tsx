@@ -8,6 +8,8 @@ import { productsForKeptPage } from "@/lib/refresh-pages";
 import { SHOP } from "@/lib/shop-facts";
 import { PostBody, RichText } from "@/components/blog/post-body";
 import { DraftLabel, PostCard } from "@/components/blog/post-card";
+import { RecipeCard, recipeData } from "@/components/blog/recipe-card";
+import { JsonLd } from "@/components/site/json-ld";
 import { Breadcrumbs, Container } from "@/components/site/section";
 
 interface Props {
@@ -41,8 +43,7 @@ export default async function BlogPostPage({ params }: Props) {
   if (!post) notFound();
 
   const url = `${SHOP.url}/blog/${post.slug}`;
-  const needsProducts = post.body.some((block) => block.type === "products");
-  const products = needsProducts ? (await productsForKeptPage({ limit: 100 })).map(convertDBProduct) : [];
+  const products = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct);
   const headings = post.body.flatMap((block) => (block.type === "h2" ? [block.text] : []));
   const related = post.related.flatMap((slug) => findPost(slug) ?? []);
 
@@ -53,32 +54,27 @@ export default async function BlogPostPage({ params }: Props) {
       "@type": "BlogPosting",
       headline: post.title,
       description: post.description,
+      // The short answer at the top of the page.
+      abstract: post.answer,
       image: `${SHOP.url}${post.picture.src}`,
       datePublished: post.published,
       dateModified: post.updated,
       author: shop,
       publisher: shop,
       mainEntityOfPage: url,
+      articleSection: post.topic,
       citation: post.sources.map((source) => source.url),
       inLanguage: "en-IN",
     },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: SHOP.url },
-        { "@type": "ListItem", position: 2, name: "Blog", item: `${SHOP.url}/blog` },
-        { "@type": "ListItem", position: 3, name: post.title, item: url },
-      ],
-    },
+    ...(post.recipe ? [recipeData(post)] : []),
   ];
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
+      <JsonLd data={schema} />
       <article className="pb-12 pt-5 sm:pb-16 sm:pt-8">
         <Container className="max-w-[48rem] lg:max-w-[48rem]">
-          <Breadcrumbs trail={[{ href: "/blog", label: "Blog" }, { label: post.topic }]} />
+          <Breadcrumbs titleFollows trail={[{ href: "/blog", label: "Blog" }, { href: `/blog#${headingId(post.topic)}`, label: post.topic }, { label: post.title }]} />
           {post.status === "draft" && <DraftLabel className="mt-4 inline-block" />}
           <h1 className="mt-4 font-heading text-[2.125rem] leading-[1.15] text-walnut sm:text-5xl">{post.title}</h1>
           <p className="mt-4 text-sm text-muted-foreground">
@@ -87,7 +83,7 @@ export default async function BlogPostPage({ params }: Props) {
 
           <div className="mt-6 border-l-4 border-terracotta bg-sand py-4 pl-4 pr-4 sm:pl-6">
             <h2 className="sr-only">Short answer</h2>
-            <p className="text-lg leading-relaxed text-walnut sm:text-xl sm:leading-relaxed"><RichText text={post.answer} /></p>
+            <p className="text-lg leading-relaxed text-walnut sm:text-xl sm:leading-relaxed"><RichText text={post.answer} products={products} /></p>
           </div>
 
           <Image
@@ -111,6 +107,7 @@ export default async function BlogPostPage({ params }: Props) {
             </nav>
           )}
 
+          {post.recipe && <RecipeCard recipe={post.recipe} />}
           <div className="mt-6"><PostBody blocks={post.body} products={products} /></div>
 
           {post.questions && post.questions.length > 0 && (
@@ -120,7 +117,7 @@ export default async function BlogPostPage({ params }: Props) {
                 {post.questions.map(({ question, answer }) => (
                   <div key={question} className="py-4">
                     <dt className="text-lg font-semibold text-walnut">{question}</dt>
-                    <dd className="mt-1 text-base leading-relaxed text-[#4A3A26] sm:text-lg"><RichText text={answer} /></dd>
+                    <dd className="mt-1 text-base leading-relaxed text-[#4A3A26] sm:text-lg"><RichText text={answer} products={products} /></dd>
                   </div>
                 ))}
               </dl>

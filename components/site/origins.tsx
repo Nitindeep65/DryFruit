@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { ArrowRight } from "lucide-react";
 import type { Product } from "@/lib/data";
+import { isSameKind } from "@/lib/same-product";
 import { cn } from "@/lib/utils";
 import { ProductImage } from "@/components/site/product-image";
 import { Container, TextLink } from "@/components/site/section";
@@ -26,11 +27,15 @@ const PLACES: Record<string, [x: number, y: number]> = {
 
 /** `more` is a link under the product, for pages other than the story itself. `current` is the product whose page this is. */
 export function Origins({ products, more, current }: { products: Product[]; more?: { href: string; label: string }; current?: string }) {
-  const listed = products
-    .filter((product) => product.origin && PLACES[product.slug])
-    .sort((a, b) => PLACES[a.slug][0] - PLACES[b.slug][0]);
-  const [chosen, setChosen] = useState(listed.find(({ slug }) => slug === (current ?? "kashmiri-walnuts"))?.slug ?? listed[0]?.slug);
-  const here = listed.find(({ slug }) => slug === current);
+  const listed: { product: Product; spot: (typeof PLACES)[string] }[] = [];
+  // The product of this page first, because every spot holds only one.
+  for (const product of [...products].sort((a, b) => Number(b.slug === current) - Number(a.slug === current))) {
+    const spot = product.origin && PLACES[Object.keys(PLACES).find((known) => isSameKind(known, product.slug)) ?? ""];
+    if (spot && !listed.some((other) => other.spot === spot)) listed.push({ product, spot });
+  }
+  listed.sort((a, b) => a.spot[0] - b.spot[0]);
+  const [chosen, setChosen] = useState(listed.find(({ product }) => product.slug === (current ?? "kashmiri-walnuts"))?.product.slug ?? listed[0]?.product.slug);
+  const here = listed.find(({ product }) => product.slug === current)?.product;
   if (listed.length === 0 || (current && !here)) return null;
 
   return (
@@ -49,31 +54,28 @@ export function Origins({ products, more, current }: { products: Product[]; more
           <Landscape />
           <Container className="relative h-full">
             <Tabs.List aria-label="Places" className="absolute inset-x-4 inset-y-0 sm:inset-x-6 lg:inset-x-8">
-              {listed.map((product) => {
-                const [x, y] = PLACES[product.slug];
-                return (
-                  <Tabs.Tab
-                    key={product.slug}
-                    value={product.slug}
-                    className="group absolute grid size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full outline-none data-active:z-10"
-                    style={{ left: `${x}%`, top: `${y}%` }}
-                  >
-                    <span className="size-3.5 rounded-full border-2 border-deodar bg-gold ring-2 ring-gold transition-all duration-200 group-hover:scale-125 group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-cream group-data-active:size-6 group-data-active:border-4 group-data-active:bg-terracotta group-data-active:ring-cream" />
-                    <span className={cn(
-                      "pointer-events-none absolute top-full w-max max-w-32 text-center text-sm font-semibold leading-tight max-lg:sr-only group-data-active:text-gold",
-                      "[text-shadow:0_1px_3px_#24331D]"
-                    )}>
-                      {product.origin.replace(/, (Kashmir|Ladakh|India|Iran)$/, "")}
-                    </span>
-                  </Tabs.Tab>
-                );
-              })}
+              {listed.map(({ product, spot: [x, y] }) => (
+                <Tabs.Tab
+                  key={product.slug}
+                  value={product.slug}
+                  className="group absolute grid size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full outline-none data-active:z-10"
+                  style={{ left: `${x}%`, top: `${y}%` }}
+                >
+                  <span className="size-3.5 rounded-full border-2 border-deodar bg-gold ring-2 ring-gold transition-all duration-200 group-hover:scale-125 group-focus-visible:outline-2 group-focus-visible:outline-offset-4 group-focus-visible:outline-cream group-data-active:size-6 group-data-active:border-4 group-data-active:bg-terracotta group-data-active:ring-cream" />
+                  <span className={cn(
+                    "pointer-events-none absolute top-full w-max max-w-32 text-center text-sm font-semibold leading-tight max-lg:sr-only group-data-active:text-gold",
+                    "[text-shadow:0_1px_3px_#24331D]"
+                  )}>
+                    {product.origin.replace(/, (Kashmir|Ladakh|India|Iran)$/, "")}
+                  </span>
+                </Tabs.Tab>
+              ))}
             </Tabs.List>
           </Container>
         </div>
 
         <Container className="relative pb-12 sm:pb-16 lg:pb-20">
-          {listed.map((product) => (
+          {listed.map(({ product }) => (
             <Tabs.Panel key={product.slug} value={product.slug} className="outline-none">
               {product.slug !== current && <Link href={`/product/${product.slug}`} className="enter group flex items-center gap-4 rounded-xl bg-cream p-3 text-walnut sm:gap-6 sm:p-4">
                 <span className="relative size-24 shrink-0 overflow-hidden rounded-lg bg-sand sm:h-32 sm:w-48">

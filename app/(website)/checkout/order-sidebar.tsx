@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import { ChevronDown, Mail, RotateCcw, Truck } from "lucide-react";
+import { useId } from "react";
+import { Mail, RotateCcw, Truck } from "lucide-react";
 import { ProductImage } from "@/components/site/product-image";
 import { Checkbox } from "@/components/ui/checkbox";
 import { packSize, rupees } from "@/lib/format";
@@ -11,19 +11,15 @@ import type { CartItem } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { CouponField } from "./coupon-field";
 
-/**
- * What is being bought and what it costs. Beside the form on a wide screen. On a phone it is
- * one line with the total, which opens, and at the last step (`alwaysOpen`) all of it shows.
- */
+/** What is being bought and what it costs. Beside the form on a wide screen, below it on a phone. */
 export function OrderSidebar({
-  items, subtotal, shippingFee, giftFee, codFee, discount, total, totalItems, alwaysOpen,
+  items, subtotal, shippingFee, giftFee, codFee, discount, total,
   appliedCoupon, onApplyCoupon, onRemoveCoupon,
   giftWrap, setGiftWrap, giftMessage, setGiftMessage, className,
 }: {
   items: CartItem[];
   subtotal: number; shippingFee: number; giftFee: number; codFee: number;
-  discount: number; total: number; totalItems: number;
-  alwaysOpen: boolean;
+  discount: number; total: number;
   appliedCoupon: Coupon | null;
   onApplyCoupon: (coupon: Coupon) => void; onRemoveCoupon: () => void;
   giftWrap: boolean; setGiftWrap: (v: boolean) => void;
@@ -31,30 +27,14 @@ export function OrderSidebar({
   className?: string;
 }) {
   const id = useId();
-  const [opened, setOpened] = useState(false);
-  const count = `${totalItems} ${totalItems === 1 ? "item" : "items"}`;
+  const pieces = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <section aria-label="Order summary" className={cn("rounded-xl border border-border bg-card", className)}>
-      {!alwaysOpen && (
-        <button
-          type="button"
-          aria-expanded={opened}
-          aria-controls={id}
-          onClick={() => setOpened(!opened)}
-          className="flex min-h-14 w-full items-center gap-2 rounded-xl px-4 text-left lg:hidden"
-        >
-          <span className="text-base font-semibold text-walnut">Your order</span>
-          <span className="text-sm text-muted-foreground">{count}</span>
-          <ChevronDown className={cn("size-5 text-earth transition-transform", opened && "rotate-180")} aria-hidden="true" />
-          <span className="ml-auto text-lg font-bold tabular-nums text-walnut">{rupees(total)}</span>
-        </button>
-      )}
-
-      <div id={id} className={cn("px-4 pb-4 sm:px-5 sm:pb-5 lg:block", !alwaysOpen && !opened && "hidden")}>
-        <div className={cn("items-baseline justify-between gap-3 pt-4 sm:pt-5", alwaysOpen ? "flex" : "hidden lg:flex")}>
-          <h2 className="font-heading text-xl text-walnut">Your order</h2>
-          <span className="text-sm text-muted-foreground">{count}</span>
+    <section aria-labelledby={`${id}-title`} className={cn("rounded-xl border border-border bg-card", className)}>
+      <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+        <div className="flex items-baseline justify-between gap-3 pt-4 sm:pt-5">
+          <h2 id={`${id}-title`} className="font-heading text-xl text-walnut">Your order</h2>
+          <span className="text-sm text-muted-foreground">{pieces} {pieces === 1 ? "item" : "items"}</span>
         </div>
 
         <ul className="divide-y divide-border">

@@ -6,6 +6,9 @@ export function packSize({ weight, weightUnit }: { weight: number; weightUnit: s
   return weightUnit === "g" && weight >= 1000 ? `${weight / 1000} kg` : `${weight} ${weightUnit}`;
 }
 
+/** "250g", "1kg": a pack in a page address, as in /product/kashmiri-walnuts?pack=250g */
+export const packId = (pack: { weight: number; weightUnit: string }) => packSize(pack).replace(" ", "").toLowerCase();
+
 /** The price of 100 g, so packs can be compared. Null for packs sold by the piece. */
 export function pricePer100g({ price, weight, weightUnit }: { price: number; weight: number; weightUnit: string }) {
   if (!weight) return null;
@@ -16,6 +19,7 @@ export function pricePer100g({ price, weight, weightUnit }: { price: number; wei
 /** "Walnuts" for "Kashmiri Walnuts (Akhrot)", where space is short and the picture says the rest. */
 export const shortName = (name: string) => name.split(" (")[0].replace(/^(Kashmiri|Premium) /, "").replace(/^Dried Shahi /, "");
 
+/** Rounded down, so it never promises more than the price keeps. */
 export function percentOff({ price, compareAtPrice }: { price: number; compareAtPrice?: number }) {
-  return compareAtPrice && compareAtPrice > price ? Math.round((1 - price / compareAtPrice) * 100) : 0;
+  return compareAtPrice && compareAtPrice > price ? Math.floor((1 - price / compareAtPrice) * 100) : 0;
 }

@@ -22,6 +22,7 @@ import {
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import { auth } from "@/lib/firebase";
+import { forgetOtherAddresses } from "@/lib/saved-address";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -80,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!auth) return; // Firebase is not configured, so nobody can be signed in
 
     const unsub = onAuthStateChanged(auth, (u) => {
+      forgetOtherAddresses(u?.uid); // Firebase can also end a session by itself, without logout()
       setUser(u);
       setLoading(false);
     });
@@ -179,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     if (!auth) return;
+    forgetOtherAddresses(); // people share computers. First, in case signing out fails or the tab is closed
     await signOut(auth);
   }, []);
 

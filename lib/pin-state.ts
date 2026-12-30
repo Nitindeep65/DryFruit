@@ -48,3 +48,15 @@ export function stateOfPin(pin: string): string {
 
 /** Small enclaves inside the beginnings above: Diu, Karaikal, Mahe, Lakshadweep and Yanam. */
 const SHARED = ["3625", "3626", "609", "6733", "6825", "5334"];
+
+/** Beginnings that belong to one large city. Checked against India Post's list on 30 December 2026. */
+const CITIES: Record<string, string> = {
+  110: "Delhi", 4000: "Mumbai", 4001: "Mumbai", 411: "Pune", 560: "Bengaluru", 600: "Chennai", 700: "Kolkata",
+  500: "Hyderabad", 380: "Ahmedabad", 302: "Jaipur", 226: "Lucknow",
+};
+
+/** The city of a PIN code, for the largest cities only. Everywhere else the shopper writes it. */
+export function cityOfPin(pin: string): string {
+  if (!/^[1-9]\d{5}$/.test(pin)) return "";
+  return CITIES[pin.slice(0, 4)] ?? CITIES[pin.slice(0, 3)] ?? "";
+}

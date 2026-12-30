@@ -11,11 +11,17 @@ export function refreshProductPages() {
   revalidatePath("/(website)/product/[slug]", "page");
   revalidatePath("/");
   revalidatePath("/shop");
+  revalidatePath("/(website)/shop/[group]", "page");
   revalidatePath("/gifting");
   revalidatePath("/(website)/blog/[slug]", "page");
   revalidatePath("/nutrition");
   revalidatePath("/why-us");
+  revalidatePath("/support");
+  revalidatePath("/sitemap");
   revalidatePath("/sitemap.xml");
+  revalidatePath("/feeds/google.xml");
+  // The menu and the footer of every page show the groups that hold something.
+  revalidatePath("/", "layout");
 }
 
 /** Call after a festival is switched on or off. Its line stands at the top of every page. */

@@ -25,6 +25,8 @@ const PUBLIC = {
   "POST /api/events/track": "adds an anonymous event, returns nothing about anyone",
   "POST /api/orders/create": "guests can order; the server works out the price",
   "GET /api/orders/track": "needs the order number; shows city and state only",
+  "GET /feeds/google.xml": "the public catalogue, for Google Shopping",
+  "GET /feeds/blog.xml": "published articles only",
   "GET /api/products": "the public catalogue",
   "GET /api/products/[slug]": "the public catalogue",
   "POST /api/razorpay/create-order": "needs the order id and number; amount comes from the stored order",
@@ -121,6 +123,12 @@ for (const { file, text } of code) {
   for (const m of text.matchAll(/^import (?!type\b)[^;]*?from ["'](@\/lib\/(?:db|admin-auth|customer-auth|persistence\/[\w-]+))["']/gm)) {
     report(file, lineAt(text, m.index), `browser code imports ${m[1]}, which is for the server`);
   }
+}
+
+// The browser tests use a stand-in for lib/auth-context.tsx, so the real file is looked at here.
+const signIn = readFileSync("lib/auth-context.tsx", "utf8");
+if (!/onAuthStateChanged\(auth, \(u\) => \{\s*forgetOtherAddresses\(u\?\.uid\)/.test(signIn) || !/forgetOtherAddresses\(\);[^\n]*\n\s*await signOut\(auth\)/.test(signIn)) {
+  report("lib/auth-context.tsx", 0, "a remembered address must be removed when a session ends and before signing out");
 }
 
 if (problems.length) {

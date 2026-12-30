@@ -1,0 +1,40 @@
+/* The journey (journey.tsx). --cam says which place of the world stands in the middle of the screen. */
+@property --cam {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.section { --bar: 4rem; --stage: calc(100svh - var(--bar) - var(--phone-bar)); }
+@media (min-width: 64rem) { .section { --bar: 4.5rem; } }
+
+/* --high is the height of the scene. Everything in it is measured by that. */
+/* Below the words there is always room for the scene. While it is pinned, the height of the screen gives that room. */
+.stage { --high: clamp(15rem, 52svh, 38rem); position: relative; overflow: clip; padding-bottom: calc(var(--high) * 0.85); }
+@media (min-width: 64rem) { .stage { --high: clamp(20rem, 64svh, 46rem); } }
+
+/* Says that scrolling moves the scene, where that is so. */
+.scrolls { display: none; }
+
+.sheet, .signs {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: var(--high);
+  width: calc(var(--high) * var(--wide) / 600);
+  max-width: none;
+  transform: translate3d(calc(var(--high) * (var(--cam) * var(--depth) + 1300) / -600), 0, 0);
+}
+
+/* While the page scrolls on, the stage stays and the world moves. Not on low screens, and not for people who want less movement. */
+@media (min-height: 34rem) and (prefers-reduced-motion: no-preference) {
+  .section[data-long] { height: calc(var(--stage) + var(--way) * 1svh); }
+  .section[data-long] .stage { position: sticky; top: var(--bar); height: var(--stage); padding-bottom: 0; will-change: transform; }
+  .section[data-long] .sheet, .section[data-long] .signs { will-change: transform; }
+  .section[data-long] .scrolls { display: inline; }
+  .section[data-long] .taps { display: none; }
+}
+/* Elsewhere a tap on a place moves the world. */
+@media (max-height: 33.99rem) {
+  .stage { transition: --cam 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
+}

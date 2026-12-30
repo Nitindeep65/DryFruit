@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
 import { PageHeader, Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
-import { answerLink as link, TOPICS } from "@/lib/questions";
+import { listProducts } from "@/lib/persistence/products";
+import { answerLink as link, originAnswer, TOPICS } from "@/lib/questions";
 import { enquiryLink, SHOP } from "@/lib/shop-facts";
 
 export const metadata: Metadata = {
@@ -14,7 +15,18 @@ export const metadata: Metadata = {
 
 const orderEmail = enquiryLink("Help with my order", "Order number: VN-\r\nWhat happened:\r\n\r\n(If something is damaged, please attach a photo.)\r\n");
 
-export default function SupportPage() {
+/** Without the shop's list the page still helps, so a fault leaves out only the places. */
+async function soldProducts() {
+  try {
+    return (await listProducts({ limit: 100 })).products.filter(({ variants }) => variants.length > 0).map(({ name, origin }) => ({ name, origin: origin ?? "" }));
+  } catch (error) {
+    console.error("Error reading products for the help page:", error);
+    return [];
+  }
+}
+
+export default async function SupportPage() {
+  const products = await soldProducts();
   return (
     <>
       <PageHeader title="Help and contact" text="Answers to what people ask most. If yours is not here, write to us." trail={[{ label: "Help and contact" }]}>
@@ -35,7 +47,7 @@ export default function SupportPage() {
                   {topic.questions.map(({ q, a }) => (
                     <div key={q} className="grid gap-x-8 gap-y-1 py-4 md:grid-cols-[2fr_3fr]">
                       <h3 className="text-base font-semibold text-walnut">{q}</h3>
-                      <p className="text-base leading-relaxed text-muted-foreground">{a}</p>
+                      <p className="text-base leading-relaxed text-muted-foreground">{a === "origins" ? originAnswer(products) : a}</p>
                     </div>
                   ))}
                 </div>

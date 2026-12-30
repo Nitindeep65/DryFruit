@@ -28,11 +28,11 @@ export const DELIVERY = {
   returns: "7-day returns",
 } as const;
 
-/** The groups a shopper can browse. `mixes` holds honey and shilajit today. */
+/** The groups a shopper can browse. `mixes` holds honey and shilajit today. `page` is the group's own page, for search engines and for reading up; /shop?category= is the shop with a filter. */
 export const SHOP_GROUPS = [
-  { category: "nuts", label: "Nuts", note: "Almonds, walnuts, cashews", picture: "/products/group-nuts.jpg" },
-  { category: "dried-fruits", label: "Dried fruits", note: "Apricots, dates, cherries", picture: "/products/group-fruits.jpg" },
-  { category: "mixes", label: "Honey & more", note: "Mountain honey, shilajit", picture: "/products/honey.jpg" },
+  { category: "nuts", page: "/shop/nuts", label: "Nuts", note: "Almonds, walnuts, cashews", picture: "/products/group-nuts.jpg" },
+  { category: "dried-fruits", page: "/shop/dried-fruits", label: "Dried fruits", note: "Apricots, dates, cherries", picture: "/products/group-fruits.jpg" },
+  { category: "mixes", page: "/shop/honey-and-more", label: "Honey & more", note: "Mountain honey, shilajit", picture: "/products/honey.jpg" },
 ] as const;
 
 export function enquiryLink(subject: string, body: string) {

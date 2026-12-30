@@ -69,7 +69,7 @@ process.exit(failed ? 1 : 0);
 
 async function main() {
   await claimFolder();
-  const small = ["pricing.test.mjs", "data.test.mjs", "festivals.test.mjs", "pin-state.test.mjs"].map((name) => path.join(root, "tests", name));
+  const small = ["pricing.test.mjs", "data.test.mjs", "festivals.test.mjs", "pin-state.test.mjs", "landing.test.mjs"].map((name) => path.join(root, "tests", name));
   await run(process.execPath, ["--test", ...small]);
   console.log("ok   price rules, data files and festivals");
 
