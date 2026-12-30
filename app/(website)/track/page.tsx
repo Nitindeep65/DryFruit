@@ -9,7 +9,7 @@ import { Container, PageHeader, TextLink } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { rupees } from "@/lib/format";
-import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import { useDeliveryTexts, useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 
 /** The answer of /api/orders/track. Amounts are in paise. */
@@ -47,6 +47,7 @@ function TrackFromLink() {
 }
 
 function TrackOrder({ initialNumber }: { initialNumber: string }) {
+  const { email } = useShopRules();
   const [orderNumber, setOrderNumber] = useState(initialNumber);
   const [loading, setLoading] = useState(Boolean(initialNumber));
   const [order, setOrder] = useState<TrackedOrder | null>(null);
@@ -119,7 +120,7 @@ function TrackOrder({ initialNumber }: { initialNumber: string }) {
                   <p className="mt-1 text-walnut">
                     Compare it with your receipt: VN, a dash, then 10 letters and digits. You also find it under{" "}
                     <Link href="/account?tab=orders" className="underline underline-offset-4">your orders</Link>, or write to{" "}
-                    <a href={`mailto:${SHOP.email}`} className="underline underline-offset-4">{SHOP.email}</a>.
+                    <a href={`mailto:${email}`} className="underline underline-offset-4">{email}</a>.
                   </p>
                 </>
               )}
@@ -140,6 +141,7 @@ function TrackOrder({ initialNumber }: { initialNumber: string }) {
 }
 
 function OrderStatus({ order }: { order: TrackedOrder }) {
+  const { time } = useDeliveryTexts();
   const { orderStatus, paymentStatus, courierPartner, trackingNumber } = order;
   const ended = orderStatus === "cancelled" || orderStatus === "refunded";
   const current = steps.findIndex(({ status }) => status === orderStatus);
@@ -171,7 +173,7 @@ function OrderStatus({ order }: { order: TrackedOrder }) {
           </p>
         ) : (
           <>
-            {orderStatus !== "delivered" && <p className="mt-1 text-base text-muted-foreground">Orders arrive in {DELIVERY.time}.</p>}
+            {orderStatus !== "delivered" && <p className="mt-1 text-base text-muted-foreground">Orders arrive in {time}.</p>}
             <ol className="mt-7">
               {steps.map(({ status, label, text }, index) => {
                 const done = index < current || orderStatus === "delivered";

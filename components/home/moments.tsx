@@ -89,7 +89,7 @@ function AddAll({ products }: { products: Product[] }) {
     setIsOpen(true);
   };
   return (
-    <Button variant="cta" size="xl" className="mt-5 w-full tabular-nums sm:w-auto" onClick={add}>
+    <Button variant="cta" size="xl" className="mt-5 w-full tabular-nums sm:w-auto" data-count="add-to-cart" onClick={add}>
       <ShoppingBag /> Add {packs.length === 2 ? "both" : `all ${packs.length === 3 ? "three" : packs.length}`} · {rupees(packs.reduce((sum, { pack }) => sum + pack.price, 0))}
     </Button>
   );

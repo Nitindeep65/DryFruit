@@ -6,10 +6,11 @@ import { useRef } from "react";
 import { ChevronUp } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { rupees } from "@/lib/format";
-import { FREE_SHIPPING_MIN } from "@/lib/pricing";
+import { missingForFree } from "@/lib/shop-rules";
 import { checkoutPath, useCart } from "@/lib/store";
 import { useBarHeight } from "@/lib/use-bar-height";
 import { useMounted } from "@/lib/use-mounted";
+import { useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 
 /** Where people look around and add things. The home page stays as it is, and a product page has its own bar. */
@@ -21,7 +22,8 @@ const BROWSING = /^\/(shop|blog|gifting|nutrition|why-us)(\/|$)/;
  */
 export function CartBar() {
   const pathname = usePathname();
-  const { items, couponCode, getTotalPrice, setIsOpen } = useCart();
+  const { items, coupon, getTotalPrice, setIsOpen } = useCart();
+  const rules = useShopRules();
   // The saved cart is only known in the browser, so the first drawing must not show it.
   const mounted = useMounted();
   const row = useRef<HTMLDivElement>(null);
@@ -31,7 +33,7 @@ export function CartBar() {
   if (!shown) return null;
   const pieces = items.reduce((sum, item) => sum + item.quantity, 0);
   const total = getTotalPrice();
-  const missing = FREE_SHIPPING_MIN - total;
+  const missing = missingForFree(rules, total);
   return (
     <section
       data-bar
@@ -41,6 +43,7 @@ export function CartBar() {
       <div ref={row} className="mx-auto flex max-w-2xl items-center gap-2 py-2 pl-2 pr-4 lg:pr-2">
         <button
           type="button"
+          data-count="cart"
           onClick={() => setIsOpen(true)}
           className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left hover:bg-walnut/5 focus-visible:outline-2"
         >
@@ -53,7 +56,7 @@ export function CartBar() {
           <ChevronUp className="size-5 shrink-0 text-earth" aria-hidden="true" />
           <span className="sr-only">See the cart</span>
         </button>
-        <Link href={checkoutPath(couponCode)} className={buttonVariants({ variant: "cta", size: "xl", className: "px-6" })}>Checkout</Link>
+        <Link href={checkoutPath(coupon)} className={buttonVariants({ variant: "cta", size: "xl", className: "px-6" })}>Checkout</Link>
       </div>
     </section>
   );

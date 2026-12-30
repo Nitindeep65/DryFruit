@@ -1,7 +1,8 @@
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { orders, orderItems } from "@/lib/schema";
 import { changeFile, readJsonFile, writeJsonFile } from "@/lib/file-store";
-import { and, eq, desc, isNull, or, sql } from "drizzle-orm";
+import { STAGES, stageOf, type Stage } from "@/lib/order-stage";
+import { and, count, eq, desc, ilike, isNull, or, sql } from "drizzle-orm";
 import { createHmac, randomUUID } from "crypto";
 
 export type StoredOrderItem = {
@@ -136,48 +137,65 @@ async function saveFile(data: OrdersFile) {
   await writeJsonFile(FILE, data);
 }
 
-export async function listOrders(options?: { status?: string; search?: string; limit?: number; offset?: number }) {
+/** In SQL what `stageOf` in lib/order-stage.ts says about one order. */
+function inStage(stage: Stage) {
+  const isWaiting = sql`coalesce(${orders.orderStatus}::text, 'pending') = 'pending'`;
+  const isSure = sql`(lower(coalesce(${orders.paymentMethod}, '')) = 'cod' or coalesce(${orders.paymentStatus}::text, '') = 'completed')`;
+  if (stage === "new") return and(isWaiting, isSure);
+  if (stage === "unpaid") return and(isWaiting, sql`not ${isSure}`);
+  if (stage === "cancelled") return or(eq(orders.orderStatus, "cancelled"), eq(orders.orderStatus, "refunded"));
+  return eq(orders.orderStatus, stage);
+}
+
+/** Newest first. `search` looks at the number, name, email, phone and city. */
+export async function listOrders(options: { stage?: Stage; search?: string; limit?: number; offset?: number } = {}) {
+  const { stage, limit = 50, offset = 0 } = options;
+  const search = options.search?.trim().toLowerCase();
+  // People write a phone number as "98765 43210". It is kept without spaces.
+  const phone = search && (/^[+\d\s-]+$/.test(search) ? search.replace(/[\s-]/g, "") : search);
+
   if (isDatabaseConfigured && db) {
-    const allOrders = await db.query.orders.findMany({
-      limit: options?.limit ?? 50,
-      offset: options?.offset ?? 0,
-      orderBy: desc(orders.createdAt),
+    const pattern = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+    const like = search && pattern(search);
+    const list = await db.query.orders.findMany({
+      where: and(
+        stage && inStage(stage),
+        like && phone
+          ? or(
+              ilike(orders.orderNumber, like), ilike(orders.guestName, like), ilike(orders.guestEmail, like), ilike(orders.guestPhone, pattern(phone)),
+              sql`${orders.shippingAddress} ->> 'city' ilike ${like}`
+            )
+          : undefined
+      ),
+      limit: Number.isFinite(limit) ? limit : undefined,
+      offset,
+      orderBy: [desc(orders.createdAt), desc(orders.id)],
       with: { items: true },
     });
-    let filtered = allOrders;
-    if (options?.status && options.status !== "all") {
-      filtered = filtered.filter((o) => o.orderStatus === options.status);
-    }
-    if (options?.search) {
-      const q = options.search.toLowerCase();
-      filtered = filtered.filter(
-        (o) =>
-          o.orderNumber.toLowerCase().includes(q) ||
-          (o.guestName || "").toLowerCase().includes(q) ||
-          (o.guestEmail || "").toLowerCase().includes(q)
-      );
-    }
-    return { orders: filtered, source: "database" as const };
+    return { orders: list, source: "database" as const };
   }
 
   const file = await loadFile();
-  let list = [...file.orders];
-  if (options?.status && options.status !== "all") {
-    list = list.filter((o) => o.orderStatus === options.status);
-  }
-  if (options?.search) {
-    const q = options.search.toLowerCase();
-    list = list.filter(
-      (o) =>
-        o.orderNumber.toLowerCase().includes(q) ||
-        (o.guestName || "").toLowerCase().includes(q) ||
-        (o.guestEmail || "").toLowerCase().includes(q) ||
-        o.shippingAddress.city.toLowerCase().includes(q)
-    );
-  }
-  const offset = options?.offset ?? 0;
-  const limit = options?.limit ?? 50;
+  const list = file.orders.filter(
+    (order) =>
+      (!stage || stageOf(order) === stage) &&
+      (!search || [order.orderNumber, order.guestName, order.guestEmail, order.shippingAddress.city].some((text) => text?.toLowerCase().includes(search)) || (phone && order.guestPhone?.includes(phone)))
+  );
+  list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return { orders: list.slice(offset, offset + limit), source: "file" as const };
+}
+
+/** How many orders are in each stage. */
+export async function countOrders(): Promise<Record<Stage, number>> {
+  const counts = Object.fromEntries(Object.keys(STAGES).map((stage) => [stage, 0])) as Record<Stage, number>;
+  if (isDatabaseConfigured && db) {
+    const { orderStatus, paymentStatus, paymentMethod } = orders;
+    const groups = await db.select({ orderStatus, paymentStatus, paymentMethod, count: count() }).from(orders).groupBy(orderStatus, paymentStatus, paymentMethod);
+    for (const group of groups) counts[stageOf(group)] += group.count;
+  } else {
+    for (const order of (await loadFile()).orders) counts[stageOf(order)] += 1;
+  }
+  return counts;
 }
 
 export async function updateOrderStatus(orderId: number, status: string) {

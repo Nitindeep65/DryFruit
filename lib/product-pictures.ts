@@ -19,8 +19,11 @@ const PICTURES: [word: RegExp, files: string[]][] = [
   [/honey/, ["honey"]],
 ];
 
+/** The pictures that were uploaded for a product, without the old stock photos. */
+export const ownPictures = (images: string[] | null | undefined) => (images ?? []).filter((image) => image && !OLD_PICTURE.test(image));
+
 export function productPictures(slug: string, images: string[] | null | undefined): string[] {
-  const own = (images ?? []).filter((image) => image && !OLD_PICTURE.test(image));
+  const own = ownPictures(images);
   if (own.length > 0) return own;
   const files = PICTURES.find(([word]) => word.test(slug))?.[1] ?? [];
   return files.map((file) => `/products/${file}.jpg`);

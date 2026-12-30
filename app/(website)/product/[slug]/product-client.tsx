@@ -6,7 +6,8 @@ import { Check, ShoppingBag } from "lucide-react";
 import type { Product, ProductVariant } from "@/lib/data";
 import { packId, packSize, percentOff, pricePer100g, rupees } from "@/lib/format";
 import { unitPrice } from "@/lib/pricing";
-import { enquiryLink } from "@/lib/shop-facts";
+import { enquiryLink } from "@/lib/shop-rules";
+import { useShopRules } from "@/lib/use-shop-rules";
 import { checkoutPath, useCart } from "@/lib/store";
 import { useBarHeight } from "@/lib/use-bar-height";
 import { useMounted } from "@/lib/use-mounted";
@@ -32,6 +33,7 @@ function BuyNamed({ product }: { product: Product }) {
 function Buy({ product, named }: { product: Product; named: string | null }) {
   const router = useRouter();
   const { items, addItem, updateQuantity } = useCart();
+  const rules = useShopRules();
   const { trackView, trackAddToCart } = useTracking();
   const mounted = useMounted();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -94,7 +96,7 @@ function Buy({ product, named }: { product: Product; named: string | null }) {
     } else if (same.quantity < quantity) {
       updateQuantity(same.product.id, same.variant.id, quantity, interval);
     }
-    router.push(checkoutPath(useCart.getState().couponCode));
+    router.push(checkoutPath(useCart.getState().coupon));
   };
 
   return (
@@ -128,11 +130,11 @@ function Buy({ product, named }: { product: Product; named: string | null }) {
         <div ref={mainButton} className="mt-3">
           <div className="flex flex-wrap gap-3">
             <QuantityStepper value={quantity} onChange={setQuantity} label={product.name} className="h-12" />
-            <Button variant="quiet" size="xl" className="min-w-36 flex-1 px-4" onClick={add}>
+            <Button variant="quiet" size="xl" className="min-w-36 flex-1 px-4" data-count="add-to-cart" onClick={add}>
               {added ? <><Check /> Added to cart</> : <><ShoppingBag /> Add to cart</>}
             </Button>
           </div>
-          <Button variant="cta" size="xl" className="mt-3 h-13 w-full px-4 text-lg tabular-nums" onClick={buyNow}>Buy now · {rupees(price * buying)}</Button>
+          <Button variant="cta" size="xl" className="mt-3 h-13 w-full px-4 text-lg tabular-nums" data-count="buy-now" onClick={buyNow}>Buy now · {rupees(price * buying)}</Button>
           <p className="mt-2 text-sm text-muted-foreground">
             {inCart > quantity ? `For the ${inCart} packs in your cart. ` : ""}Buy now takes you straight to the checkout.
           </p>
@@ -141,7 +143,7 @@ function Buy({ product, named }: { product: Product; named: string | null }) {
         <div className="mt-4">
           <Button variant="cta" size="xl" className="w-full" disabled>Sold out</Button>
           <a
-            href={enquiryLink(`When is ${product.name} back?`, `Hello, please tell me when ${product.name} (${packSize(pack)}) can be ordered again.`)}
+            href={enquiryLink(rules, `When is ${product.name} back?`, `Hello, please tell me when ${product.name} (${packSize(pack)}) can be ordered again.`)}
             className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-terracotta underline underline-offset-4"
           >
             Ask us when it is back
@@ -157,10 +159,10 @@ function Buy({ product, named }: { product: Product; named: string | null }) {
             </span>
             <span className="block text-lg font-bold leading-tight tabular-nums text-walnut">{rupees(price * buying)}</span>
           </p>
-          <Button variant="quiet" size="xl" className="px-3.5" onClick={add} aria-label={added ? "Added to cart" : "Add to cart"}>
+          <Button variant="quiet" size="xl" className="px-3.5" data-count="add-to-cart" onClick={add} aria-label={added ? "Added to cart" : "Add to cart"}>
             {added ? <Check className="size-5" /> : <ShoppingBag className="size-5" />}<span className="max-[359px]:hidden">{added ? "Added" : "Add"}</span>
           </Button>
-          <Button variant="cta" size="xl" className="px-5" onClick={buyNow}>Buy now</Button>
+          <Button variant="cta" size="xl" className="px-5" data-count="buy-now" onClick={buyNow}>Buy now</Button>
         </BuyBar>
       )}
     </>

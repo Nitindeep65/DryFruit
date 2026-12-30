@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
 import { getProductBySlug } from '@/lib/persistence/products';
-import { MAX_QUANTITY, findCoupon, orderTotals, unitPrice } from '@/lib/pricing';
+import { MAX_QUANTITY, orderTotals, unitPrice } from '@/lib/pricing';
+import { findCoupon } from '@/lib/coupons';
+import { todayInIndia } from '@/lib/festivals';
+import { addCounts } from '@/lib/persistence/counters';
+import { isSource, noteOrderSource } from '@/lib/persistence/order-sources';
+import { getCoupons, getRules } from '@/lib/persistence/settings';
 import { askOrderPayment, razorpayClient, razorpayKeys, type OrderPayment } from '@/lib/razorpay';
 import { safeError } from "@/lib/safe-error";
 
@@ -137,16 +142,18 @@ export async function POST(request: NextRequest) {
     const paymentMethod = body.paymentMethod;
     if (paymentMethod !== 'razorpay' && paymentMethod !== 'cod') throw new OrderError('Please choose a payment method');
 
+    const rules = await getRules();
+    if (paymentMethod === 'cod' && !rules.cashOnDelivery) {
+      throw new OrderError('We do not take cash on delivery at the moment. Please choose to pay online.', 409, 'CART_CHANGED');
+    }
     const lines = await Promise.all((body.items as unknown[]).map(priceLine));
     const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
 
     const couponCode = optionalText(body.couponCode, 'Coupon', 50);
-    if (couponCode) {
-      const { error } = findCoupon(couponCode, subtotal);
-      if (error) throw new OrderError(error);
-    }
+    const { coupon = null, error: couponError } = couponCode ? findCoupon(couponCode, subtotal, await getCoupons(), todayInIndia()) : {};
+    if (couponError) throw new OrderError(`${couponError}. We took the coupon off. Please check the new total and place your order again.`, 400, 'COUPON');
     const giftWrap = body.giftWrap === true;
-    const totals = orderTotals({ subtotal, couponCode, giftWrap, cashOnDelivery: paymentMethod === 'cod' });
+    const totals = orderTotals({ subtotal, coupon, giftWrap, cashOnDelivery: paymentMethod === 'cod' }, rules);
 
     // Never charge an amount the customer did not see.
     if (typeof body.expectedTotal !== 'number' || toPaise(body.expectedTotal) !== toPaise(totals.total)) {
@@ -200,6 +207,14 @@ export async function POST(request: NextRequest) {
       if (!same || order.orderStatus === 'cancelled') {
         throw new OrderError('This order can no longer be used. Please place it again.', 409, 'ORDER_CLOSED');
       }
+    }
+
+    // Both are only for the owner's figures, so an order never fails over them.
+    if (isNew && isSource(body.cameFrom)) {
+      await noteOrderSource(order.orderNumber, body.cameFrom).catch((error) => console.error('[Orders] could not note where an order came from:', safeError(error)));
+    }
+    if (isNew && coupon) {
+      await addCounts(todayInIndia(), [{ kind: 'coupon', name: coupon.code, count: 1 }]).catch((error) => console.error('[Orders] could not count a coupon:', safeError(error)));
     }
 
     return NextResponse.json({ success: true, orderId: order.id, orderNumber: order.orderNumber, total: order.total });

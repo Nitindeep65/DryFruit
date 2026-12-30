@@ -2,6 +2,7 @@ import type { Product, ProductVariant } from "./data";
 import { packId, packSize } from "./format";
 import { orderTotals } from "./pricing";
 import { SHOP } from "./shop-facts";
+import type { ShopRules } from "./shop-rules";
 
 export const absolute = (address: string) => new URL(address, SHOP.url).href;
 
@@ -19,15 +20,15 @@ const returns = {
 
 const days = (minValue: number, maxValue: number) => ({ "@type": "QuantitativeValue", minValue, maxValue, unitCode: "DAY" });
 
-/** What delivery costs when only this pack is bought. Packing and travel together are the 3 to 7 days that the shop names. */
-const shipping = (price: number) => ({
+/** What delivery costs when only this pack is bought. Packing (a day or two) and travel together are the days that the shop names. */
+const shipping = (price: number, rules: ShopRules) => ({
   "@type": "OfferShippingDetails",
-  shippingRate: { "@type": "MonetaryAmount", value: orderTotals({ subtotal: price }).shippingFee, currency: "INR" },
+  shippingRate: { "@type": "MonetaryAmount", value: orderTotals({ subtotal: price }, rules).shippingFee, currency: "INR" },
   shippingDestination: { "@type": "DefinedRegion", addressCountry: "IN" },
-  deliveryTime: { "@type": "ShippingDeliveryTime", handlingTime: days(1, 2), transitTime: days(2, 5) },
+  deliveryTime: { "@type": "ShippingDeliveryTime", handlingTime: days(1, Math.min(2, rules.daysUntil)), transitTime: days(rules.daysFrom - 1, rules.daysUntil - Math.min(2, rules.daysUntil)) },
 });
 
-const offer = (product: Product, pack: ProductVariant) => ({
+const offer = (product: Product, pack: ProductVariant, rules: ShopRules) => ({
   "@type": "Offer",
   price: pack.price,
   priceCurrency: "INR",
@@ -35,12 +36,12 @@ const offer = (product: Product, pack: ProductVariant) => ({
   itemCondition: "https://schema.org/NewCondition",
   url: packUrl(product, pack),
   seller: { "@id": `${SHOP.url}/#shop` },
-  shippingDetails: shipping(pack.price),
+  shippingDetails: shipping(pack.price, rules),
   hasMerchantReturnPolicy: returns,
 });
 
 /** One product, or with several pack sizes a group of them, as Google describes it for shops. */
-export function productData(product: Product) {
+export function productData(product: Product, rules: ShopRules) {
   const shared = {
     description: product.description || product.shortDescription,
     image: product.images.length > 0 ? product.images.map(absolute) : undefined,
@@ -54,7 +55,7 @@ export function productData(product: Product) {
     size: packSize(pack),
     image: shared.image,
     description: shared.description,
-    offers: offer(product, pack),
+    offers: offer(product, pack, rules),
   }));
   const page = { "@context": "https://schema.org", url: `${SHOP.url}/product/${product.slug}` };
   return packs.length === 1

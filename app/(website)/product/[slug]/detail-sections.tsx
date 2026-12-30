@@ -1,12 +1,12 @@
 import type { Category, Product } from "@/lib/data";
-import { enquiryLink } from "@/lib/shop-facts";
+import { enquiryLink, type ShopRules } from "@/lib/shop-rules";
 
 const DRY = "Keep the pack closed, in a cool and dry place. In warm weather the fridge keeps it fresh for longer.";
 const JAR = "Keep the jar closed, at room temperature and out of the sun.";
 const STORAGE: Partial<Record<Category, string>> = { mixes: JAR, "nut-butters": JAR };
 
 /** Everything about the product in plain text: all of it is on the page, nothing to open. */
-export function DetailSections({ product }: { product: Product }) {
+export function DetailSections({ product, rules }: { product: Product; rules: ShopRules }) {
   const { nutritionFacts: facts, allergens, ingredients } = product;
   const serving = facts.servingSize.replace(/(\d)\s*([a-z])/i, "$1 $2");
   const nutrition = [
@@ -27,7 +27,7 @@ export function DetailSections({ product }: { product: Product }) {
     ) : (
       <span key="allergens">
         None listed. If you have an allergy,{" "}
-        <a href={enquiryLink(`Allergens in ${product.name}`, `Hello, I have a question about allergens in ${product.name}.`)} className="font-semibold text-terracotta underline underline-offset-4">ask us first</a>.
+        <a href={enquiryLink(rules, `Allergens in ${product.name}`, `Hello, I have a question about allergens in ${product.name}.`)} className="font-semibold text-terracotta underline underline-offset-4">ask us first</a>.
       </span>
     )],
     ["Storage", STORAGE[product.category] ?? DRY],

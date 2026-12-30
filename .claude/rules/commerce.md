@@ -8,8 +8,8 @@ paths:
 
 # Orders and payments
 
-- **The server decides the price.** It looks up each variant and works out the total with `lib/pricing.ts`. The browser sends what is being bought and the total it showed. If they differ, the order is refused with `CART_CHANGED` and the cart refreshes.
-- **One place for price rules.** Coupons, shipping, gift wrap, cash-on-delivery fee and the subscription discount live in `lib/pricing.ts`. The cart, checkout, product page and server all use it.
+- **The server decides the price.** It looks up each variant and works out the total with `lib/pricing.ts` and the owner's saved rules. The browser sends what is being bought and the total it showed. If they differ, the order is refused with `CART_CHANGED` and the cart refreshes.
+- **One place for price rules.** The arithmetic is in `lib/pricing.ts`; the owner's fees and codes come from `lib/persistence/settings.ts`. The cart, checkout, product page and server all use them. The numbers in `lib/shop-rules.ts` and `lib/coupons.ts` are only for a shop where nothing has been saved.
 - **An order is paid only when** the Razorpay signature is valid, the payment is `captured`, and its amount, currency and order match the stored order.
 - **Every step can happen twice.** A repeated request must not create a second payment, or move a shipped order back.
 - **All or nothing.** If part of an order cannot be saved, save none of it and tell the customer. If money may have been taken, say so and give the payment id.

@@ -15,7 +15,7 @@ The plan is `marketing/30-day-plan.md`, drafts are in `marketing/messages.md`, r
 1. Look at the date, the plan, last week's numbers and the next last-order date.
 2. Check that the step's "needs" are true on the live site: a working phone number, stock, a page to link to. If not, say so and give the owner the shorter path.
 3. Draft with the `marketing-planner` agent. Text for the site itself goes to `ui-ux-expert` or `blog-writer`.
-4. Check every claim, price and date against `.claude/rules/claims.md`, `lib/pricing.ts` and `lib/shop-facts.ts`.
+4. Check every claim, price and date against `.claude/rules/claims.md`, `lib/shop-facts.ts` and what is saved at `/admin/settings` (fees, delivery days, codes).
 5. Give the owner copy-ready text, who to send it to, and the minutes it takes. **The owner sends. Claude does not post, message, sign up or upload.**
 
 ## Order of effort

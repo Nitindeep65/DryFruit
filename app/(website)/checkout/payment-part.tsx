@@ -3,7 +3,7 @@
 import { CreditCard, Landmark, Smartphone, type LucideIcon } from "lucide-react";
 import { Radio } from "@/components/ui/checkbox";
 import { rupees } from "@/lib/format";
-import { COD_FEE } from "@/lib/pricing";
+import { useShopRules } from "@/lib/use-shop-rules";
 import type { PaymentMethod } from "./types";
 
 export function PaymentChoice({ selected, onSelect, onlineTotal }: {
@@ -11,9 +11,10 @@ export function PaymentChoice({ selected, onSelect, onlineTotal }: {
   /** What the order costs without the fee for cash. */
   onlineTotal: number;
 }) {
+  const { cashOnDelivery, codFee } = useShopRules();
   const options: { method: PaymentMethod; name: string; text: string; total: number; ways: [icon: LucideIcon, name: string][] }[] = [
     { method: "razorpay", name: "Pay online", text: "UPI, cards or net banking, through Razorpay", total: onlineTotal, ways: [[Smartphone, "UPI"], [CreditCard, "Card"], [Landmark, "Bank"]] },
-    { method: "cod", name: "Cash on Delivery (COD)", text: `${rupees(COD_FEE)} extra. Pay in cash when the parcel arrives.`, total: onlineTotal + COD_FEE, ways: [] },
+    ...(cashOnDelivery ? [{ method: "cod" as const, name: "Cash on Delivery (COD)", text: `${codFee ? `${rupees(codFee)} extra. ` : ""}Pay in cash when the parcel arrives.`, total: onlineTotal + codFee, ways: [] }] : []),
   ];
 
   return (

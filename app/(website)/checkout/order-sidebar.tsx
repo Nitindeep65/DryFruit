@@ -5,28 +5,32 @@ import { Mail, RotateCcw, Truck } from "lucide-react";
 import { ProductImage } from "@/components/site/product-image";
 import { Checkbox } from "@/components/ui/checkbox";
 import { packSize, rupees } from "@/lib/format";
-import { GIFT_WRAP_FEE, unitPrice, type Coupon } from "@/lib/pricing";
-import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import type { AppliedCoupon } from "@/lib/coupons";
+import { unitPrice } from "@/lib/pricing";
 import type { CartItem } from "@/lib/store";
+import { useDeliveryTexts, useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 import { CouponField } from "./coupon-field";
 
 /** What is being bought and what it costs. Beside the form on a wide screen, below it on a phone. */
 export function OrderSidebar({
   items, subtotal, shippingFee, giftFee, codFee, discount, total,
-  appliedCoupon, onApplyCoupon, onRemoveCoupon,
+  appliedCoupon, couponProblem, onApplyCoupon, onRemoveCoupon,
   giftWrap, setGiftWrap, giftMessage, setGiftMessage, className,
 }: {
   items: CartItem[];
   subtotal: number; shippingFee: number; giftFee: number; codFee: number;
   discount: number; total: number;
-  appliedCoupon: Coupon | null;
-  onApplyCoupon: (coupon: Coupon) => void; onRemoveCoupon: () => void;
+  appliedCoupon: AppliedCoupon | null;
+  couponProblem?: string;
+  onApplyCoupon: (coupon: AppliedCoupon) => void; onRemoveCoupon: () => void;
   giftWrap: boolean; setGiftWrap: (v: boolean) => void;
   giftMessage: string; setGiftMessage: (v: string) => void;
   className?: string;
 }) {
   const id = useId();
+  const { email, giftWrapFee } = useShopRules();
+  const { time, returns } = useDeliveryTexts();
   const pieces = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -62,7 +66,7 @@ export function OrderSidebar({
           <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-walnut">
             <Checkbox checked={giftWrap} onChange={(event) => setGiftWrap(event.target.checked)} />
             <span className="flex-1">Wrap it as a gift</span>
-            <span className="font-normal tabular-nums text-muted-foreground">+ {rupees(GIFT_WRAP_FEE)}</span>
+            <span className="font-normal tabular-nums text-muted-foreground">{giftWrapFee ? `+ ${rupees(giftWrapFee)}` : "Free"}</span>
           </label>
           {giftWrap && (
             <div className="pb-2">
@@ -81,15 +85,15 @@ export function OrderSidebar({
               <p id={`${id}-left`} className="mt-1 text-xs tabular-nums text-muted-foreground">{giftMessage.length} of 150 letters</p>
             </div>
           )}
-          <CouponField coupon={appliedCoupon} subtotal={subtotal} onApply={onApplyCoupon} onRemove={onRemoveCoupon} />
+          <CouponField coupon={appliedCoupon} problem={couponProblem} subtotal={subtotal} onApply={onApplyCoupon} onRemove={onRemoveCoupon} />
         </div>
 
         <PriceLines subtotal={subtotal} shippingFee={shippingFee} giftFee={giftFee} codFee={codFee} discount={discount} couponCode={appliedCoupon?.code} total={total} className="border-t border-border pt-3" />
         <p className="mt-1 text-sm text-muted-foreground">Includes all taxes</p>
         <ul className="mt-4 space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-          <li className="flex gap-2.5"><Truck className="size-5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" /> Arrives in {DELIVERY.time}</li>
-          <li className="flex gap-2.5"><RotateCcw className="size-5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" /> {DELIVERY.returns} if it is damaged or wrong</li>
-          <li className="flex gap-2.5"><Mail className="size-5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" /> <span>Questions? <a href={`mailto:${SHOP.email}`} className="underline underline-offset-4 hover:text-walnut">{SHOP.email}</a></span></li>
+          <li className="flex gap-2.5"><Truck className="size-5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" /> Arrives in {time}</li>
+          <li className="flex gap-2.5"><RotateCcw className="size-5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" /> {returns} if it is damaged or wrong</li>
+          <li className="flex gap-2.5"><Mail className="size-5 shrink-0 text-terracotta" strokeWidth={1.5} aria-hidden="true" /> <span>Questions? <a href={`mailto:${email}`} className="underline underline-offset-4 hover:text-walnut">{email}</a></span></li>
         </ul>
       </div>
     </section>

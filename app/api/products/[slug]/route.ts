@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as productPersistence from '@/lib/persistence/products';
 import { requireAdmin } from "@/lib/admin-auth";
+import { packProblem } from "@/lib/price-check";
 import { refreshProductPages } from "@/lib/refresh-pages";
 
 export async function GET(
@@ -30,6 +31,8 @@ export async function PUT(
   try {
     const { slug } = await params;
     const body = await request.json();
+    const problem = packProblem(body.variants);
+    if (problem) return NextResponse.json({ success: false, error: problem }, { status: 400 });
     const result = await productPersistence.updateProduct(slug, body);
     if (!result) {
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });

@@ -2,6 +2,7 @@ import { db, isDatabaseConfigured } from "@/lib/db";
 import { products, productVariants } from "@/lib/schema";
 import { products as seedProducts, type NutritionFacts } from "@/lib/data";
 import { readJsonFile, writeJsonFile } from "@/lib/file-store";
+import { slugOf } from "@/lib/slug";
 import { eq, desc } from "drizzle-orm";
 
 export type StoredVariant = {
@@ -113,13 +114,6 @@ async function saveFile(data: ProductsFile) {
   await writeJsonFile(FILE, data);
 }
 
-function slugify(name: string) {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-}
-
 function uniqueSlug(base: string, existing: StoredProduct[], excludeId?: number) {
   let slug = base;
   let n = 1;
@@ -187,7 +181,7 @@ async function fileGetBySlug(slug: string) {
 
 async function fileCreate(body: Record<string, unknown>) {
   const file = await loadFile();
-  const baseSlug = (body.slug as string) || slugify(String(body.name));
+  const baseSlug = (body.slug as string) || slugOf(String(body.name));
   const slug = uniqueSlug(baseSlug, file.products);
   const id = file.nextProductId++;
   const variants = Array.isArray(body.variants) ? body.variants : [];
@@ -333,7 +327,7 @@ export async function createProduct(body: Record<string, unknown>) {
     throw new Error("Missing required fields: name, category");
   }
   if (isDatabaseConfigured && db) {
-    const slug = (body.slug as string) || slugify(String(body.name));
+    const slug = (body.slug as string) || slugOf(String(body.name));
     const existing = await db.query.products.findFirst({ where: eq(products.slug, slug) });
     if (existing) throw new Error("Product with this slug already exists");
 
@@ -376,7 +370,7 @@ export async function createProduct(body: Record<string, unknown>) {
     return { product: complete, source: "database" as const };
   }
 
-  const product = await fileCreate({ ...body, slug: body.slug || slugify(String(body.name)) });
+  const product = await fileCreate({ ...body, slug: body.slug || slugOf(String(body.name)) });
   return { product, source: "file" as const };
 }
 

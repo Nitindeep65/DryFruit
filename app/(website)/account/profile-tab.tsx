@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { TextField } from "@/app/(website)/checkout/form-parts";
 import { Button } from "@/components/ui/button";
-import { SHOP } from "@/lib/shop-facts";
+import { useShopRules } from "@/lib/use-shop-rules";
 import type { useProfileForm } from "@/lib/use-profile-form";
 
 const signedInWith: Record<string, string> = { "google.com": "Google", phone: "Your mobile number" };
@@ -15,6 +15,7 @@ export function ProfileTab({ user, profile, editMode, setEditMode }: {
   user: FirebaseUser; profile: ReturnType<typeof useProfileForm>;
   editMode: boolean; setEditMode: (on: boolean) => void;
 }) {
+  const { email: shopEmail } = useShopRules();
   const [result, setResult] = useState<{ email: string } | "failed" | null>(null);
   const [errors, setErrors] = useState<{ first?: string; email?: string }>({});
   const way = signedInWith[user.providerData?.[0]?.providerId ?? ""];
@@ -59,7 +60,7 @@ export function ProfileTab({ user, profile, editMode, setEditMode }: {
       {result && result !== "failed" && (
         <p role="status" className="mt-3 flex items-start gap-2 text-base text-sage">
           <Check className="mt-1 size-4 shrink-0" aria-hidden="true" />
-          {emailKept ? `Your name is saved. The email could not be changed here. Write to ${SHOP.email} for that.` : "Your details are saved."}
+          {emailKept ? `Your name is saved. The email could not be changed here. Write to ${shopEmail} for that.` : "Your details are saved."}
         </p>
       )}
 

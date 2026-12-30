@@ -12,8 +12,8 @@ export async function runBrowserChecks({ base, services }) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
 
   /** Runs one visitor's steps in a clean browser. Errors on the page count as a failure. */
-  async function visitor(name, viewport, steps, options) {
-    const context = await browser.newContext({ viewport, ...options });
+  async function visitor(name, viewport, steps, { inBrowser = browser, ...options } = {}) {
+    const context = await inBrowser.newContext({ viewport, ...options });
     context.setDefaultTimeout(12_000);
     const page = await context.newPage();
     const errors = [];
@@ -50,8 +50,8 @@ export async function runBrowserChecks({ base, services }) {
   }
 
   /** Fills in the address. Everything is on one page, so the next press can be the one that pays. */
-  async function fillCheckout(page) {
-    await page.goto(`${base}/checkout`);
+  async function fillCheckout(page, address = "/checkout") {
+    await page.goto(base + address);
     const fields = {
       "Rahul Sharma": "Alice A",
       "98765 43210": "9876500001",
@@ -197,15 +197,21 @@ export async function runBrowserChecks({ base, services }) {
     await page.getByRole("button", { name: /place cod/i }).waitFor();
   }
   const statusOf = async (number) => (await (await fetch(`${base}/api/orders/track?orderNumber=${number}`)).json()).order.orderStatus;
+  const reading = new Map();
   function countOrders(page) {
     const orders = [];
-    page.on("response", async (response) => {
-      if (response.url().endsWith("/api/orders/create")) orders.push((await response.json()).orderNumber);
+    page.on("response", (response) => {
+      if (!response.url().endsWith("/api/orders/create")) return;
+      const read = response.json().then(({ orderNumber }) => orders.push(orderNumber)).catch(() => {});
+      reading.set(page, Promise.all([reading.get(page), read]));
     });
     return orders;
   }
   const warning = (page) => page.getByText("Please do not pay again yet");
-  const receipt = (page) => page.getByText("Order Receipt").waitFor();
+  const receipt = async (page) => {
+    await page.getByText("Order Receipt").waitFor();
+    await reading.get(page); // on a busy computer the page can be faster than these checks
+  };
 
   const losesConnection = visitor("connection drops while paying", PHONE, async (page, context) => {
     await signIn(context);
@@ -399,7 +405,7 @@ export async function runBrowserChecks({ base, services }) {
 
     await readyToPay(page);
     await closeWindow();
-    const { orders: listed } = await (await context.request.get(`${base}/api/admin/orders?search=${orders[2]}`)).json();
+    const { orders: listed } = await (await context.request.post(`${base}/api/admin/orders`, { data: { search: orders[2] } })).json();
     await context.request.delete(`${base}/api/admin/orders?orderId=${listed[0].id}`);
     await fillCheckout(page);
     razorpay.plan = ["pays"];
@@ -678,18 +684,21 @@ export async function runBrowserChecks({ base, services }) {
     await page.waitForURL(/admin\/login/);
     check("an old admin token opens nothing", true);
 
-    await page.getByRole("button", { name: "Sign In" }).click();
+    const signInNow = page.getByRole("button", { name: "Sign in", exact: true });
+    await signInNow.click();
     await page.getByText("Write your password.").waitFor();
     check("an empty sign-in form says what is missing", await page.getByText("Write the email address of the admin").isVisible());
     await page.fill("#email", ADMIN.email);
     await page.fill("#password", "wrong-password");
-    await page.getByRole("button", { name: "Sign In" }).click();
-    await page.getByText("Invalid email or password").waitFor();
+    await signInNow.click();
+    await page.getByText("The email or the password is not right.").waitFor();
     await page.fill("#password", ADMIN.password);
-    await page.getByRole("button", { name: "Sign In" }).click();
-    await page.waitForURL((url) => url.pathname === "/admin");
-    await page.getByText("Total Revenue").first().waitFor();
-    check("only the right password opens the dashboard", true);
+    await signInNow.click();
+    await page.waitForURL((url) => url.pathname === "/admin/orders");
+    check("the right password opens the page that was asked for", true);
+    await page.goto(`${base}/admin`);
+    await page.getByText("Visits, 7 days").waitFor();
+    check("the dashboard says what waits", await page.getByRole("link", { name: /orders? to pack and send/ }).isVisible());
 
     // The server checks left orders behind whose money arrived after they were cancelled.
     await page.goto(`${base}/admin/orders`);
@@ -698,68 +707,203 @@ export async function runBrowserChecks({ base, services }) {
     await reminder.waitFor();
     check("the admin can check for payments, and sees what needs a refund", await page.getByText("Paid, check refund").first().isVisible(), await reminder.innerText());
 
-    for (const [url, heading] of [["orders", /Orders/], ["products", /Products/], ["customers", /Customers/], ["cms", /Content/], ["content", /Content/]]) {
+    // The owner chooses another list while the payments are still being checked.
+    const rows = page.locator("main").getByRole("list").getByRole("button");
+    await page.route("**/api/admin/sync-razorpay-orders", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.fulfill({ json: { success: true, message: "Slow check done", problemOrders: [] } });
+    });
+    await page.getByRole("button", { name: "Check payments" }).click();
+    await page.getByRole("button", { name: /^New/ }).click();
+    await page.getByText("Slow check done").waitFor();
+    await page.getByRole("button", { name: "Load the list again" }).and(page.locator(":enabled")).waitFor();
+    const listed = await rows.allInnerTexts();
+    check("a check that ends late does not bring back the old list", listed.length > 0 && listed.every((text) => /New/.test(text)), listed);
+
+    const orderWindow = page.getByRole("dialog");
+    await rows.last().click(); // the oldest, which no other visitor is using
+    await orderWindow.getByText("Send to").waitFor();
+    check("an order shows what to pack and where to send it", await orderWindow.getByText("To pack").isVisible());
+    await orderWindow.getByRole("button", { name: "Start packing" }).click();
+    const sent = orderWindow.getByRole("button", { name: "Mark as sent" });
+    await sent.waitFor();
+    check("the window stays open for the next step", await orderWindow.isVisible());
+    await orderWindow.getByRole("button", { name: "Delete this order" }).click();
+    const deleting = page.getByRole("alertdialog", { name: "Delete this order for good?" });
+    await deleting.waitFor();
+    await page.keyboard.press("Escape");
+    await deleting.waitFor({ state: "detached" });
+    await page.waitForTimeout(300);
+    check("Escape closes the question and not the order behind it", await orderWindow.isVisible());
+    await orderWindow.getByRole("button", { name: "Print the slip" }).click();
+    await page.emulateMedia({ media: "print" });
+    check("a printed slip has nothing lying over it", await page.evaluate(() => [...document.querySelectorAll("body *")].every((part) => {
+      const { position, backgroundColor } = getComputedStyle(part);
+      return position !== "fixed" || part.offsetParent !== null || part.getClientRects().length === 0 || backgroundColor === "rgba(0, 0, 0, 0)";
+    })));
+    await page.emulateMedia({ media: "screen" });
+    const answer = page.waitForResponse((response) => response.url().endsWith("/api/admin/orders") && response.request().method() === "POST");
+    await sent.click();
+    await orderWindow.getByRole("button", { name: "Mark as delivered" }).waitFor();
+    const { counts } = await (await answer).json();
+    await page.waitForFunction((number) => Number(document.querySelector('nav a[href="/admin/orders"]').innerText.match(/\d+/)?.[0] ?? 0) === number, counts.new + counts.processing);
+    check("the menu shows at once how many orders still wait", true);
+    await page.keyboard.press("Escape");
+    await orderWindow.waitFor({ state: "detached" });
+
+    for (const [url, heading] of [["orders", /Orders/], ["products", /Products/], ["customers", /Customers/], ["settings", /Settings/], ["festivals", /Festivals/]]) {
       await page.goto(`${base}/admin/${url}`);
-      await page.getByRole("heading", { name: heading }).first().waitFor();
+      await page.getByRole("heading", { level: 1, name: heading }).waitFor();
     }
     check("the admin pages open", true);
 
     await page.goto(`${base}/admin/products`);
-    const row = page.getByRole("row").filter({ hasText: "Test Pistachios" });
-    await page.getByRole("button", { name: "Add Product" }).click();
+    const row = page.locator("main").getByRole("listitem").filter({ hasText: "Test Pistachios" });
+    const openRow = page.getByRole("button", { name: "Test Pistachios" });
+    await page.getByRole("button", { name: "Add a product" }).click();
     const form = page.getByRole("dialog");
-    await form.getByRole("button", { name: "Add Product" }).click();
+    const add = form.getByRole("button", { name: "Add to the shop" });
+    const price = form.getByLabel("Price (₹)", { exact: true });
+    await add.click();
     await form.getByText("Write the name of the product.").waitFor();
-    await form.getByLabel("Product Name *").fill("Test Pistachios");
-    await form.getByLabel("Price (₹) *").fill("299.50");
-    await form.getByRole("button", { name: "Add Product" }).click();
+    await form.getByLabel("Name", { exact: true }).fill("Test Pistachios");
+    await price.fill("299.50");
+    await add.click();
     check("a price must be in whole rupees", await form.getByText("Write whole rupees, for example 299.").isVisible());
-    await form.getByLabel("Price (₹) *").fill("₹1,299");
-    await form.getByRole("combobox", { name: "Category" }).click();
+    await price.fill("₹1,299");
+    await form.getByRole("combobox", { name: "Group" }).click();
     await page.getByRole("option", { name: "Seeds" }).click();
-    await form.getByRole("button", { name: "Add Product" }).click();
+    await form.locator("input[type=file]").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+    await form.getByRole("img", { name: "Picture 1" }).waitFor();
+    await add.click();
     await row.waitFor();
-    check("a product is added with our own fields", /1299/.test(await row.innerText()) && /Seeds/.test(await row.innerText()), await row.innerText());
+    check("a product is added with our own fields and a photo", /1,299/.test(await row.innerText()) && /Seeds/.test(await row.innerText()), await row.innerText());
+    const stored = async () => (await (await page.request.get(`${base}/api/products`)).json()).products.find(({ name }) => name === "Test Pistachios");
+    check("the photo is made small and kept", /\/uploads\/[\w-]+\.webp$/.test((await stored()).images[0]), (await stored()).images);
+
+    await openRow.click();
+    await form.getByRole("button", { name: "Add a pack size" }).click();
+    await form.getByLabel("Size", { exact: true }).last().fill("500");
+    await price.last().fill("9");
+    await form.getByRole("button", { name: "Save" }).click();
+    const doubt = page.getByRole("alertdialog", { name: "₹9 for 500 g?" });
+    await doubt.waitFor();
+    check("a price that looks wrong is asked about before shoppers see it", (await stored()).variants.length === 1);
+    await doubt.getByRole("button", { name: "Change it" }).click();
+    await price.last().fill("2399");
+    await form.getByRole("button", { name: "Save" }).click();
+    await form.waitFor({ state: "detached" });
+    await openRow.click();
+    await price.last().fill("9");
+    await form.getByRole("button", { name: "Yes, ₹9 is right" }).click();
+    await form.getByRole("button", { name: "Save" }).click();
+    await form.waitFor({ state: "detached" });
+    await page.reload();
+    await row.waitFor();
+    check("a price the owner has confirmed is not asked about again", (await stored()).variants[1].price === 900 && !/Check the price/.test(await row.innerText()), await row.innerText());
+    await openRow.click();
+    await price.last().fill("2399");
+    await form.getByRole("button", { name: "Save" }).click();
+    await form.waitFor({ state: "detached" });
+    check("every pack has its own price", JSON.stringify((await stored()).variants.map((pack) => pack.price)) === "[129900,239900]", (await stored()).variants);
+    await page.getByRole("switch", { name: "Test Pistachios in stock" }).click();
+    await page.getByText("Test Pistachios is sold out in the shop now.").waitFor();
+    check("one switch makes all packs sold out", (await stored()).variants.every((pack) => pack.inStock === false));
+    await page.getByRole("switch", { name: "Test Pistachios in stock" }).click();
+    await page.getByRole("alertdialog", { name: "Are all 2 sizes back in stock?" }).getByRole("button", { name: "Choose the sizes" }).click();
+    await form.getByLabel("Name", { exact: true }).fill("Test Pistachios 2");
+    await page.keyboard.press("Escape");
+    const leave = page.getByRole("alertdialog", { name: "Leave without saving?" });
+    await leave.waitFor();
+    await page.keyboard.press("Escape");
+    await leave.waitFor({ state: "detached" });
+    await page.waitForTimeout(300);
+    check("Escape goes back to the changes, once", (await leave.count()) === 0 && (await form.getByLabel("Name", { exact: true }).inputValue()) === "Test Pistachios 2");
+    await page.keyboard.press("Escape");
+    await leave.getByRole("button", { name: "Leave" }).click();
+    await form.waitFor({ state: "detached" });
+
     const askToDelete = async () => {
-      await row.getByRole("button").last().click();
-      await page.getByRole("menuitem", { name: "Delete" }).click();
+      if (!(await form.count())) await openRow.click();
+      await form.getByRole("button", { name: "Delete this product" }).click();
       await page.getByRole("alertdialog", { name: "Delete this product?" }).waitFor();
     };
-    const isStored = async () => (await (await page.request.get(`${base}/api/products`)).json()).products.some(({ name }) => name === "Test Pistachios");
     const keep = page.getByRole("button", { name: "Keep it" });
     await askToDelete();
     await page.waitForFunction(() => document.activeElement.textContent === "Keep it");
     await page.keyboard.press("Enter");
     await keep.waitFor({ state: "detached" });
-    check("a product stays when “Keep it” is pressed, which has the focus first", (await row.count()) === 1 && (await isStored()));
+    check("a product stays when “Keep it” is pressed, which has the focus first", Boolean(await stored()));
     await askToDelete();
     await page.getByRole("button", { name: "Delete the product" }).click();
+    await form.waitFor({ state: "detached" }); // the list behind it cannot be seen before
     await row.waitFor({ state: "detached" });
-    check("a product is deleted after our own question", !(await isStored()));
+    check("a product is deleted after our own question", !(await stored()));
 
-    // The menu and the page both ask for the figures, and another visitor may order in between.
+    // The page may ask twice, and another visitor may order in between.
     const answers = [];
     page.on("response", (response) => /api\/admin\/analytics\?/.test(response.url()) && answers.push(response.json().catch(() => null)));
     await page.goto(`${base}/admin/analytics`);
     await page.waitForFunction(() => /₹[1-9]/.test(document.querySelector("main")?.innerText ?? ""));
     const main = await page.locator("main").innerText();
-    const real = (await Promise.all(answers)).map((answer) => answer?.data).find((data) => data && main.includes(`₹${Math.round(data.overview.totalRevenue).toLocaleString("en-IN")}\n`));
-    check("analytics shows the shop's own figures", real?.revenueByDay.length === 30 && real.cityData[0]?.city === "Pune", main.slice(0, 300));
+    const real = (await Promise.all(answers)).map((answer) => answer?.data).find((data) => data && main.includes(`₹${Math.round(data.sales.revenue.now).toLocaleString("en-IN")}`));
+    check("analytics shows the shop's own figures", real?.sales.perDay.length === 7 && real.sales.cities[0]?.city === "Pune" && /Visits/.test(main) && /Clicks/.test(main), main.slice(0, 300));
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export" }).click()]);
-    check("the figures can be exported", download.suggestedFilename() === "valleynuts-sales-30d.csv");
+    check("the figures can be exported", /^valleynuts-figures-7-days-.*\.csv$/.test(download.suggestedFilename()), download.suggestedFilename());
 
     await page.route("**/api/admin/analytics?*", (route) => route.fulfill({ status: 500, json: { success: false } }));
     await page.reload();
-    await page.getByText("Failed to load analytics").first().waitFor();
+    await page.getByRole("button", { name: "Try again" }).waitFor();
     check("a failed load shows an error, not invented figures", !/₹[1-9]/.test(await page.locator("main").innerText()));
     await page.unroute("**/api/admin/analytics?*");
 
-    await page.getByText(/log ?out|sign ?out/i).first().click();
-    await page.waitForURL(/admin\/login/);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByText("You are signed out.").waitFor();
     await page.goto(`${base}/admin`);
     await page.waitForURL(/admin\/login/);
     check("signing out closes the admin area", true);
   });
+
+  // The other visitors say that they are a headless Chrome, which is not counted. This one is like a real phone.
+  // The whole browser gets the name, because the message sent while leaving a page does not carry a visitor's own.
+  const phoneBrowser = await chromium.launch({ channel: "chrome", headless: true, args: ["--user-agent=Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36"] });
+  const isCounted = visitor("a visitor who is counted", PHONE, async (page, context) => {
+    const signedIn = await fetch(`${base}/api/admin/login`, { method: "POST", headers: { "content-type": "application/json", "x-real-ip": "198.51.100.9" }, body: JSON.stringify(ADMIN) });
+    const cookie = signedIn.headers.get("set-cookie").split(";")[0];
+    const traffic = async () => (await (await fetch(`${base}/api/admin/analytics?days=7`, { headers: { cookie } })).json()).data.traffic;
+    const of = (list, name) => list.find((row) => row.name === name)?.count ?? 0;
+    const before = await traffic();
+    await page.goto(`${base}/?utm_source=instagram`);
+    await page.getByRole("link", { name: "Shop dry fruits" }).or(page.getByRole("link", { name: "Fill the winter bowl" })).first().click();
+    await page.waitForURL(/\/shop/);
+    const message = await page.evaluate(async () => {
+      const send = navigator.sendBeacon.bind(navigator);
+      const sent = [];
+      navigator.sendBeacon = (url, body) => sent.push(body) && send(url, body);
+      dispatchEvent(new Event("pagehide")); // as if the visitor were leaving
+      navigator.sendBeacon = send;
+      return JSON.parse(await sent[0].text());
+    });
+    await page.locator(`main a[href^="/product/${products[0].slug}"]`).first().click();
+    await page.waitForURL(/\/product\//);
+    await page.getByRole("button", { name: /^Add to cart/ }).first().click();
+    await page.reload({ waitUntil: "networkidle" });
+    const onDevice = await page.evaluate(() => JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]));
+    check("nothing on the device says how the visit began", !onDevice.includes("instagram"), onDevice);
+    await page.goto("about:blank");
+    const productPage = `/product/${products[0].slug}`;
+    let after;
+    for (let i = 0; i < 30; i++) {
+      after = await traffic();
+      if (of(after.clickList, "add-to-cart") > of(before.clickList, "add-to-cart") && of(after.pages, productPage) >= of(before.pages, productPage) + 2) break;
+      await page.waitForTimeout(150);
+    }
+    const added = (list, name) => of(after[list], name) - of(before[list], name);
+    check("one visit is counted once, under the link it came by", after.visits.now - before.visits.now === 1 && added("sources", "instagram") === 1 && added("devices", "phone") === 1, { visits: [before.visits.now, after.visits.now], sources: after.sources });
+    check("its pages and clicks are counted", added("pages", "/shop") === 1 && added("pages", productPage) === 2 && added("clickList", "add-to-cart") === 1, after.pages);
+    check("and how far it got", after.steps.product - before.steps.product === 1 && after.steps.cart - before.steps.cart === 1, after.steps);
+    check("nothing about the visitor is sent", (await context.cookies()).length === 0 && Object.keys(message).sort().join() === "clicks,from,pages,steps", message);
+  }, { inBrowser: phoneBrowser });
 
   const landing = visitor("landing page", PHONE, async (page, context) => {
     await signIn(context);
@@ -928,11 +1072,17 @@ export async function runBrowserChecks({ base, services }) {
     await scene.getByRole("tab").first().focus();
     await page.keyboard.press("ArrowRight");
     await page.waitForFunction(() => document.querySelectorAll("#origins [role=tab]")[1].getAttribute("aria-selected") === "true");
-    const place = await sign.boundingBox();
-    check("a sign still moves the scene, with the keyboard too", Math.abs(place.x + place.width / 2 - PHONE.width / 2) < 20, place);
+    let place;
+    const isInTheMiddle = () => Math.abs(place.x + place.width / 2 - PHONE.width / 2) < 20;
+    for (let i = 0; i < 20; i++) {
+      place = await sign.boundingBox();
+      if (isInTheMiddle()) break;
+      await page.waitForTimeout(100);
+    }
+    check("a sign still moves the scene, with the keyboard too", isInTheMiddle(), place);
   }, { reducedMotion: "reduce" });
 
-  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin]);
+  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin, isCounted]);
 
   // After the others, because it changes the home page for everybody.
   await visitor("festivals", PHONE, async (page, context) => {
@@ -964,6 +1114,18 @@ export async function runBrowserChecks({ base, services }) {
     check("a box put together at home arrives in the gift form", true);
 
     await page.goto(`${base}/admin/festivals`);
+    await page.getByRole("button", { name: "Change Diwali and Bhai Dooj" }).click();
+    const banner = page.getByRole("dialog", { name: "Diwali and Bhai Dooj" });
+    await banner.getByLabel("Large title on the front page").fill("A bowl for every lamp");
+    await banner.getByRole("button", { name: "Save" }).click();
+    await banner.waitFor({ state: "detached" });
+    await page.goto(base);
+    await page.reload();
+    check("the owner's own words stand on the banner", await page.getByRole("heading", { level: 1, name: "A bowl for every lamp" }).isVisible());
+    await page.goto(`${base}/admin/festivals`);
+    await page.getByRole("button", { name: "Change Diwali and Bhai Dooj" }).click();
+    await banner.getByRole("button", { name: "Back to the original" }).click();
+    await banner.waitFor({ state: "detached" });
     await page.getByRole("switch", { name: "Festival banners" }).click();
     await page.getByText("All off. The shop shows its usual page.").waitFor();
     await page.goto(base);
@@ -975,6 +1137,75 @@ export async function runBrowserChecks({ base, services }) {
     await page.getByRole("button", { name: "Export" }).click();
     check("the admin's export is a real file", /^valleynuts-orders-.*\.csv$/.test((await saved).suggestedFilename()));
   });
-  await browser.close();
+
+  // Last, because it changes the fees for everybody: what the owner sets is what the next shopper pays.
+  await visitor("the owner changes the shop", DESKTOP, async (page, context) => {
+    await context.request.post(`${base}/api/admin/login`, { data: ADMIN });
+    await page.goto(`${base}/admin/settings`);
+    const delivery = page.getByLabel("Delivery (₹)", { exact: true });
+    await delivery.waitFor();
+    check("there is nothing to save before something is changed", await page.getByRole("button", { name: "All saved" }).isDisabled());
+    await delivery.fill("");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    check("an empty fee is not taken for zero", await page.getByText("Write whole rupees from 0 to 1,000.").isVisible());
+    await delivery.fill("63");
+    await page.getByLabel("Free delivery from (₹)").fill("5000");
+    check("the owner reads what shoppers will read", await page.getByText("Free delivery on orders of ₹5,000 or more, ₹63 below ₹5,000.", { exact: false }).isVisible());
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Saved. The shop uses it now.").waitFor();
+    await page.getByRole("button", { name: "New code" }).click();
+    const code = page.getByRole("dialog", { name: "New discount code" });
+    await code.getByLabel("Code", { exact: true }).fill("snow12");
+    await code.getByLabel("How many percent").fill("12");
+    await code.getByRole("button", { name: "Save" }).click();
+    await page.getByText("SNOW12 is saved").waitFor();
+
+    await page.clock.install();
+    await page.goto(`${base}/admin/orders`);
+    await page.locator("main").getByText(/VN-/).first().waitFor();
+    // The number in the menu says that the orders are counted. Only what comes after that is new.
+    await page.locator('nav a[href="/admin/orders"]').getByText(/\d/).first().waitFor();
+    let number;
+    await visitor("a shopper after the change", PHONE, async (shop, shopContext) => {
+      await signIn(shopContext);
+      await saveCart(shop, [cartLine(product, variant, { price: variant.price / 100, quantity: 1 })]);
+      await fillCheckout(shop, "/checkout?utm_source=google");
+      await shop.getByText("Have a coupon code?").click();
+      await shop.getByPlaceholder("Enter coupon code").fill("snow12");
+      await shop.getByPlaceholder("Enter coupon code").press("Enter");
+      await shop.getByText("SNOW12 Applied!").waitFor();
+      await chooseCash(shop);
+      const goods = variant.price / 100;
+      const totalWith = (percent) => goods + 63 + 49 - Math.round((goods * percent) / 100);
+      // The owner changes the code while it is in somebody's cart.
+      await payButton(shop).filter({ hasText: `₹${totalWith(12).toLocaleString("en-IN")}` }).waitFor();
+      const { coupons } = await (await context.request.get(`${base}/api/admin/settings`)).json();
+      await context.request.put(`${base}/api/admin/settings`, { data: { coupons: coupons.map((each) => (each.code === "SNOW12" ? { ...each, value: 10 } : each)) } });
+      await payButton(shop).click();
+      await shop.getByText(/Prices in your cart have changed/).first().waitFor();
+      const total = totalWith(10);
+      await payButton(shop).filter({ hasText: `₹${total.toLocaleString("en-IN")}` }).click();
+      await shop.getByText("Order Receipt").waitFor();
+      const receiptText = await shop.locator("body").innerText();
+      number = receiptText.match(/VN-[2-9A-Z]{10}/)[0];
+      const { order } = await (await fetch(`${base}/api/orders/track?orderNumber=${number}`)).json();
+      check("a shopper pays the owner's new fee, less the owner's new code", order.total === total * 100, order);
+    });
+    check("the open page does not know the new order yet", (await page.getByText(number).count()) === 0);
+    await page.clock.fastForward(70_000);
+    await page.getByText("A new order has come in").waitFor();
+    await page.locator("main").getByText(number).first().waitFor();
+    check("a new order shows by itself, with a message", true);
+
+    await page.goto(`${base}/admin/analytics`);
+    const searched = page.getByRole("row", { name: /^Found you in a search/ });
+    await searched.waitFor();
+    const [, orders, sales] = await searched.getByRole("cell").allInnerTexts();
+    check("the owner sees who found the shop by themselves and ordered", Number(orders) >= 1 && /₹[1-9]/.test(sales), [orders, sales]);
+    await page.goto(`${base}/admin/customers`);
+    await page.getByRole("link", { name: ALICE.email }).waitFor();
+    check("the customer list has the people who ordered, and nobody else", (await page.locator("main").getByRole("listitem").count()) === (await (await context.request.get(`${base}/api/admin/customers`)).json()).count);
+  });
+  await Promise.all([browser.close(), phoneBrowser.close()]);
   return report;
 }

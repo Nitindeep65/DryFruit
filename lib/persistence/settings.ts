@@ -1,79 +1,49 @@
-import { readJsonFile, writeJsonFile } from "@/lib/file-store";
-import { SHOP } from "@/lib/shop-facts";
+import { cache } from "react";
+import { eq } from "drizzle-orm";
+import { couponsFrom, type Coupon } from "@/lib/coupons";
+import { db, isDatabaseConfigured } from "@/lib/db";
+import { changeFile, readJsonFile, writeJsonFile } from "@/lib/file-store";
+import { shopSettings } from "@/lib/schema";
+import { rulesFrom, type ShopRules } from "@/lib/shop-rules";
+import { isMissingTable, withTable } from "./with-table";
 
-export type StoreSettings = {
-  storeName: string;
-  storeEmail: string;
-  storePhone: string;
-  storeAddress: string;
-  currency: string;
-  timezone: string;
-  language: string;
-  freeShippingThreshold: number;
-  standardShipping: number;
-  expressShipping: number;
-  enableUPI: boolean;
-  enableCards: boolean;
-  enableNetBanking: boolean;
-  lowStockAlert: number;
-  emailNotifications: boolean;
-  smsNotifications: boolean;
-  orderConfirmation: boolean;
-  shippingUpdates: boolean;
-  reviewAlerts: boolean;
-  maintenanceMode: boolean;
-  allowGuestCheckout: boolean;
-  requireEmailVerification: boolean;
-  twoFactorAuth: boolean;
-  updatedAt: string;
-};
+/** What the owner has set, each under its own name. The live database gets the table with the first save. */
+type Name = "rules" | "coupons" | "prices";
+/** Not data/settings.json: that older file is in git, holds made-up examples and is used by nothing. */
+const FILE = "shop-settings.json";
+const TABLE = "create table if not exists shop_settings (name varchar(40) primary key, value jsonb not null, updated_at timestamp not null default now())";
 
-const FILE = "settings.json";
-
-export function defaultSettings(): StoreSettings {
-  return {
-    storeName: "ValleyNuts",
-    storeEmail: SHOP.email,
-    storePhone: "+91 98765 00000",
-    storeAddress: "123 Business Park, Mumbai, Maharashtra 400001",
-    currency: "INR",
-    timezone: "Asia/Kolkata",
-    language: "en",
-    freeShippingThreshold: 499,
-    standardShipping: 49,
-    expressShipping: 99,
-    enableUPI: true,
-    enableCards: true,
-    enableNetBanking: false,
-    lowStockAlert: 10,
-    emailNotifications: true,
-    smsNotifications: false,
-    orderConfirmation: true,
-    shippingUpdates: true,
-    reviewAlerts: true,
-    maintenanceMode: false,
-    allowGuestCheckout: true,
-    requireEmailVerification: false,
-    twoFactorAuth: false,
-    updatedAt: new Date().toISOString(),
-  };
+async function read(name: Name): Promise<unknown> {
+  if (!isDatabaseConfigured || !db) return (await readJsonFile<Record<string, unknown>>(FILE, {}))[name];
+  const [row] = await db.select({ value: shopSettings.value }).from(shopSettings).where(eq(shopSettings.name, name)).catch((error) => {
+    if (isMissingTable(error)) return []; // nothing has been saved yet
+    throw error;
+  });
+  return row?.value;
 }
 
-export async function getSettings(): Promise<StoreSettings> {
-  return readJsonFile(FILE, defaultSettings());
+async function save(name: Name, value: object) {
+  if (!isDatabaseConfigured || !db) {
+    return changeFile(FILE, async () => writeJsonFile(FILE, { ...(await readJsonFile<Record<string, unknown>>(FILE, {})), [name]: value }));
+  }
+  const store = db;
+  const row = { value, updatedAt: new Date() };
+  await withTable(TABLE, () => store.insert(shopSettings).values({ name, ...row }).onConflictDoUpdate({ target: shopSettings.name, set: row }));
 }
 
-export async function saveSettings(partial: Partial<StoreSettings>): Promise<StoreSettings> {
-  const current = await getSettings();
-  // Keep known settings of the right type only, so nothing else can be stored.
-  const defaults = defaultSettings();
-  const known = Object.fromEntries(
-    Object.entries(partial).filter(
-      ([key, value]) =>
-        Object.hasOwn(defaults, key) && typeof value === typeof defaults[key as keyof StoreSettings]
-    )
-  );
-  const next = { ...current, ...known, updatedAt: new Date().toISOString() };
-  await writeJsonFile(FILE, next);
-  return next;
+/** Read once for each page. Fails when the database does, because a wrong fee is worse than an error. */
+export const getRules = cache(async (): Promise<ShopRules> => rulesFrom(await read("rules")));
+export const saveRules = (rules: ShopRules) => save("rules", rulesFrom(rules));
+
+export const getCoupons = async (): Promise<Coupon[]> => couponsFrom(await read("coupons"));
+export const saveCoupons = (coupons: Coupon[]) => save("coupons", couponsFrom(coupons));
+
+/** Prices the owner has confirmed although they look unusual, by stock code. A changed price is asked about again. */
+export type MeantPrices = Record<string, number>;
+export async function getMeantPrices(): Promise<MeantPrices> {
+  const saved = Object.entries(Object(await read("prices"))).filter(([, price]) => typeof price === "number");
+  return Object.fromEntries(saved) as MeantPrices;
+}
+export async function confirmPrices(prices: MeantPrices) {
+  await save("prices", { ...(await getMeantPrices()), ...prices });
 }

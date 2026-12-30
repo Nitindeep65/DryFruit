@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { Analytics } from "@vercel/analytics/next";
 import { cookieConsent } from "@/lib/use-tracking";
 
@@ -15,6 +16,8 @@ const CookieConsent = dynamic(() => import("@/components/cookie-consent").then((
 
 export function RootOverlays() {
   const consent = useSyncExternalStore(cookieConsent.subscribe, cookieConsent.get, () => null);
+  // They are for shoppers. In the admin area they would cover the page.
+  if (usePathname().startsWith("/admin")) return null;
   return (
     <>
       <AuthModal />

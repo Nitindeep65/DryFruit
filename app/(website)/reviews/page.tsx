@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Mail } from "lucide-react";
 import { PageHeader, Section, TextLink } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
-import { enquiryLink, SHOP } from "@/lib/shop-facts";
+import { rulesForKeptPage } from "@/lib/refresh-pages";
+import { SHOP } from "@/lib/shop-facts";
+import { enquiryLink } from "@/lib/shop-rules";
 
 export const metadata: Metadata = {
   title: "Reviews",
@@ -12,7 +14,8 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-export default function ReviewsPage() {
+export default async function ReviewsPage() {
+  const rules = await rulesForKeptPage();
   return (
     <>
       <PageHeader title="No reviews yet" text="We have not published any reviews. When there are some, they will be from people who bought from us." trail={[{ label: "Reviews" }]} />
@@ -23,11 +26,11 @@ export default function ReviewsPage() {
             Tell us how it was, good or bad. Your order number helps us to find what you bought.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <a href={enquiryLink("How my order was", "Order number: VN-\r\nWhat I bought:\r\nHow it was:\r\n")} className={buttonVariants({ variant: "cta", size: "xl" })}><Mail /> Write to us</a>
+            <a href={enquiryLink(rules, "How my order was", "Order number: VN-\r\nWhat I bought:\r\nHow it was:\r\n")} className={buttonVariants({ variant: "cta", size: "xl" })}><Mail /> Write to us</a>
             <TextLink href="/shop">See all products</TextLink>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            This opens your mail app. The address is <a href={`mailto:${SHOP.email}`} className="font-semibold text-terracotta underline underline-offset-4">{SHOP.email}</a>.
+            This opens your mail app. The address is <a href={`mailto:${rules.email}`} className="font-semibold text-terracotta underline underline-offset-4">{rules.email}</a>.
           </p>
         </div>
       </Section>

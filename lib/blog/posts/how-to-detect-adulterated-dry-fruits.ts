@@ -1,4 +1,3 @@
-import { SHOP } from "../../shop-facts";
 import type { BlogPost } from "../types";
 
 export const post: BlogPost = {
@@ -128,7 +127,7 @@ export const post: BlogPost = {
     {
       type: "note",
       title: "Hold us to the same rules",
-      text: `If a pack from us has insects, mould or a rancid taste, write to ${SHOP.email} with a photo and the batch number.`,
+      text: `If a pack from us has insects, mould or a rancid taste, [write to us](/support#contact) with a photo and the batch number.`,
     },
   ],
   questions: [

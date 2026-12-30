@@ -8,15 +8,15 @@ import { RootOverlays } from "@/components/root-overlays";
 const text = Figtree({ variable: "--font-sans", subsets: ["latin"] });
 const display = Marcellus({ variable: "--font-display", subsets: ["latin"], weight: "400" });
 
-const description =
-  "Buy Kashmiri walnuts and almonds, dried apricots, dates, cherries and mountain honey online in India. The origin of every product is on its page. Free delivery on orders of ₹499 or more.";
+// The pages about products name the foods that are on sale. This is for the others.
+const description = "Nuts and dried fruits from Kashmir and beyond, delivered across India.";
 
 // Each page sets its own canonical address. One set here would tell Google that
 // every page without its own is a copy of the home page.
 export const metadata: Metadata = {
   metadataBase: new URL(SHOP.url),
   title: {
-    default: "ValleyNuts – Kashmiri dry fruits, nuts and honey online",
+    default: `${SHOP.name} – nuts and dried fruits from Kashmir and beyond`,
     template: "%s | ValleyNuts",
   },
   description,

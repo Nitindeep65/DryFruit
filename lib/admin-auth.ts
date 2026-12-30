@@ -53,6 +53,9 @@ function sign(payload: string, credentials: Credentials) {
   return createHmac("sha256", signingKey(credentials)).update(payload).digest("base64url");
 }
 
+/** Stands for a text that must not be stored, such as a network address. Nobody can turn it back. */
+export const fingerprint = (text: string, credentials: Credentials) => sign(`seen:${text}`, credentials);
+
 export async function startAdminSession(credentials: Credentials) {
   const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   const payload = `${expires}.${randomBytes(16).toString("base64url")}`;

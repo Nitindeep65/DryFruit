@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { Container, PageHeader, Section, SectionHeading, TextLink } from "@/components/site/section";
 import { packSize } from "@/lib/format";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage } from "@/lib/refresh-pages";
-import { enquiryLink, SHOP } from "@/lib/shop-facts";
+import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
+import { SHOP } from "@/lib/shop-facts";
+import { enquiryLink } from "@/lib/shop-rules";
 import { NutritionTable } from "./nutrition-table";
 
 export const metadata: Metadata = {
   title: "Nutrition guide: calories, protein and allergens",
-  description: "Calories, protein, fat, carbohydrate and fibre in a serving of our nuts, dried fruits and honey. With allergens, what 30 g looks like and how to store them.",
+  description: "Calories, protein, fat, carbohydrate and fibre in a serving of our nuts and dried fruits. With allergens, what 30 g looks like and how to store them.",
   alternates: { canonical: `${SHOP.url}/nutrition` },
 };
 
@@ -18,13 +19,13 @@ const storing = [
   "Close the pack well, or move the food to an airtight jar.",
   "Keep it cool, dry and out of the sun.",
   "In the hot months, keep nuts in the fridge in a closed jar.",
-  "Honey can stay in the cupboard. If it sets, stand the jar in warm water.",
   "Go by the best-before date on the pack.",
 ];
 
 export default async function NutritionPage() {
   // Without calories there are no figures to show, as with shilajit, which is not a dry fruit.
   const products = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct).filter((product) => product.nutritionFacts.calories > 0);
+  const rules = await rulesForKeptPage();
   const allergens = [...new Set(products.flatMap((product) => product.allergens))];
   const without = products.filter((product) => product.allergens.length === 0);
 
@@ -34,7 +35,7 @@ export default async function NutritionPage() {
         title="Nutrition guide"
         text="What is in one serving, which products contain allergens, what 30 g looks like and how to keep it fresh."
         trail={[{ label: "Nutrition guide" }]}
-        pictures={["/products/almonds.jpg", "/products/apricots.jpg"]}
+        pictures={["/products/almonds.jpg", "/products/dates.jpg"]}
       />
 
       <Section className="py-8 sm:py-12 lg:py-16" aria-labelledby="serving">
@@ -63,7 +64,7 @@ export default async function NutritionPage() {
             )}
             <p className="text-muted-foreground">
               We also sell tree nuts, so traces are possible in every product. If you have an allergy, read the label and{" "}
-              <a href={enquiryLink("A question about allergens", "Product:\r\nMy question:\r\n")} className="font-semibold text-terracotta underline underline-offset-4">write to us</a>{" "}
+              <a href={enquiryLink(rules, "A question about allergens", "Product:\r\nMy question:\r\n")} className="font-semibold text-terracotta underline underline-offset-4">write to us</a>{" "}
               before you order.
             </p>
           </div>

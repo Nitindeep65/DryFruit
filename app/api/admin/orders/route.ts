@@ -1,21 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
 import { requireAdmin } from "@/lib/admin-auth";
+import { STAGES, type Stage } from "@/lib/order-stage";
 import { safeError } from "@/lib/safe-error";
 
-export async function GET(request: NextRequest) {
+const PAGE = 50;
+const MOST = 500;
+/** What the admin may set. "refunded" is written by the payment check only. */
+const STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+
+/** One page of the list. A POST, because a search can be a customer's phone or email, and addresses end up in the host's log. */
+export async function POST(request: NextRequest) {
   const denied = await requireAdmin();
   if (denied) return denied;
 
   try {
-    const { searchParams } = new URL(request.url);
-    const { orders, source } = await orderPersistence.listOrders({
-      status: searchParams.get('status') || undefined,
-      search: searchParams.get('search') || undefined,
-      limit: parseInt(searchParams.get('limit') || '50'),
-      offset: parseInt(searchParams.get('offset') || '0'),
-    });
-    return NextResponse.json({ success: true, orders, count: orders.length, source });
+    const { stage, search, offset, limit } = Object(await request.json().catch(() => null));
+    const page = Number.isInteger(limit) ? Math.min(Math.max(limit, PAGE), MOST) : PAGE;
+    const [{ orders }, counts] = await Promise.all([
+      orderPersistence.listOrders({
+        stage: typeof stage === 'string' && Object.hasOwn(STAGES, stage) ? (stage as Stage) : undefined,
+        search: typeof search === 'string' ? search.slice(0, 100) : undefined,
+        // One more than shown, to know if there are older ones.
+        limit: page + 1,
+        offset: Number.isInteger(offset) && offset > 0 ? offset : 0,
+      }),
+      orderPersistence.countOrders(),
+    ]);
+    return NextResponse.json({ success: true, orders: orders.slice(0, page), hasMore: orders.length > page, counts });
   } catch (error) {
     console.error('Error fetching orders:', safeError(error));
     return NextResponse.json({ success: false, error: 'Failed to fetch orders' }, { status: 500 });
@@ -29,8 +41,8 @@ export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json();
     const { orderId, status } = body;
-    if (!orderId || !status) {
-      return NextResponse.json({ success: false, error: 'Missing orderId or status' }, { status: 400 });
+    if (!orderId || !STATUSES.includes(status)) {
+      return NextResponse.json({ success: false, error: 'Missing orderId or an unknown status' }, { status: 400 });
     }
     const ok = await orderPersistence.updateOrderStatus(Number(orderId), status);
     if (!ok) {

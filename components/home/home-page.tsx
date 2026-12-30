@@ -3,6 +3,7 @@ import type { Product } from "@/lib/data";
 import type { Festival } from "@/lib/festivals";
 import { findKind } from "@/lib/same-product";
 import { SHOP } from "@/lib/shop-facts";
+import { deliveryTexts, type ShopRules } from "@/lib/shop-rules";
 import { cn } from "@/lib/utils";
 import { BlogTeaser } from "@/components/home/blog-teaser";
 import { FestivalHero } from "@/components/festival/festival-hero";
@@ -22,22 +23,23 @@ import { Moments } from "./moments";
 import { Promises } from "./promises";
 import { Questions } from "./questions";
 
-const organizationSchema = {
+const organizationSchema = ({ email, phone }: ShopRules) => ({
   "@context": "https://schema.org",
   "@type": "OnlineStore",
   "@id": `${SHOP.url}/#shop`,
   name: SHOP.name,
   url: SHOP.url,
   logo: `${SHOP.url}/logo.png`,
-  email: SHOP.email,
+  email,
+  ...(phone && { telephone: phone }),
   areaServed: "IN",
   address: { "@type": "PostalAddress", addressRegion: "Jammu & Kashmir", addressCountry: "IN" },
-};
+});
 
 const websiteSchema = { "@context": "https://schema.org", "@type": "WebSite", name: SHOP.name, url: SHOP.url };
 
 /** The landing page. While a festival runs, its banner takes the top and its products come first. */
-export function HomePage({ products, festival }: { products: Product[]; festival: Festival | null }) {
+export function HomePage({ products, festival, rules }: { products: Product[]; festival: Festival | null; rules: ShopRules }) {
   const ofFestival = festival?.shelf.slugs.map((slug) => findKind(products, slug)) ?? [];
   const place = (product: Product) => {
     const inFestival = ofFestival.indexOf(product);
@@ -47,10 +49,10 @@ export function HomePage({ products, festival }: { products: Product[]; festival
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([organizationSchema, websiteSchema]) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([organizationSchema(rules), websiteSchema]) }} />
 
-      {festival ? <FestivalHero festival={festival} products={products} /> : <Hero products={products} />}
-      <Promises />
+      {festival ? <FestivalHero festival={festival} products={products} time={deliveryTexts(rules).time} /> : <Hero products={products} />}
+      <Promises rules={rules} />
 
       {first.length > 0 && (
         <Section className="lg:pt-16">

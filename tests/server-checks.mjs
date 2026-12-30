@@ -11,6 +11,9 @@ const PUBLIC = new Set([
   "GET /api/admin/session",
   "DELETE /api/admin/session",
   "GET /api/cms",
+  "POST /api/count",
+  "POST /api/coupons/check",
+  "GET /api/pictures/1",
   "POST /api/events/track",
   "POST /api/orders/create",
   "GET /api/orders/track",
@@ -31,7 +34,7 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const report = createReport(name);
   const { check } = report;
 
-  async function call(url, { method = "GET", body, cookie, token, ip } = {}) {
+  async function call(url, { method = "GET", body, cookie, token, ip, headers } = {}) {
     const isForm = body instanceof FormData;
     const response = await fetch(base + url, {
       method,
@@ -41,6 +44,7 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
         ...(cookie && { cookie }),
         ...(token && { authorization: `Bearer ${token}` }),
         ...(ip && { "x-real-ip": ip }),
+        ...headers,
       },
       body: isForm || !body ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(25_000),
@@ -88,6 +92,8 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const oldDefault = await post("/api/admin/login", { email: "admin@valleynuts.shop", password: "admin123" });
   check("the old default password is refused", oldDefault.status === 401);
 
+  const faraway = await post("/api/admin/login", ADMIN, { ip: "203.0.113.7" });
+  check("the admin can sign in from any place", faraway.status === 200 && (await call("/admin/login", { ip: "203.0.113.7" })).status === 200, faraway.text);
   const login = await post("/api/admin/login", { ...ADMIN, email: ADMIN.email.toUpperCase() });
   const setCookie = login.headers.get("set-cookie") ?? "";
   const admin = { cookie: setCookie.split(";")[0] };
@@ -96,27 +102,33 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   check("the answer does not contain the token", !login.text.includes("token"));
   check("the site knows the admin is signed in", (await call("/api/admin/session", admin)).json.signedIn === true);
   check("and a stranger is not", (await call("/api/admin/session")).json.signedIn === false);
-  for (const page of ["orders", "customers", "settings", "content", "analytics"]) {
+  for (const page of ["orders/count", "customers", "settings", "content", "analytics"]) {
     const { status, json, text } = await call(`/api/admin/${page}`, admin);
     check(`the admin can read ${page}`, status === 200 && json.success, text);
   }
 
-  const settings = await call("/api/admin/settings", {
-    method: "PUT",
-    body: { storeName: "T", adminPassword: "hacked-pass-1", freeShippingThreshold: "x" },
-    ...admin,
-  });
-  const saved = settings.json.settings;
-  check(
-    "settings keep only known fields of the right kind",
-    saved.storeName === "T" && !("adminPassword" in saved) && typeof saved.freeShippingThreshold === "number",
-    settings.text
-  );
+  const change = (body) => call("/api/admin/settings", { method: "PUT", body, ...admin });
+  const { rules } = (await call("/api/admin/settings", admin)).json;
+  const extra = await change({ rules: { ...rules, adminPassword: "hacked-pass-1" } });
+  check("settings keep only known fields", extra.status === 200 && !extra.text.includes("adminPassword") && !(await call("/api/admin/settings", admin)).text.includes("adminPassword"), extra.text);
+  const badRules = await Promise.all([{ deliveryFee: -49 }, { codFee: "x" }, { email: "javascript:alert(1)" }, { phone: "<b>1</b>" }, { daysFrom: 9, daysUntil: 2 }].map((bad) => change({ rules: { ...rules, ...bad } })));
+  check("a wrong setting is refused, with the reason", badRules.every(({ status, json }) => status === 400 && json.error.length > 10), badRules.map(({ text }) => text));
+  check("and so is one that says nothing", (await change({})).status === 400 && (await change({ meantPrices: { a: "cheap" } })).status === 400);
 
   const form = new FormData();
   form.append("file", new File(["<script>1</script>"], "evil.html", { type: "image/png" }));
   const upload = await post("/api/upload", form, admin);
   check("an uploaded picture is never saved as a web page", /\.png$/.test(upload.json?.url ?? ""), upload.text);
+  if (pool) {
+    // The live site cannot write files, so pictures are in the database.
+    const picture = await call(upload.json.url);
+    check("it is shown as a picture, whatever is in it", picture.status === 200 && picture.headers.get("content-type") === "image/png" && picture.headers.get("x-content-type-options") === "nosniff", picture.headers.get("content-type"));
+    check("a picture has one address only, so the cache cannot be avoided", (await call(`${upload.json.url}?a=1`)).status === 404);
+    check("a picture nobody uploaded is not found", (await call("/api/pictures/00000000-0000-0000-0000-000000000000.png")).status === 404);
+  }
+  const page = new FormData();
+  page.append("file", new File(["<script>1</script>"], "evil.png", { type: "text/html" }));
+  check("a web page is not taken as a picture", (await post("/api/upload", page, admin)).status === 400);
 
   // ── Products: the API takes rupees and stores paise ───────────────────────
   const slug = `t-${randomBytes(4).toString("hex")}`;
@@ -131,6 +143,10 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   check("the admin can add a product", created.status === 201, created.text);
   const { product } = (await call(`/api/products/${slug}`)).json;
   check("₹1099 is stored as 109900 paise", product.variants.some((v) => v.price === 109900), product.variants);
+  const hindi = await post("/api/products", { name: "कश्मीरी अखरोट", category: "nuts", variants: [{ ...variant(50), sku: `${slug}-hi` }] }, admin);
+  check("a name that gives no address is refused, because nobody could open or delete the product", hindi.status === 400, hindi.text);
+  const free = await call(`/api/products/${slug}`, { method: "PUT", body: { variants: [{ ...variant(0) }] }, ...admin });
+  check("a pack for ₹0 is refused and changes nothing", free.status === 400 && (await call(`/api/products/${slug}`)).json.product.variants.length === 3, free.text);
 
   // ── The shop says only what it can prove (.claude/rules/claims.md) ────────
   const unproven = /lab[- ]tested|lab report|FSSAI|GI[- ]tagged|export quality|\borganic\b|no preservatives|100% (natural|pure)|\d[\d,]*\+? happy customers|aggregateRating/i;
@@ -173,6 +189,8 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const onSale = new Set((await call("/api/products")).json.products.map(({ category }) => category));
   const linked = [["nuts", "/shop/nuts"], ["dried-fruits", "/shop/dried-fruits"], ["mixes", "/shop/honey-and-more"]].map(([category, page]) => [onSale.has(category), siteMap.includes(`href="${page}"`), siteMap.includes(`href="/shop?category=${category}"`)]);
   check("no page links to a group that holds nothing", linked.every(([sold, footer, menu]) => sold === footer && sold === menu), linked);
+  const robots = (await call("/robots.txt")).text;
+  check("search engines may see the uploaded pictures, but not the admin area", /Allow: \/api\/pictures\//.test(robots) && /Disallow: \/admin/.test(robots) && /Disallow: \/api\/\n/.test(robots), robots);
   check("the sitemap file lists the group pages and no private page", sitemapXml.includes("/shop/nuts<") && !/\/(checkout|account|admin)</.test(sitemapXml));
   const group = dataOf(photoPage).find((data) => data["@type"] === "ProductGroup");
   const offers = group?.hasVariant.map(({ offers: { price, url } }) => `${price} ${new URL(url).search}`);
@@ -535,6 +553,83 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
     check("and leaves no half-saved order", (await countOrders()) === before);
   }
 
+  // ── What the owner changes in the admin area reaches every part of the shop ─
+  const readUntil = async (url, isRight) => {
+    let text = "";
+    // The first visit after a change may still get the kept page.
+    for (let i = 0; i < 20; i++) {
+      text = (await call(url)).text.replaceAll("<!-- -->", "");
+      if (isRight(text)) return true;
+      await setTimeout(150);
+    }
+    return false;
+  };
+  const newRules = { ...rules, deliveryFee: 63, freeDeliveryFrom: 1200, codFee: 21, giftWrapFee: 37, daysFrom: 2, daysUntil: 4, email: "owner@example.com", phone: "+91 98765 43210", whatsapp: "+91 98765 43211" };
+  check("new fees and contacts are saved", (await change({ rules: newRules })).status === 200);
+  const pagesWithRules = ["/", "/shop", `/product/${partner}`, "/support", "/terms", "/gifting"];
+  const oldRules = /.{40}(?:(?:of|below|over|above|from) ₹499|valleynuts@valleynuts).{20}/;
+  const followed = await Promise.all(pagesWithRules.map((url) => readUntil(url, (text) => text.includes("₹1,200") && text.includes("owner@example.com") && !oldRules.test(text))));
+  const wrongPages = await Promise.all(pagesWithRules.filter((_, index) => !followed[index]).map(async (url) => {
+    const { text } = await call(url);
+    return [url, text.includes("₹1,200"), text.includes("owner@example.com"), oldRules.exec(text)?.[0]];
+  }));
+  check("every page shows the new delivery fee and email", wrongPages.length === 0, wrongPages);
+  check("and the phone and WhatsApp numbers", await readUntil("/support", (text) => text.includes("tel:+919876543210") && text.includes("https://wa.me/919876543211")));
+  check("the delivery time follows too", await readUntil("/terms", (text) => text.includes("2–4 business days") && !text.includes("3–7 business days")));
+  await accepts("an order with the new fees", 1099 + 63 + 21 + 37, { items: [item(250)], giftWrap: true, paymentMethod: "cod" });
+  await refuses("an order at the old fee", 409, { expectedTotal: 1099 }, "CART_CHANGED");
+  await change({ rules: { ...newRules, cashOnDelivery: false } });
+  await refuses("cash when the owner does not take it", 409, { expectedTotal: 1099 + 63 + 21, paymentMethod: "cod" }, "CART_CHANGED");
+  check("no page promises cash then", await readUntil("/", (text) => !/cash on delivery/i.test(text)));
+  await change({ rules });
+  check("the old values can come back", (await readUntil("/", (text) => text.includes("₹499"))) && (await readUntil("/terms", (text) => text.includes("₹499"))));
+
+  // ── Discount codes ────────────────────────────────────────────────────────
+  const { coupons } = (await call("/api/admin/settings", admin)).json;
+  const tryCode = (code, subtotal = 1099, ip = "198.51.100.20") => post("/api/coupons/check", { code, subtotal }, { ip });
+  const fresh = { code: "WINTER15", type: "percent", value: 15, minSubtotal: 500, lastDay: null, isOn: true };
+  check("a code nobody made is refused", (await tryCode("winter15")).json.success === false);
+  check("a new code is saved", (await change({ coupons: [fresh, ...coupons] })).json.coupons?.length === coupons.length + 1);
+  const known = await tryCode(" winter15 ");
+  check("and works at once", known.json.coupon?.value === 15 && known.json.coupon.label === "15% off orders from ₹500", known.text);
+  await accepts("the new code", 1099 - 165, { items: [item(250)], couponCode: "WINTER15" });
+  check("the owner sees in how many orders it is", (await call("/api/admin/settings", admin)).json.used.WINTER15 === 1);
+  await change({ coupons: [{ ...fresh, lastDay: "2020-01-01" }, ...coupons] });
+  check("a code ends after its last day", /has ended/.test((await tryCode("WINTER15")).json.error));
+  await refuses("a code that has ended", 400, { couponCode: "WINTER15", expectedTotal: 1099 - 165 }, "COUPON");
+  await change({ coupons: [{ ...fresh, isOn: false }, ...coupons] });
+  check("a code that is off looks like no code", (await tryCode("WINTER15")).text === (await tryCode("NOSUCHCODE")).text);
+  const badCoupons = await Promise.all([[{ ...fresh, value: 100 }], [fresh, fresh], [{ ...fresh, code: "<b>" }], [null], Array(101).fill(fresh)].map((list) => change({ coupons: list })));
+  check("a wrong code is not saved", badCoupons.every(({ status }) => status === 400) && (await call("/api/admin/settings", admin)).json.coupons.length === coupons.length + 1, badCoupons.map(({ text }) => text));
+  await change({ coupons });
+  const guessedCodes = await Promise.all(Array.from({ length: 30 }, (_, i) => tryCode(`GUESS${i}`, 1099, "198.51.100.21")));
+  check("codes cannot be found by trying many", guessedCodes.filter(({ status }) => status === 429).length === 10);
+
+  // ── Prices that look wrong ────────────────────────────────────────────────
+  const oddPrices = async () => (await call("/api/admin/analytics?days=7", admin)).json.data.todo.oddPrices;
+  check("a price that looks wrong is on the owner's list", (await oddPrices()).includes("Test Nuts"), await oddPrices());
+  await change({ meantPrices: { [`${slug}-500`]: 50, [`${slug}-250`]: 1099, [`${slug}-100`]: 300 } });
+  check("and leaves it when the owner says that it is right", !(await oddPrices()).includes("Test Nuts"), await oddPrices());
+
+  // ── Customers come from their orders ──────────────────────────────────────
+  const { customers } = (await call("/api/admin/customers", admin)).json;
+  const { orders: everyOrder } = (await post("/api/admin/orders", { limit: 500 }, admin)).json;
+  const emails = new Set(everyOrder.map(({ guestEmail }) => guestEmail.toLowerCase()));
+  const alice = customers.find(({ id }) => id === "alice@example.com");
+  const alices = everyOrder.filter(({ guestEmail, orderStatus, paymentStatus, paymentMethod }) => guestEmail.toLowerCase() === "alice@example.com" && orderStatus !== "cancelled" && (paymentStatus === "completed" || (/cod/i.test(paymentMethod) && !["refunded", "failed"].includes(paymentStatus))));
+  check("the customers are the people who ordered, once each", customers.length === emails.size && customers.every(({ id }) => emails.has(id)), customers.map(({ id }) => id));
+  check("with what they really bought", alice.totalOrders === alices.length && alice.totalSpent === alices.reduce((sum, { total }) => sum + total, 0) / 100 && alice.city === "Pune", { alice, orders: alices.length });
+
+  // ── Who found the shop by themselves, and ordered ─────────────────────────
+  const bySource = async () => Object.fromEntries((await call("/api/admin/analytics?days=7", admin)).json.data.sales.sources.map(({ source, orders }) => [source, orders]));
+  const earlier = await bySource();
+  const inCash = { items: [item(250)], paymentMethod: "cod" };
+  await accepts("an order after a Google search", 1099 + 49, { ...inCash, cameFrom: "google" });
+  await accepts("an order with a made-up origin", 1099 + 49, { ...inCash, cameFrom: "constructor" });
+  await accepts("an order whose origin is no word", 1099 + 49, { ...inCash, cameFrom: { $gt: "" } });
+  const later = await bySource();
+  check("an order is counted under the way its visit began", later.google === (earlier.google ?? 0) + 1 && later.null === (earlier.null ?? 0) + 2 && !Object.hasOwn(later, "constructor"), later);
+
   // ── Festivals ─────────────────────────────────────────────────────────────
   const setFestival = (body) => call("/api/admin/festivals", { method: "PUT", body, ...admin });
   const home = async () => (await call("/")).text;
@@ -556,8 +651,64 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const kept = await call("/api/admin/festivals", admin);
   check("the switches are remembered", kept.json.switches.allOff === true && kept.json.switches.choices.holi === "on", kept.text);
   check("they are not listed as a text of the shop", !(await call("/api/cms?admin=true", admin)).text.includes("festival-switches"));
+  const words = { title: "Colours and kahwa", dates: { from: "2027-03-15", until: "2027-03-24", day: "2027-03-23" } };
+  check("the owner can change the dates and words of a festival", (await setFestival({ id: "holi", change: words })).json.success);
+  await setFestival({ allOff: false });
+  check("and the shop uses them", (await homeShows("Colours and kahwa")) && (await call("/festival-preview/holi")).text.includes("Colours and kahwa"));
+  const badChanges = await Promise.all([{ title: "x".repeat(41) }, { dates: { from: "2027-03-20", until: "2027-03-01" } }, { dates: { from: "x", until: "y" } }, "text", []].map((change) => setFestival({ id: "holi", change })));
+  check("wrong dates and words are refused", badChanges.every(({ status }) => status === 400), badChanges.map(({ text }) => text));
+  const original = await setFestival({ id: "holi", change: null });
+  check("the original can come back", !("holi" in original.json.switches.changes) && (await homeShows("gujiya inside")), original.text);
   await setFestival({ id: "holi", choice: "date" });
   check("a festival can go back to its dates", Object.keys((await setFestival({ allOff: false })).json.switches.choices).length === 0);
+
+  // ── The owner's orders and figures ────────────────────────────────────────
+  const orders = async (query) => (await post("/api/admin/orders", query, admin)).json;
+  const all = await orders({});
+  const stages = await Promise.all(["new", "processing", "shipped", "delivered", "unpaid", "cancelled"].map(async (stage) => ({ stage, list: await orders({ stage }) })));
+  check("every order is in one list only", stages.reduce((sum, { list }) => sum + list.orders.length, 0) === Object.values(all.counts).reduce((sum, count) => sum + count, 0) && stages.every(({ stage, list }) => list.orders.length === all.counts[stage]), all.counts);
+  check("a cash order waits to be packed, an online one without money does not", stages[0].list.orders.some(({ paymentMethod }) => /cod/i.test(paymentMethod)) && stages[4].list.orders.every(({ paymentMethod, paymentStatus }) => !/cod/i.test(paymentMethod) && paymentStatus !== "completed"));
+  check("orders are found by city and by phone", (await orders({ search: "pUNe" })).orders.length > 0 && (await orders({ search: "98765 00001" })).orders.length > 0 && (await orders({ search: "Nowhere" })).orders.length === 0);
+  const older = await orders({ offset: 2 });
+  check("older orders follow without a gap", all.orders.length > 3 && older.orders[0].id === all.orders[2].id && (await orders({ limit: 1e9, offset: -5, stage: "x" })).orders.length === all.orders.length);
+  const [{ id: anOrder }] = all.orders;
+  check("a made-up state is refused", (await call("/api/admin/orders", { method: "PATCH", body: { orderId: anOrder, status: "lost" }, ...admin })).status === 400);
+  const waiting = (await call("/api/admin/orders/count", admin)).json;
+  check("the menu shows how many orders wait", waiting.success && waiting.counts.new === all.counts.new, waiting);
+
+  const figures = async () => (await call("/api/admin/analytics?days=7", admin)).json.data;
+  const count = (body, more = {}) => post("/api/count", body, { ip: "198.51.100.1", ...more });
+  const phone = { headers: { "user-agent": "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36" } };
+  const before = await figures();
+  const visit = { from: "google", pages: ["/", `/product/${slug}`, "/secret/alice@example.com"], steps: ["product", "product"], clicks: { product: 2, hacked: 5, pay: -1, search: "many" } };
+  const counted = await Promise.all([count(visit, phone), count(visit)]);
+  // None of these may change a number.
+  await Promise.all([
+    count(visit, { headers: { "user-agent": "Googlebot/2.1 (+http://www.google.com/bot.html)" } }),
+    count(visit, { headers: { "sec-fetch-site": "cross-site" } }),
+    count(visit, admin),
+    count({ from: "constructor", pages: "x", steps: [["cart"]], clicks: null }),
+  ]);
+  const after = await figures();
+  const more = (list) => Object.fromEntries(after.traffic[list].map(({ name, count: now }) => [name, now - (before.traffic[list].find((row) => row.name === name)?.count ?? 0)]).filter(([, added]) => added));
+  check("visits and clicks are counted", counted.every(({ status }) => status === 204) && after.traffic.visits.now === before.traffic.visits.now + 2 && after.traffic.clicks.now === before.traffic.clicks.now + 4, after.traffic.today);
+  check("the page that a search led to is noted", more("found")["/"] === 2, more("found"));
+  check("under names the shop knows, and never an address somebody made up", JSON.stringify([more("sources"), more("clickList")]) === '[{"google":2},{"product":4}]' && more("pages").other === 2 && !JSON.stringify(after).includes("secret"), more("pages"));
+  check("phones and computers are told apart", more("devices").phone === 1 && more("devices").computer === 1, more("devices"));
+  check("a step counts once for each visit", after.traffic.steps.product === before.traffic.steps.product + 2, after.traffic.steps);
+  check("too long a message is refused", (await count({ pages: ["x".repeat(5000)] })).status === 413);
+  const flood = [];
+  for (let i = 0; i < 3; i++) flood.push(...(await Promise.all(Array.from({ length: 80 }, () => count({}, { ip: "198.51.100.2" })))));
+  check("one computer cannot flood the figures", flood.some(({ status }) => status === 429));
+  const manyVisits = await Promise.all(Array.from({ length: 40 }, () => count({ from: "google" }, { ip: "198.51.100.3" })));
+  check("nor make up many visits", manyVisits.filter(({ status }) => status === 204).length === 30);
+  const events = await Promise.all(Array.from({ length: 70 }, () => post("/api/events/track", {}, { ip: "198.51.100.4" })));
+  check("nor fill the database with events", events.filter(({ status }) => status === 429).length === 10);
+  check("the sales are those of the orders list", after.sales.orders.now > 0 && after.sales.perDay.length === 7 && after.sales.cities[0]?.city === "Pune" && after.todo.toPack === all.counts.new + all.counts.processing, after.sales);
+  if (pool) {
+    const { rows } = await pool.query("select kind, name from counters where kind = 'sign-in'");
+    check("the tries to sign in are kept without the address", !JSON.stringify(rows).includes("203.0.113"), rows);
+  }
 
   // ── Signing out and guessing passwords ────────────────────────────────────
   // The one without a pack size stays: the browser checks show that the shop copes with it.
@@ -573,6 +724,10 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   let last;
   for (let i = 0; i < 11; i++) last = await guess("10.0.0.9", i);
   check("the 11th guess in a row is refused", last.status === 429, `${last.status}`);
+  if (pool) {
+    const { rows } = await pool.query("select name, count from counters where kind = 'sign-in' order by count desc");
+    check("the guesses are counted in the database too, for all copies of the site", rows.length === 2 && rows[0].count === 10 && !/10\.0\.0/.test(JSON.stringify(rows)), rows);
+  }
 
   return report;
 }

@@ -1,7 +1,7 @@
 import { packSize } from "@/lib/format";
 import { orderTotals } from "@/lib/pricing";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage } from "@/lib/refresh-pages";
+import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
 import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
 import { absolute, packUrl } from "@/lib/structured-data";
 import { line, xmlAnswer } from "@/lib/xml";
@@ -20,7 +20,7 @@ const money = (rupees: number) => `${rupees.toFixed(2)} INR`;
  * photo are in it: Google does not accept drawings in place of the product.
  */
 export async function GET() {
-  const stored = await productsForKeptPage({ limit: 200 });
+  const [stored, rules] = await Promise.all([productsForKeptPage({ limit: 200 }), rulesForKeptPage()]);
   const items = stored.flatMap((entry) => {
     const product = convertDBProduct(entry);
     if (/shilajit/.test(product.slug)) return []; // a supplement, which Google treats more strictly
@@ -50,7 +50,7 @@ export async function GET() {
         line("g:unit_pricing_base_measure", "100g"),
         line("g:google_product_category", kind),
         line("g:product_type", SHOP_GROUPS.find(({ category }) => category === product.category)?.label),
-        `<g:shipping>${line("g:country", "IN")}${line("g:price", money(orderTotals({ subtotal: pack.price }).shippingFee))}</g:shipping>`,
+        `<g:shipping>${line("g:country", "IN")}${line("g:price", money(orderTotals({ subtotal: pack.price }, rules).shippingFee))}</g:shipping>`,
         "</item>",
       ].filter(Boolean).join("\n");
     });
@@ -59,7 +59,7 @@ export async function GET() {
 <channel>
 ${line("title", SHOP.name)}
 ${line("link", SHOP.url)}
-${line("description", "Dry fruits, nuts and honey")}
+${line("description", "Nuts and dried fruits from Kashmir and beyond")}
 ${items.join("\n")}
 </channel>
 </rss>`);

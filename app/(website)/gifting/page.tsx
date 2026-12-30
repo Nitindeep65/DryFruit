@@ -5,23 +5,27 @@ import { ProductCard } from "@/components/product-card";
 import { Container, PageHeader, Section, TextLink } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { rupees } from "@/lib/format";
-import { GIFT_WRAP_FEE } from "@/lib/pricing";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage } from "@/lib/refresh-pages";
-import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
+import { SHOP } from "@/lib/shop-facts";
+import { deliveryTexts } from "@/lib/shop-rules";
 import { cn } from "@/lib/utils";
 import { BulkPrices } from "./bulk-prices";
 
-export const metadata: Metadata = {
-  title: "Dry fruit gift boxes for weddings, festivals and work",
-  description: `Ask for a price for dry fruit gift boxes: say how many, for which day and what should be inside. Gift wrap for a single order costs ${rupees(GIFT_WRAP_FEE)}.`,
-  alternates: { canonical: `${SHOP.url}/gifting` },
-};
+const wrapCost = (fee: number) => (fee ? `costs ${rupees(fee)}` : "is free");
 
-const ways = [
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Dry fruit gift boxes for weddings, festivals and work",
+    description: `Ask for a price for dry fruit gift boxes: say how many, for which day and what should be inside. Gift wrap for a single order ${wrapCost((await rulesForKeptPage()).giftWrapFee)}.`,
+    alternates: { canonical: `${SHOP.url}/gifting` },
+  };
+}
+
+const waysToGive = (giftWrapFee: number) => [
   {
     title: "One gift",
-    text: `Fill a cart, add gift wrap for ${rupees(GIFT_WRAP_FEE)} at checkout and write a short message. Enter the address of the person who gets it.`,
+    text: `Fill a cart, add gift wrap${giftWrapFee ? ` for ${rupees(giftWrapFee)}` : ""} at checkout and write a short message. Enter the address of the person who gets it.`,
     link: { href: "/shop", label: "Choose products" },
   },
   {
@@ -36,6 +40,7 @@ const ways = [
 
 export default async function GiftingPage() {
   const giftBoxes = (await productsForKeptPage({ category: "gift-boxes" })).map(convertDBProduct);
+  const rules = await rulesForKeptPage();
   const hasBoxes = giftBoxes.length > 0;
 
   return (
@@ -76,7 +81,7 @@ export default async function GiftingPage() {
           <div className={cn(hasBoxes && "lg:col-span-2")}>
             <h2 className="font-heading text-[1.75rem] leading-tight text-walnut sm:text-4xl">Three ways to give</h2>
             <ul className={cn("mt-5 grid gap-x-8", hasBoxes && "lg:grid-cols-3")}>
-              {ways.map((way) => (
+              {waysToGive(rules.giftWrapFee).map((way) => (
                 <li key={way.title} className="border-t border-walnut/20 py-4">
                   <h3 className="text-base font-semibold text-walnut">{way.title}</h3>
                   <p className="mt-1 text-base leading-relaxed text-muted-foreground">{way.text}</p>
@@ -102,7 +107,7 @@ export default async function GiftingPage() {
             <div>
               <h3 className="text-base font-semibold text-walnut">Delivery</h3>
               <p className="mt-1 text-base leading-relaxed text-muted-foreground">
-                {DELIVERY.free}, {DELIVERY.fee}. If the boxes go to more than one address, say so in the email.
+                {deliveryTexts(rules).cost}. If the boxes go to more than one address, say so in the email.
               </p>
             </div>
           </div>

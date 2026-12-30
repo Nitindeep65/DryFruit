@@ -4,15 +4,15 @@ import Image from "next/image";
 import { Accordion } from "@base-ui/react/accordion";
 import { Plus } from "lucide-react";
 import type { Product } from "@/lib/data";
-import { originAnswer, TOPICS } from "@/lib/questions";
+import { originAnswer, topicsWith } from "@/lib/questions";
+import { useShopRules } from "@/lib/use-shop-rules";
 import { Arch } from "@/components/site/arch";
 import { bigTitle, Section, TextLink } from "@/components/site/section";
 import { cn } from "@/lib/utils";
 
-const questions = TOPICS.flatMap(({ questions }) => questions.filter(({ home }) => home));
-
 /** What people ask before a first order. All answers are in the page, so the browser's search finds them. */
 export function Questions({ products }: { products: Product[] }) {
+  const questions = topicsWith(useShopRules()).flatMap(({ questions }) => questions.filter(({ home }) => home));
   return (
     <Section className="overflow-clip border-t border-border" aria-labelledby="questions">
       <div className="grid gap-x-14 gap-y-5 lg:grid-cols-[2fr_3fr] xl:gap-x-20">

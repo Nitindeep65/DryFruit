@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mail, Phone } from "lucide-react";
+import { Mail, MessageCircle, Phone } from "lucide-react";
 import { PageHeader, Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { listProducts } from "@/lib/persistence/products";
-import { answerLink as link, originAnswer, TOPICS } from "@/lib/questions";
-import { enquiryLink, SHOP } from "@/lib/shop-facts";
+import { answerLink as link, originAnswer, topicsWith } from "@/lib/questions";
+import { rulesForKeptPage } from "@/lib/refresh-pages";
+import { SHOP } from "@/lib/shop-facts";
+import { callLink, enquiryLink, whatsappLink } from "@/lib/shop-rules";
 
 export const metadata: Metadata = {
   title: "Help and contact: delivery, returns and orders",
@@ -13,7 +15,7 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SHOP.url}/support` },
 };
 
-const orderEmail = enquiryLink("Help with my order", "Order number: VN-\r\nWhat happened:\r\n\r\n(If something is damaged, please attach a photo.)\r\n");
+const ORDER_QUESTION = ["Help with my order", "Order number: VN-\r\nWhat happened:\r\n\r\n(If something is damaged, please attach a photo.)\r\n"] as const;
 
 /** Without the shop's list the page still helps, so a fault leaves out only the places. */
 async function soldProducts() {
@@ -26,7 +28,8 @@ async function soldProducts() {
 }
 
 export default async function SupportPage() {
-  const products = await soldProducts();
+  const [products, rules] = await Promise.all([soldProducts(), rulesForKeptPage()]);
+  const { email, phone, whatsapp } = rules;
   return (
     <>
       <PageHeader title="Help and contact" text="Answers to what people ask most. If yours is not here, write to us." trail={[{ label: "Help and contact" }]}>
@@ -40,7 +43,7 @@ export default async function SupportPage() {
       <Section className="py-8 sm:py-12 lg:py-16">
         <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-10">
-            {TOPICS.map((topic) => (
+            {topicsWith(rules).map((topic) => (
               <section key={topic.id} id={topic.id} aria-labelledby={`${topic.id}-title`} className="scroll-mt-24">
                 <h2 id={`${topic.id}-title`} className="font-heading text-[1.75rem] leading-tight text-walnut sm:text-3xl">{topic.title}</h2>
                 <div className="mt-3 divide-y divide-walnut/15 border-t border-walnut/15">
@@ -63,13 +66,12 @@ export default async function SupportPage() {
               <li>what happened</li>
               <li>with a photo, if something is damaged</li>
             </ul>
-            <a href={orderEmail} className={buttonVariants({ variant: "cta", size: "xl", className: "mt-5 w-full" })}><Mail /> Write an email</a>
+            <a href={enquiryLink(rules, ...ORDER_QUESTION)} className={buttonVariants({ variant: "cta", size: "xl", className: "mt-5 w-full" })}><Mail /> Write an email</a>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              This opens your mail app. You can also write to <a href={`mailto:${SHOP.email}`} className={link}>{SHOP.email}</a> from any other.
+              This opens your mail app. You can also write to <a href={`mailto:${email}`} className={link}>{email}</a> from any other.
             </p>
-            {SHOP.phone && (
-              <a href={`tel:${String(SHOP.phone).replace(/\s/g, "")}`} className={buttonVariants({ variant: "quiet", size: "xl", className: "mt-3 w-full" })}><Phone /> {SHOP.phone}</a>
-            )}
+            {whatsapp && <a href={whatsappLink(whatsapp)} target="_blank" rel="noopener" data-count="contact" className={buttonVariants({ variant: "quiet", size: "xl", className: "mt-3 w-full" })}><MessageCircle /> Write on WhatsApp</a>}
+            {phone && <a href={callLink(phone)} data-count="contact" className={buttonVariants({ variant: "quiet", size: "xl", className: "mt-3 w-full" })}><Phone /> {phone}</a>}
           </aside>
         </div>
       </Section>

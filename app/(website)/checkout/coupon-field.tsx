@@ -1,29 +1,37 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Check, Tag } from "lucide-react";
+import { Check, Loader2, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { findCoupon, type Coupon } from "@/lib/pricing";
+import { checkCoupon } from "@/lib/check-coupon";
+import type { AppliedCoupon } from "@/lib/coupons";
 
 /** A quiet link that opens a field for a code. The cart and the checkout use it. */
-export function CouponField({ coupon, subtotal, onApply, onRemove }: {
+export function CouponField({ coupon, problem, subtotal, onApply, onRemove }: {
   /** The coupon that is taken off the price now. */
-  coupon: Coupon | null;
+  coupon: AppliedCoupon | null;
+  /** Why a coupon that came along was not taken. */
+  problem?: string;
   subtotal: number;
-  onApply: (coupon: Coupon) => void;
+  onApply: (coupon: AppliedCoupon) => void;
   onRemove: () => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
   // The button that was pressed disappears, so the focus goes to what took its place.
   const box = useRef<HTMLDivElement>(null);
 
-  const apply = (event: React.FormEvent) => {
+  const apply = async (event: React.FormEvent) => {
     event.preventDefault();
-    const found = findCoupon(code, subtotal);
+    if (checking) return;
+    setError("");
+    setChecking(true);
+    const found = await checkCoupon(code, subtotal);
+    setChecking(false);
     if (!found.coupon) return setError(found.error);
     onApply(found.coupon);
     setOpen(false);
@@ -50,9 +58,12 @@ export function CouponField({ coupon, subtotal, onApply, onRemove }: {
           </button>
         </div>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="flex h-11 items-center gap-2 rounded-lg text-sm font-semibold text-terracotta underline-offset-4 hover:underline">
-          <Tag className="size-4" aria-hidden="true" /> Have a coupon code?
-        </button>
+        <>
+          <button type="button" onClick={() => setOpen(true)} className="flex h-11 items-center gap-2 rounded-lg text-sm font-semibold text-terracotta underline-offset-4 hover:underline">
+            <Tag className="size-4" aria-hidden="true" /> Have a coupon code?
+          </button>
+          {problem && <p role="alert" className="pb-2 text-sm text-destructive">{problem}</p>}
+        </>
       ) : (
         <form onSubmit={apply} className="py-1.5">
           <label htmlFor={id} className="mb-1.5 block text-sm font-semibold text-walnut">Coupon code</label>
@@ -71,7 +82,7 @@ export function CouponField({ coupon, subtotal, onApply, onRemove }: {
               aria-describedby={error ? `${id}-error` : undefined}
               className="h-11 flex-1 border-walnut/50 bg-card px-3 text-base md:text-base"
             />
-            <Button type="submit" variant="quiet" size="touch">Apply</Button>
+            <Button type="submit" variant="quiet" size="touch" aria-busy={checking}>{checking && <Loader2 className="animate-spin" />}Apply</Button>
           </div>
           {error && <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm text-destructive">{error}</p>}
         </form>

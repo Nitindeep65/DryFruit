@@ -30,10 +30,10 @@ A festival changes three things: the line at the very top of every page, the top
    - On phones it stays in the top 5.5rem, on computers clear of the left middle, where the words are.
    - Movement is slow and uses the classes in `festival.module.css`, so the pause button and "reduce motion" work.
 5. **Picture.** Without `scene`, the first three products of the shelf stand in arches. That is ready at once. For a wide scene, reuse one in `lib/scenes.ts`, or make one as in [pictures/README.md](pictures/README.md).
-6. **Words.** A title of up to 40 letters that breaks into lines of about 16, two short sentences, one button that says what happens. `.claude/rules/claims.md` holds. No discount unless the owner gave it, and then it must work in `lib/pricing.ts`. No countdown. Mourning days such as Muharram and Good Friday get no banner.
+6. **Words.** A title of up to 40 letters that breaks into lines of about 16, two short sentences, one button that says what happens. `.claude/rules/claims.md` holds. No discount unless the owner gave it, and then the code must exist at `/admin/settings`. No countdown. Mourning days such as Muharram and Good Friday get no banner.
 7. **Dates of display.** Start about as early as people buy: gifts 2 to 3 weeks before, the kitchen 5 to 7 days before. Orders take 3 to 7 business days.
 8. **Test.** Run `npx tsc --noEmit`, `node --test tests/festivals.test.mjs` and `npm test`. Look at `/festival-preview/<id>` at 320, 390, 768 and 1440 px.
-9. **Show the owner** a phone and a computer picture. A new banner reaches the live shop only with the next deploy, which needs their yes. Switching an existing one on or off does not need a deploy.
+9. **Show the owner** a phone and a computer picture. A new banner reaches the live shop only with the next deploy, which needs their yes. Switching an existing one on or off, or changing its dates and words at `/admin/festivals`, does not need a deploy.
 
 ## Switching off
 

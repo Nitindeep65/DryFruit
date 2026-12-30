@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { GoogleSignIn } from "@/components/site/google-sign-in";
@@ -12,10 +11,11 @@ import { useAuth } from "@/lib/auth-context";
 import { rupees } from "@/lib/format";
 import { orderTotals } from "@/lib/pricing";
 import { forgetAddress, loadAddress, saveAddress } from "@/lib/saved-address";
-import { DELIVERY } from "@/lib/shop-facts";
 import { useCart, type CartItem } from "@/lib/store";
+import { useDeliveryTexts, useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 import type { PaymentForm, ShippingForm } from "./types";
+import { useCouponFromLink } from "./use-coupon-from-link";
 import { usePlaceOrder } from "./use-place-order";
 import { AddressCard, AddressFields, fieldId, findErrors, mobileNumber } from "./address-part";
 import { MessageScreen, ScreenTitle } from "./form-parts";
@@ -52,22 +52,11 @@ function Loading() {
  */
 function Checkout() {
   const { user, loading } = useAuth();
-  const { items, getTotalPrice, setCouponCode: setCartCoupon } = useCart();
+  const { items, getTotalPrice, coupon, setCoupon } = useCart();
+  const rules = useShopRules();
+  const { time } = useDeliveryTexts();
   const { placeOrder, isProcessing, error: paymentError, soldOutMessage, placed, startAgain, unsettled } = usePlaceOrder(user?.uid);
 
-  // A coupon entered in the cart comes along in the address. It is checked again with every total.
-  const fromCart = useSearchParams().get("coupon");
-  const [seenFromCart, setSeenFromCart] = useState(fromCart);
-  const [couponCode, setCouponCode]   = useState(fromCart);
-  if (seenFromCart !== fromCart) {
-    setSeenFromCart(fromCart);
-    if (fromCart) setCouponCode(fromCart);
-  }
-  // The cart hears of a change too, so that a coupon that was taken out here does not come back.
-  const changeCoupon = (code: string | null) => {
-    setCouponCode(code);
-    setCartCoupon(code);
-  };
   const [giftMessage, setGiftMessage] = useState("");
   const [giftWrap, setGiftWrap]       = useState(false);
 
@@ -87,13 +76,16 @@ function Checkout() {
   const [showErrors, setShowErrors] = useState(false);
 
   const subtotal    = getTotalPrice();
+  const link = useCouponFromLink(subtotal);
+  // The owner can stop taking cash while someone is at this page.
+  const method = rules.cashOnDelivery ? payment.method : "razorpay";
   // The server works out the same totals and refuses the order if they differ.
   const { coupon: activeCoupon, shippingFee, giftFee, codFee, discount, total } = orderTotals({
     subtotal,
-    couponCode,
+    coupon,
     giftWrap,
-    cashOnDelivery: payment.method === "cod",
-  });
+    cashOnDelivery: method === "cod",
+  }, rules);
 
   const changeAddress = () => {
     setTyping(true);
@@ -102,7 +94,7 @@ function Checkout() {
 
   const handlePlaceOrder = (event: React.FormEvent) => {
     event.preventDefault();
-    if (isProcessing || unsettled) return; // Enter in a field also sends the form
+    if (isProcessing || unsettled || link.checking) return; // Enter in a field also sends the form
     const [firstWrong] = Object.keys(findErrors(shipping));
     setShowErrors(Boolean(firstWrong));
     if (firstWrong) return document.getElementById(fieldId(firstWrong))?.focus();
@@ -116,10 +108,10 @@ function Checkout() {
       phone: `+91${mobileNumber(shipping.phone)}`,
     };
     return placeOrder({
-      cashOnDelivery: payment.method === "cod",
+      cashOnDelivery: method === "cod",
       contact,
       receipt: {
-        items, shipping, payment,
+        items, shipping, payment: { method },
         subtotal, shippingFee, giftFee, codFee, discount, total,
         couponCode: activeCoupon?.code,
       },
@@ -132,7 +124,7 @@ function Checkout() {
           city: shipping.city, state: shipping.state,
           pincode: shipping.pincode, country: "India",
         },
-        paymentMethod: payment.method,
+        paymentMethod: method,
         // Only what is being bought. The server looks up the prices.
         items: items.map(it => ({
           productSlug: it.product.slug,
@@ -188,7 +180,7 @@ function Checkout() {
   return (
     <Container className="max-w-xl pb-[calc(var(--buy-bar,0px)+2rem)] pt-6 sm:pt-10 lg:max-w-6xl lg:pb-14">
       <ScreenTitle announce={false}>Checkout</ScreenTitle>
-      <p className="mt-2 text-base text-muted-foreground">Arrives in {DELIVERY.time}.</p>
+      <p className="mt-2 text-base text-muted-foreground">Arrives in {time}.</p>
       {paymentNotice && <div className="mt-6">{paymentNotice}</div>}
 
       <div className="mt-7 grid items-start gap-y-9 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-12 xl:gap-x-20">
@@ -202,11 +194,11 @@ function Checkout() {
               )}
             </Part>
             <Part number={2} title="How would you like to pay?">
-              <PaymentChoice selected={payment.method} onSelect={(method) => setPayment({ method })} onlineTotal={total - codFee} />
+              <PaymentChoice selected={method} onSelect={(method) => setPayment({ method })} onlineTotal={total - codFee} />
             </Part>
           </form>
           {/* Not while an earlier payment may still arrive. */}
-          {!unsettled && <PayBar form={FORM} total={total} cash={payment.method === "cod"} busy={isProcessing} error={paymentError} />}
+          {!unsettled && <PayBar form={FORM} total={total} cash={method === "cod"} busy={isProcessing || link.checking} error={paymentError} />}
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
             By placing the order you agree to our{" "}
             <Link href="/terms" className="text-walnut underline underline-offset-4 hover:text-terracotta">terms</Link> and{" "}
@@ -217,8 +209,8 @@ function Checkout() {
         <OrderSidebar
           items={items} subtotal={subtotal} shippingFee={shippingFee}
           giftFee={giftFee} codFee={codFee} discount={discount} total={total}
-          appliedCoupon={activeCoupon}
-          onApplyCoupon={(coupon) => changeCoupon(coupon.code)} onRemoveCoupon={() => changeCoupon(null)}
+          appliedCoupon={activeCoupon} couponProblem={link.problem}
+          onApplyCoupon={setCoupon} onRemoveCoupon={() => setCoupon(null)}
           giftWrap={giftWrap} setGiftWrap={setGiftWrap}
           giftMessage={giftMessage} setGiftMessage={setGiftMessage}
           className="min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"

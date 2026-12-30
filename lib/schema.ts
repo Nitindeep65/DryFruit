@@ -7,7 +7,10 @@ import {
   boolean, 
   timestamp, 
   json,
+  jsonb,
   decimal,
+  date,
+  primaryKey,
   pgEnum
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
@@ -274,6 +277,41 @@ export type NewCartItem = typeof cartItems.$inferInsert;
 
 export type Review = typeof reviews.$inferSelect;
 export type NewReview = typeof reviews.$inferInsert;
+
+// ─── COUNTERS ───────────────────────────────────────────────────────────────
+
+/** Totals per day, such as visits and clicks. Nothing about a person, except how often somebody tried to sign in to the admin area, under a code made from the address. The site adds this table by itself. See lib/persistence/counters.ts. */
+export const counters = pgTable('counters', {
+  day: date('day').notNull(), // the day in India
+  kind: varchar('kind', { length: 20 }).notNull(), // 'visit', 'page', 'click', ...
+  name: varchar('name', { length: 160 }).notNull(), // 'google', '/shop', 'add-to-cart', ...
+  count: integer('count').notNull(),
+}, (table) => [primaryKey({ columns: [table.day, table.kind, table.name] })]);
+
+// ─── PICTURES ───────────────────────────────────────────────────────────────
+
+/** Product pictures uploaded in the admin area, made small before they are sent. The site adds this table by itself. See lib/persistence/pictures.ts. */
+export const pictures = pgTable('pictures', {
+  id: varchar('id', { length: 40 }).primaryKey(),
+  type: varchar('type', { length: 20 }).notNull(), // 'image/webp', ...
+  data: text('data').notNull(), // base64
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+// ─── SETTINGS ───────────────────────────────────────────────────────────────
+
+/** What the owner sets at /admin/settings: fees, delivery, contact, discount codes. The site adds this table by itself. See lib/persistence/settings.ts. */
+export const shopSettings = pgTable('shop_settings', {
+  name: varchar('name', { length: 40 }).primaryKey(), // 'rules', 'coupons', 'prices'
+  value: jsonb('value').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+/** How the visit of an order began: 'google', 'direct', ... The site adds this table by itself. See lib/persistence/order-sources.ts. */
+export const orderSources = pgTable('order_sources', {
+  orderNumber: varchar('order_number', { length: 50 }).primaryKey(),
+  source: varchar('source', { length: 20 }).notNull(),
+});
 
 // ─── CMS CONTENT TABLES ─────────────────────────────────────────────────────
 

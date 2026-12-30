@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as productPersistence from '@/lib/persistence/products';
 import { requireAdmin } from "@/lib/admin-auth";
+import { packProblem } from "@/lib/price-check";
 import { refreshProductPages } from "@/lib/refresh-pages";
+import { slugOf } from "@/lib/slug";
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,11 +38,16 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
+    const problem = packProblem(body.variants);
+    if (problem) return NextResponse.json({ success: false, error: problem }, { status: 400 });
     if (!body.name || !body.category) {
       return NextResponse.json(
         { success: false, error: 'Missing required fields: name, category' },
         { status: 400 }
       );
+    }
+    if (!slugOf(String(body.slug || body.name))) {
+      return NextResponse.json({ success: false, error: 'The name needs some English letters, because the address of the page is made from them.' }, { status: 400 });
     }
     const { product, source } = await productPersistence.createProduct(body);
     refreshProductPages();

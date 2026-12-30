@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect } from "react";
 import { Toaster } from "sonner";
 import { CartBar } from "@/components/cart-bar";
+import { VisitCounter } from "@/components/visit-counter";
 import { useProductStore } from "@/lib/store";
 
 const CartDrawer = dynamic(() => import("@/components/cart-drawer").then((mod) => mod.CartDrawer), {
@@ -19,6 +20,7 @@ export function WebsiteOverlays() {
 
   return (
     <>
+      <VisitCounter />
       <CartDrawer />
       <CartBar />
       <Toaster
