@@ -1,4 +1,5 @@
 import { todayInIndia } from "../festivals";
+import { isSameKind } from "../same-product";
 import type { Block, BlogPost } from "./types";
 import { posts as allPosts } from "./posts";
 
@@ -18,6 +19,14 @@ export const getPosts = () =>
   allPosts.filter((post) => process.env.NODE_ENV === "development" || stageOfPost(post) === "online").sort((a, b) => b.published.localeCompare(a.published));
 
 export const findPost = (slug: string) => getPosts().find((post) => post.slug === slug);
+
+/** Articles to read beside a product: first those whose subject is this food, then those that show it. Newest first in both. */
+export function postsAbout(slug: string, most = 3) {
+  const posts = getPosts();
+  const about = posts.filter((post) => isSameKind(post.slug, slug));
+  const showing = posts.filter(({ body }) => body.some((block) => block.type === "products" && block.slugs.some((other) => isSameKind(other, slug))));
+  return [...new Set([...about, ...showing])].slice(0, most);
+}
 
 /** What goes online by itself in the next weeks, the next one first. For the owner. */
 export const waitingPosts = () => allPosts.filter((post) => stageOfPost(post) === "waiting").sort((a, b) => a.published.localeCompare(b.published));

@@ -7,10 +7,12 @@ import { packSize, rupees } from "@/lib/format";
 import { getProductBySlug as dbGetProductBySlug, listProducts } from "@/lib/persistence/products";
 import { convertDBProduct } from "@/lib/product-conversion";
 import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
-import { findSameProduct } from "@/lib/same-product";
+import { findSameProduct, namesOfKinds } from "@/lib/same-product";
 import { deliveryTexts, type ShopRules } from "@/lib/shop-rules";
 import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
 import { productData } from "@/lib/structured-data";
+import { PostCard } from "@/components/blog/post-card";
+import { postsAbout } from "@/lib/blog";
 import { FrequentlyBoughtTogether } from "@/components/frequently-bought-together";
 import { JsonLd } from "@/components/site/json-ld";
 import { Morph } from "@/components/site/morph";
@@ -100,6 +102,8 @@ export default async function ProductPage({ params }: Props) {
   const all = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct);
   const related = relatedTo(product, all);
   const rules = await rulesForKeptPage();
+  const articles = postsAbout(product.slug);
+  const food = namesOfKinds([product]).toLowerCase();
 
   return (
     <>
@@ -159,6 +163,13 @@ export default async function ProductPage({ params }: Props) {
             {/* On phones an odd last card would stand alone in its row. */}
             {related.map((other) => <li key={other.id} className="max-md:nth-[2n+3]:last:hidden"><ProductCard product={other} sizes="(max-width: 767px) 50vw, 300px" /></li>)}
           </ul>
+        </Section>
+      )}
+
+      {articles.length > 0 && (
+        <Section className="border-t border-border" aria-labelledby="read">
+          <SectionHeading id="read" title={food ? `Good to know about ${food}` : "Good to know"} link={{ href: "/blog", label: "All articles" }} />
+          <ul className="grid gap-x-8 gap-y-6 md:grid-cols-2 xl:grid-cols-3">{articles.map((post) => <li key={post.slug} className="md:max-xl:nth-3:hidden"><PostCard post={post} look="row" /></li>)}</ul>
         </Section>
       )}
 

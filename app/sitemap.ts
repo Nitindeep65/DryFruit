@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Next.js writes picture addresses as they are, and "&" would break the file.
   const pictures = (addresses: string[]) => addresses.map((address) => absolute(address).replace(/&/g, "&amp;"));
   return [
-    ...["", "/shop", "/gifting", "/why-us", "/nutrition", "/support", "/track", "/terms", "/sitemap"].map((path) => ({ url: `${SHOP.url}${path}` })),
+    ...["", "/shop", "/gifting", "/why-us", "/nutrition", "/dry-fruit-calculator", "/support", "/track", "/terms", "/sitemap"].map((path) => ({ url: `${SHOP.url}${path}` })),
     ...SHOP_GROUPS.filter(({ category }) => products.some((product) => product.category === category)).map(({ page }) => ({ url: `${SHOP.url}${page}` })),
     { url: `${SHOP.url}/blog`, ...(newest && { lastModified: newest }) },
     ...products.map(({ slug, updatedAt, images }) => ({ url: `${SHOP.url}/product/${encodeURIComponent(slug)}`, lastModified: updatedAt, images: pictures(productPictures(slug, images)) })),

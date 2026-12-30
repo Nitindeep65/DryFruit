@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Plus } from "lucide-react";
 import type { Product, ProductVariant } from "@/lib/data";
-import { packSize, rupees, shortName } from "@/lib/format";
+import { gramsOf, packSize, rupees, shortName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { bigTitle, Container } from "@/components/site/section";
 import css from "./home.module.css";
@@ -22,8 +22,7 @@ const PICTURES: Record<string, string> = {
   "kashmiri-dried-apricots": "apricots", "kashmiri-mazafati-dates": "dates", "kashmiri-dried-shahi-cherries": "cherries",
 };
 
-const grams = ({ weight, weightUnit }: ProductVariant) => (weightUnit === "kg" ? weight * 1000 : weightUnit === "g" ? weight : 0);
-const handfulOf = (pack: ProductVariant) => Math.round((pack.price / grams(pack)) * HANDFUL);
+const handfulOf = (pack: ProductVariant) => Math.round((pack.price / gramsOf(pack)) * HANDFUL);
 const SIZES = [{ label: "Small pack", at: 0 }, { label: "Medium pack", at: 0.5 }, { label: "Large pack", at: 1 }];
 
 /** Heaps of 30 g on a wooden table, each with what it costs. A larger pack makes the handful cheaper. */
@@ -32,7 +31,7 @@ export function Handful({ products }: { products: Product[] }) {
   const heaps = Object.entries(PICTURES).flatMap(([slug, picture]) => {
     const product = products.find((each) => each.slug === slug);
     // A price of less than a rupee cannot be told in whole ones.
-    const packs = product?.variants.filter((pack) => grams(pack) > 0 && handfulOf(pack) > 0).sort((a, b) => grams(a) - grams(b)) ?? [];
+    const packs = product?.variants.filter((pack) => gramsOf(pack) > 0 && handfulOf(pack) > 0).sort((a, b) => gramsOf(a) - gramsOf(b)) ?? [];
     const pack = packs[Math.round(SIZES[size].at * (packs.length - 1))];
     return product && pack ? [{ product, picture, packs, pack, price: handfulOf(pack) }] : [];
   });
@@ -94,7 +93,7 @@ function Heap({ product, picture, pack, price, wide, pair, changed }: { product:
             <span className="min-w-0 leading-tight">
               <span className="block text-sm font-medium leading-snug">{shortName(product.name)}</span>
               <span key={price} className={cn(changed && css.roll, "block text-xl font-bold leading-tight tabular-nums sm:text-2xl")}>{pack.inStock ? rupees(price) : "Sold out"}</span>
-              <span className="mt-0.5 block text-xs leading-snug text-muted-foreground sm:text-sm">{Math.floor(grams(pack) / HANDFUL)} handfuls in {packSize(pack)}</span>
+              <span className="mt-0.5 block text-xs leading-snug text-muted-foreground sm:text-sm">{Math.floor(gramsOf(pack) / HANDFUL)} handfuls in {packSize(pack)}</span>
             </span>
             <Plus className="size-5 shrink-0 self-end text-terracotta transition-transform duration-200 group-data-popup-open:rotate-45 sm:size-6" strokeWidth={1.75} />
           </span>

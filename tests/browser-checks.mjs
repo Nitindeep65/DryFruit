@@ -946,6 +946,17 @@ export async function runBrowserChecks({ base, services }) {
     check("all products of an occasion go into the cart at once", shown === 3 && (await cartItems(page)).length === 3, await cartItems(page));
     await cart.getByRole("button", { name: "Close the cart" }).click();
 
+    const drawAcross = (from, to) => page.locator("section[aria-labelledby=moments] .touch-pan-y").evaluate((picture, [from, to]) => {
+      const finger = (x) => [new Touch({ identifier: 1, target: picture, clientX: x, clientY: 300 })];
+      picture.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: finger(from), changedTouches: finger(from) }));
+      picture.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: finger(to) }));
+    }, [from, to]);
+    const occasion = () => page.locator("section[aria-labelledby=moments]").getByRole("tab", { selected: true }).innerText();
+    await drawAcross(300, 100);
+    const following = await occasion();
+    await drawAcross(100, 300);
+    check("a finger across the picture turns to the next occasion and back", following === "Breakfast" && (await occasion()) === "Kahwa and chai", [following, await occasion()]);
+
     const heap = page.getByRole("button", { name: /^Mamra Almonds, ₹\d+ a handful$/ });
     const cost = async () => Number((await heap.getAttribute("aria-label")).match(/₹(\d+)/)[1]);
     const small = await cost();
@@ -1018,10 +1029,61 @@ export async function runBrowserChecks({ base, services }) {
     check("a product has a second picture and ways to use it", await page.getByRole("heading", { name: "Ways to use it" }).isVisible());
   });
 
+  const calculates = visitor("calculator", PHONE, async (page, context) => {
+    await context.addInitScript(() => {
+      localStorage.setItem("df_cookie_consent", "essential");
+      Object.defineProperty(navigator, "share", { value: undefined });
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => { window.copied = text; } } });
+    });
+    await page.goto(`${base}/dry-fruit-calculator?people=50&for=wedding`);
+    const people = page.getByLabel("How many people?");
+    const tray = page.locator("main ul[aria-hidden] > li");
+    const press = (name) => page.getByRole("button", { name, exact: true }).click();
+    const says = (text) => page.getByRole("main").getByText(text, { exact: true }).first().waitFor().then(() => true, () => false);
+    check("a link to the calculator keeps the number and the occasion", (await people.inputValue()) === "50" && (await says("50 people × 20 g + 10% spare")) && (await says("1.1 kg")));
+    await press("More people");
+    check("one press more counts again, and the address follows", (await says("1.21 kg")) && new URL(page.url()).search === "?people=55&for=wedding", page.url());
+    await page.locator('footer a[href="/dry-fruit-calculator"]').click();
+    await page.waitForURL(`${base}/dry-fruit-calculator`);
+    await press("Send this to someone");
+    await page.getByRole("button", { name: "Link copied" }).waitFor();
+    check("the link to send keeps the answer, also after the menu took it out of the address", (await page.evaluate(() => window.copied)) === `${base}/dry-fruit-calculator?people=55&for=wedding`, await page.evaluate(() => window.copied));
+    await people.fill("7");
+    await press("One evening");
+    check("there is one bowl for each person", (await says("210 g")) && (await tray.count()) === 7, await tray.count());
+    const foods = page.getByRole("group", { name: "What goes in?" }).getByRole("button");
+    for (const food of await foods.all()) if ((await food.getAttribute("aria-pressed")) === "true") await food.click();
+    check("the last food stays in", (await foods.and(page.locator("[aria-pressed=true]")).count()) === 1);
+    await press("A week");
+    for (const food of await foods.all()) if ((await food.getAttribute("aria-pressed")) === "false") await food.click();
+    const add = page.getByRole("button", { name: /^Add to cart · ₹/ });
+    const price = Number((await add.innerText()).replace(/\D/g, ""));
+    await add.click();
+    await page.getByRole("dialog", { name: "Your cart" }).waitFor();
+    const items = await cartItems(page);
+    const grams = items.reduce((sum, { variant, quantity }) => sum + (variant.weightUnit === "kg" ? variant.weight * 1000 : variant.weight) * quantity, 0);
+    check("its packs are in the cart, for the price on the button, and they are enough", items.length >= (await foods.count()) && grams >= 1470 && items.reduce((sum, { variant, quantity }) => sum + variant.price * quantity, 0) === price, { grams, price, items: items.length });
+    await page.getByRole("button", { name: "Close the cart" }).click();
+    await people.fill("10000");
+    check("more people than it counts to is said, not cut to a smaller number", (await people.inputValue()) === "2000" && (await says("It counts up to 2,000 people.")), await people.inputValue());
+    await people.fill("1200");
+    await press("A wedding");
+    await page.getByRole("link", { name: "Ask for a price for 26.4 kg" }).click();
+    await page.waitForURL(/\/gifting/);
+    check("a large amount goes into the form for a price", await page.waitForFunction(() => [...document.querySelectorAll("form textarea, form input")].some(({ value }) => value.startsWith("26.4 kg for 1,200 people"))).then(() => true, () => false));
+    await page.goto(`${base}/dry-fruit-calculator?people=-3&for=nonsense`);
+    check("a wrong link still shows the calculator", (await people.inputValue()) === "6" && (await says("180 g")));
+  });
+
   const wideLanding = visitor("landing page on a wide screen", DESKTOP, async (page) => {
     await page.addInitScript(() => localStorage.setItem("df_cookie_consent", "essential")); // the notice would lie over the signs
     await page.goto(base);
     await page.waitForFunction(() => document.querySelector("header [aria-controls=shop-menu]"));
+    const look = () => page.locator("main section").first().evaluate((section) => getComputedStyle(section).getPropertyValue("--look-x"));
+    await page.mouse.move(1200, 400);
+    const right = Number(await look());
+    await page.mouse.move(80, 400);
+    check("the picture at the top turns towards the mouse", right < -0.3 && Number(await look()) > 0.3, [right, await look()]);
     const panel = page.locator("#shop-menu");
     const more = page.getByRole("button", { name: "What is in the shop" });
     await page.locator('header nav a[href="/shop"]').first().hover();
@@ -1169,7 +1231,7 @@ export async function runBrowserChecks({ base, services }) {
     check("two things put into the cart cannot be connected", sent.length === 2 && sent[0].sessionId !== sent[1].sessionId && (await page.evaluate(() => sessionStorage.length)) === 0, sent);
   });
 
-  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin, isCounted, staysPrivate]);
+  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, calculates, nextPerson, calmLanding, admin, isCounted, staysPrivate]);
   await getsAlerts();
 
   // After the others, because it changes the home page for everybody.

@@ -64,6 +64,7 @@ export const PAGES: Record<string, string> = {
   "/track": "Track an order",
   "/blog": "Blog",
   "/nutrition": "Nutrition guide",
+  "/dry-fruit-calculator": "Dry fruit calculator",
   "/why-us": "Our story",
   "/reviews": "Reviews",
   "/support": "Help and contact",
@@ -121,7 +122,7 @@ export function clickOn({ mark, href, path }: { mark?: string; href?: string | n
   if (to === "/shop" || to.startsWith("/shop/")) return "shop";
   if (to === "/gifting") return "gifts";
   if (to === "/checkout") return "checkout";
-  if (to === "/blog" || to.startsWith("/blog/") || to === "/nutrition") return "articles";
+  if (to === "/blog" || to.startsWith("/blog/") || to === "/nutrition" || to === "/dry-fruit-calculator") return "articles";
   if (to === "/support") return "contact";
   if (to === "/account") return "account";
   return "other";

@@ -35,7 +35,8 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", images: ["/og-image.jpg"] },
   category: "food",
-  icons: { icon: "/logo-mark.png", apple: "/logo-mark.png" },
+  // Small on purpose: every first visit loads the icon.
+  icons: { icon: { url: "/icon-96.png", sizes: "96x96", type: "image/png" }, apple: "/icon-180.png" },
 };
 
 export const viewport: Viewport = {

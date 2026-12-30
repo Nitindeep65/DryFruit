@@ -6,6 +6,9 @@ export function packSize({ weight, weightUnit }: { weight: number; weightUnit: s
   return weightUnit === "g" && weight >= 1000 ? `${weight / 1000} kg` : `${weight} ${weightUnit}`;
 }
 
+/** 0 for packs sold by the piece. */
+export const gramsOf = ({ weight, weightUnit }: { weight: number; weightUnit: string }) => (weightUnit === "kg" ? weight * 1000 : weightUnit === "g" ? weight : 0);
+
 /** "250g", "1kg": a pack in a page address, as in /product/kashmiri-walnuts?pack=250g */
 export const packId = (pack: { weight: number; weightUnit: string }) => packSize(pack).replace(" ", "").toLowerCase();
 

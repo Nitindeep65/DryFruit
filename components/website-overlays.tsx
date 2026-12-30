@@ -2,10 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useEffect } from "react";
-import { Toaster } from "sonner";
 import { CartBar } from "@/components/cart-bar";
 import { VisitCounter } from "@/components/visit-counter";
-import { useProductStore } from "@/lib/store";
+import { useCart, useProductStore } from "@/lib/store";
+import { useQuiet } from "@/lib/use-quiet";
+
+const Toaster = dynamic(() => import("sonner").then((mod) => mod.Toaster), { ssr: false });
 
 const CartDrawer = dynamic(() => import("@/components/cart-drawer").then((mod) => mod.CartDrawer), {
   ssr: false,
@@ -13,6 +15,8 @@ const CartDrawer = dynamic(() => import("@/components/cart-drawer").then((mod) =
 
 export function WebsiteOverlays() {
   const fetchProducts = useProductStore((state) => state.fetchProducts);
+  const cartOpen = useCart((state) => state.isOpen);
+  const quiet = useQuiet();
 
   useEffect(() => {
     fetchProducts();
@@ -21,8 +25,9 @@ export function WebsiteOverlays() {
   return (
     <>
       <VisitCounter />
-      <CartDrawer />
       <CartBar />
+      {(quiet || cartOpen) && <CartDrawer />}
+      {/* Without waiting: a message that is sent before it is there would be lost. */}
       <Toaster
         position="bottom-center"
         mobileOffset={{ bottom: "calc(var(--phone-bar, 0px) + var(--buy-bar, 0px) + env(safe-area-inset-bottom) + 12px)" }}

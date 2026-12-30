@@ -2,7 +2,8 @@
 .moves *, .moves { animation-play-state: running; }
 .moves[data-still], .moves[data-still] * { animation-play-state: paused !important; }
 
-.fall { animation: fall linear infinite; }
+/* What falls in front moves more with the mouse than the picture behind it (components/home/depth.tsx). */
+.fall { animation: fall linear infinite; translate: calc(var(--look-x, 0) * 3.5rem) calc(var(--look-y, 0) * 2rem); transition: translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .sway { transform-origin: 50% 0; animation: sway 6s ease-in-out infinite alternate; }
 .float { animation: float 7s ease-in-out infinite alternate; }
 .twinkle { animation: twinkle 2.6s ease-in-out infinite alternate; }

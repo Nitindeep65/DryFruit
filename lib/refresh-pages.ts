@@ -16,6 +16,7 @@ export function refreshProductPages() {
   revalidatePath("/gifting");
   revalidatePath("/(website)/blog/[slug]", "page");
   revalidatePath("/nutrition");
+  revalidatePath("/dry-fruit-calculator");
   revalidatePath("/why-us");
   revalidatePath("/support");
   revalidatePath("/sitemap");

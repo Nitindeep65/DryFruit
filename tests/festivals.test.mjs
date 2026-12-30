@@ -98,7 +98,11 @@ for (const festival of festivals) {
 }
 
 test("an article that is ready goes online on its day, in Indian time", async () => {
-  const { stageOfPost } = await import("../lib/blog/index.ts");
+  const { postsAbout, stageOfPost } = await import("../lib/blog/index.ts");
+  const about = postsAbout("kashmiri-almonds", 99).map(({ slug }) => slug);
+  assert.ok(about.indexOf("kashmiri-vs-california-almonds") < about.indexOf("pieces-in-100-g-of-dry-fruits"), "an article whose subject is the food stands before one that shows it");
+  assert.ok(!about.includes("what-gi-tag-means-for-walnuts"));
+  assert.ok(postsAbout("medjool-dates").every((post) => stageOfPost(post) === "online"), "a product page names no article that waits for its day");
   const post = { status: "published", published: "2027-01-15" };
   assert.equal(stageOfPost(post, "2027-01-14"), "waiting");
   assert.equal(stageOfPost(post, "2027-01-15"), "online");

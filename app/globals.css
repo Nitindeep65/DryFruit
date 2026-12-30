@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Parts of an older landing page that no page shows. Their classes would only make the file larger. */
+@source not "../components/home/{categories-section,certifications-section,comparison-section,difference-section,final-cta,lab-report,sourcing-section,stats-section,testimonials-section}.tsx";
+
 /* Screens where a bar is fixed to the bottom: phones and tablets, but not a phone on its side. */
 @custom-variant footbar (@media (max-width: 63.99rem) and (min-height: 30.01rem));
 @custom-variant dark (&:is(.dark *));

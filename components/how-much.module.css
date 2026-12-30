@@ -1,0 +1,12 @@
+/* A bowl on the tray. Its place is a turn around the middle, so when the number changes it glides along the rim. */
+.place {
+  position: absolute;
+  inset: 35%; /* the largest bowl is 30% of the tray */
+  transition: transform 0.45s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.bowl { animation: put 0.34s cubic-bezier(0.3, 1.35, 0.5, 1) both; box-shadow: 0 0.5rem 0.9rem -0.3rem #2A160ACC; }
+@keyframes put { from { opacity: 0; transform: translateY(-40%) scale(1.25); } }
+
+/* The amount in the middle, when it changes. */
+.changes { animation: changes 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes changes { from { opacity: 0; transform: translateY(60%); } }
