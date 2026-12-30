@@ -25,6 +25,8 @@ interface Question {
  *   if (!(await confirm({ title: "Delete this product?", … }))) return
  *   …
  *   return <>{question} …</>
+ *
+ * When it is asked over a window, `question` goes inside that `<Dialog>`. Beside it, Escape reaches both.
  */
 export function useConfirm() {
   const [open, setOpen] = React.useState(false)

@@ -3,7 +3,6 @@ import type { Product } from "@/lib/data";
 import { festivalDay, todayInIndia, type Festival } from "@/lib/festivals";
 import { shortName } from "@/lib/format";
 import { findKind } from "@/lib/same-product";
-import { DELIVERY } from "@/lib/shop-facts";
 import { cn } from "@/lib/utils";
 import { HeroPicture } from "@/components/home/hero-picture";
 import { Arch } from "@/components/site/arch";
@@ -14,7 +13,7 @@ import { LOOKS, MOVING } from "./looks";
 import { Decoration } from "./decoration";
 
 /** The top of the home page while a festival runs. It takes the place of the usual one. */
-export function FestivalHero({ festival, products }: { festival: Festival; products: Product[] }) {
+export function FestivalHero({ festival, products, time }: { festival: Festival; products: Product[]; time: string }) {
   const { title, text, button, second, scene, colours, shelf } = festival;
   const Look = LOOKS[festival.look];
   const light = colours.words === "light";
@@ -36,7 +35,7 @@ export function FestivalHero({ festival, products }: { festival: Festival; produ
           </div>
           {day && (
             <p className={cn("mt-5 max-w-md text-sm leading-relaxed", light ? "text-cream/85" : "text-walnut/85")}>
-              {festival.dayName ?? festival.name.split(" (")[0]} {festival.moon ? "is expected on" : "is on"} {day}. Orders arrive in {DELIVERY.time}.
+              {festival.dayName ?? festival.name.split(" (")[0]} {festival.moon ? "is expected on" : "is on"} {day}. Orders arrive in {time}.
             </p>
           )}
         </div>

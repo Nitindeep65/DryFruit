@@ -6,6 +6,8 @@ import { persist } from "zustand/middleware";
 import { Product, ProductVariant } from "./data";
 import { convertDBProduct } from "./product-conversion";
 import { unitPrice } from "./pricing";
+import { countStep } from "./count";
+import type { AppliedCoupon } from "./coupons";
 
 // ─── Product Store ────────────────────────────────────────────────────────────
 
@@ -14,13 +16,9 @@ interface ProductStore {
   isLoading: boolean;
   error: string | null;
   fetchProducts: () => Promise<boolean>;
-  addProduct: (product: Product) => Promise<boolean>;
-  updateProduct: (id: string, updates: Partial<Product>) => Promise<boolean>;
-  deleteProduct: (id: string) => Promise<boolean>;
-  deleteProducts: (ids: string[]) => Promise<boolean>;
 }
 
-export const useProductStore = create<ProductStore>((set, get) => ({
+export const useProductStore = create<ProductStore>((set) => ({
   products: [],
   isLoading: false,
   error: null,
@@ -44,123 +42,6 @@ export const useProductStore = create<ProductStore>((set, get) => ({
       return false;
     }
   },
-
-  addProduct: async (product) => {
-    try {
-      const res = await fetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug: product.slug,
-          name: product.name,
-          shortDescription: product.shortDescription,
-          description: product.description,
-          category: product.category,
-          origin: product.origin,
-          images: product.images,
-          isBestseller: product.isBestseller,
-          isNew: product.isNew,
-          nutritionFacts: product.nutritionFacts,
-          ingredients: product.ingredients,
-          allergens: product.allergens,
-          certifications: product.certifications,
-          goals: product.goals,
-          rating: product.rating.toString(),
-          reviewCount: product.reviewCount,
-          tags: product.tags,
-          pairsWith: product.pairsWith,
-          variants: product.variants.map((v) => ({
-            sku: v.sku,
-            weight: v.weight,
-            weightUnit: v.weightUnit,
-            grade: v.grade,
-            price: v.price,
-            compareAtPrice: v.compareAtPrice,
-            inStock: v.inStock,
-          })),
-        }),
-      });
-      
-      const data = await res.json();
-      if (data.success) {
-        await get().fetchProducts();
-        return true;
-      }
-      set({ error: data.error || "Failed to add product" });
-      return false;
-    } catch (err) {
-      console.error("Failed to add product:", err);
-      set({ error: "Failed to add product" });
-      return false;
-    }
-  },
-
-  updateProduct: async (id, updates) => {
-    try {
-      const product = get().products.find((p) => p.id === id);
-      if (!product) return false;
-      
-      const res = await fetch(`/api/products/${product.slug}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...updates,
-          variants: updates.variants?.map((v) => ({
-            sku: v.sku,
-            weight: v.weight,
-            weightUnit: v.weightUnit,
-            grade: v.grade,
-            price: v.price,
-            compareAtPrice: v.compareAtPrice,
-            inStock: v.inStock,
-          })),
-        }),
-      });
-      
-      const data = await res.json();
-      if (data.success) {
-        await get().fetchProducts(); // Refresh list
-        return true;
-      }
-      set({ error: data.error || "Failed to update product" });
-      return false;
-    } catch (err) {
-      console.error("Failed to update product:", err);
-      set({ error: "Failed to update product" });
-      return false;
-    }
-  },
-
-  deleteProduct: async (id) => {
-    try {
-      const product = get().products.find((p) => p.id === id);
-      if (!product) return false;
-      
-      const res = await fetch(`/api/products/${product.slug}`, {
-        method: "DELETE",
-      });
-      
-      const data = await res.json();
-      if (data.success) {
-        await get().fetchProducts(); // Refresh list
-        return true;
-      }
-      set({ error: data.error || "Failed to delete product" });
-      return false;
-    } catch (err) {
-      console.error("Failed to delete product:", err);
-      set({ error: "Failed to delete product" });
-      return false;
-    }
-  },
-
-  deleteProducts: async (ids) => {
-    for (const id of ids) {
-      await get().deleteProduct(id);
-    }
-    return true;
-  },
-
 }));
 
 /** Products for shoppers. One without a pack size has no price, so only the admin area shows it. */
@@ -179,8 +60,8 @@ export interface CartItem {
 interface CartStore {
   items: CartItem[];
   /** Entered in the cart. It belongs to this cart: the next one starts without it. */
-  couponCode: string | null;
-  setCouponCode: (code: string | null) => void;
+  coupon: AppliedCoupon | null;
+  setCoupon: (coupon: AppliedCoupon | null) => void;
   /** Opens the cart, unless `open` is false because the page itself shows what happened. */
   addItem: (product: Product, variant: ProductVariant, quantity?: number, subscriptionInterval?: "monthly" | null, open?: boolean) => void;
   removeItem: (productId: string, variantId: string, subscriptionInterval?: "monthly" | null) => void;
@@ -195,17 +76,18 @@ interface CartStore {
 }
 
 /** The checkout, with the coupon of the cart. The checkout looks again whether the coupon is allowed. */
-export const checkoutPath = (couponCode: string | null) => (couponCode ? `/checkout?coupon=${encodeURIComponent(couponCode)}` : "/checkout");
+export const checkoutPath = (coupon: { code: string } | null) => (coupon ? `/checkout?coupon=${encodeURIComponent(coupon.code)}` : "/checkout");
 
 export const useCart = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
-      couponCode: null,
-      setCouponCode: (couponCode) => set({ couponCode }),
+      coupon: null,
+      setCoupon: (coupon) => set({ coupon }),
       isOpen: false,
 
       addItem: (product, variant, quantity = 1, subscriptionInterval = null, open = true) => {
+        countStep("cart");
         set((state) => {
           const existingItem = state.items.find(
             (item) => item.product.id === product.id && 
@@ -229,7 +111,7 @@ export const useCart = create<CartStore>()(
           return {
             isOpen: open || state.isOpen,
             items: [...state.items, { product, variant, quantity, subscriptionInterval }],
-            couponCode: state.items.length > 0 ? state.couponCode : null,
+            coupon: state.items.length > 0 ? state.coupon : null,
           };
         });
       },
@@ -260,7 +142,7 @@ export const useCart = create<CartStore>()(
         }));
       },
 
-      clearCart: () => set({ items: [], couponCode: null }),
+      clearCart: () => set({ items: [], coupon: null }),
 
       syncWithProducts: (products) => {
         set((state) => {

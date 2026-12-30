@@ -1,4 +1,3 @@
-import { SHOP } from "../../shop-facts";
 import type { BlogPost } from "../types";
 
 export const post: BlogPost = {
@@ -87,7 +86,7 @@ export const post: BlogPost = {
     {
       type: "note",
       title: "About the apricots we sell",
-      text: `Ours come from Kargil in Ladakh. The picture above is a drawing and shows them orange. We have not yet confirmed if they were treated with sulphur dioxide, so we do not call them untreated, and we do not name a variety. Read the ingredients on the pack. If you must avoid sulphite, write to ${SHOP.email} before you order.`,
+      text: `Ours come from Kargil in Ladakh. The picture above is a drawing and shows them orange. We have not yet confirmed if they were treated with sulphur dioxide, so we do not call them untreated, and we do not name a variety. Read the ingredients on the pack. If you must avoid sulphite, [write to us](/support#contact) before you order.`,
     },
     { type: "products", slugs: ["kashmiri-dried-apricots"] },
   ],

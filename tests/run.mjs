@@ -29,7 +29,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { runBrowserChecks } from "./browser-checks.mjs";
 import { startServices } from "./fakes/services.mjs";
-import { ADMIN, ADMIN_IPS, RAZORPAY_SECRET } from "./helpers.mjs";
+import { ADMIN, RAZORPAY_SECRET } from "./helpers.mjs";
 import { runServerChecks } from "./server-checks.mjs";
 
 const run = promisify(execFile);
@@ -50,7 +50,6 @@ const siteEnv = {
   RAZORPAY_KEY_SECRET: RAZORPAY_SECRET,
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
-  ALLOWED_ADMIN_IPS: ADMIN_IPS.join(","),
   TEST_SERVICES_URL: `http://127.0.0.1:${PORTS.services}`,
 };
 const next = path.join(site, "node_modules/next/dist/bin/next");
@@ -69,9 +68,9 @@ process.exit(failed ? 1 : 0);
 
 async function main() {
   await claimFolder();
-  const small = ["pricing.test.mjs", "data.test.mjs", "festivals.test.mjs", "pin-state.test.mjs", "landing.test.mjs"].map((name) => path.join(root, "tests", name));
+  const small = ["pricing.test.mjs", "data.test.mjs", "festivals.test.mjs", "pin-state.test.mjs", "landing.test.mjs", "admin.test.mjs"].map((name) => path.join(root, "tests", name));
   await run(process.execPath, ["--test", ...small]);
-  console.log("ok   price rules, data files and festivals");
+  console.log("ok   price rules, data files, festivals and the admin's figures");
 
   // Waits for both, so a failed build does not leave the database half started.
   const [build, databaseStart] = await Promise.allSettled([buildCopy(), startDatabase()]);

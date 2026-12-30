@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { connection } from "next/server";
 import { listProducts } from "@/lib/persistence/products";
+import { getRules } from "@/lib/persistence/settings";
 
 /**
  * Call after any change to products. These pages are built once and kept, so
@@ -24,20 +25,29 @@ export function refreshProductPages() {
   revalidatePath("/", "layout");
 }
 
-/** Call after a festival is switched on or off. Its line stands at the top of every page. */
-export const refreshAllPages = () => revalidatePath("/", "layout");
+/** Call after a change that shows on every page: a festival, a fee, the phone number. */
+export function refreshAllPages() {
+  revalidatePath("/", "layout");
+  revalidatePath("/feeds/google.xml");
+}
 
 /**
  * Products for a page that is built once and kept. If they cannot be read, the
  * page must not be kept without them: after such a build the page is made anew
  * for every visit, and a visit shows an error and tries again next time.
  */
-export async function productsForKeptPage(options: Parameters<typeof listProducts>[0]) {
+export const productsForKeptPage = (options: Parameters<typeof listProducts>[0]) =>
+  // Without a pack size a product has no price and no page.
+  forKeptPage("products", async () => (await listProducts(options)).products.filter((product) => product.variants.length > 0));
+
+/** The owner's fees, delivery and contact, for a page that is built once and kept. */
+export const rulesForKeptPage = () => forKeptPage("settings", getRules);
+
+async function forKeptPage<T>(what: string, read: () => Promise<T>): Promise<T> {
   try {
-    // Without a pack size a product has no price and no page.
-    return (await listProducts(options)).products.filter((product) => product.variants.length > 0);
+    return await read();
   } catch (error) {
-    console.error("Error reading products for a page:", error);
+    console.error(`Error reading the ${what} for a page:`, error);
     await connection(); // during a build, stops here
     throw error;
   }

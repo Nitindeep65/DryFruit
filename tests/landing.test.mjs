@@ -7,7 +7,7 @@ registerHooks({
   resolve: (name, context, next) => next(/^\.\.?\/[^.]+$/.test(name) ? `${name}.ts` : name, context),
 });
 const { cameraAt, stopsOf, wayBetween } = await import("../lib/journey.ts");
-const { findKind, findSameProduct, isSameKind, namesOfKinds } = await import("../lib/same-product.ts");
+const { findKind, findSameProduct, foodsOnSale, isSameKind, namesOfKinds } = await import("../lib/same-product.ts");
 const { momentsWith } = await import("../lib/moments.ts");
 
 const product = (slug, origin = "") => ({ slug, origin, variants: [{ inStock: true }] });
@@ -56,4 +56,10 @@ test("every occasion has something to buy, and nothing that is sold out", () => 
   assert.ok(momentsWith(live).every(({ products }) => products.length > 0 && new Set(products).size === products.length));
   const soldOut = live.map((each) => ({ ...each, variants: [{ inStock: false }] }));
   assert.equal(momentsWith(soldOut).length, 0);
+});
+
+test("titles name only foods on sale, and Kashmir only for foods that all come from there", () => {
+  assert.deepEqual(foodsOnSale(live), { all: "almonds, walnuts, cashews and dates", kashmiri: "almonds and walnuts", others: "cashews and dates" });
+  assert.equal(foodsOnSale([...live, product("californian-almonds", "California")]).kashmiri, "walnuts");
+  assert.equal(foodsOnSale([]).all, "");
 });

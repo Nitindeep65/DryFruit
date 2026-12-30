@@ -7,9 +7,9 @@ import { usePathname } from "next/navigation";
 import { ArrowLeft, ChevronRight, LogOut, Menu, Search, ShoppingBag, User } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import type { ShopGroup } from "@/lib/groups-on-sale";
-import { DELIVERY } from "@/lib/shop-facts";
 import { useCart } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
+import { useDeliveryTexts } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 import { groupIcons } from "@/components/site/icons";
 import { ShopMenu } from "@/components/shop-menu";
@@ -50,6 +50,7 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const { items, setIsOpen } = useCart();
+  const { free, cod } = useDeliveryTexts();
   const { user, openAuth, logout } = useAuth();
   // The saved cart is only known in the browser, so the first drawing must not show it.
   const mounted = useMounted();
@@ -73,10 +74,10 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
         {greeting ? (
           <>
             <span aria-hidden="true" className="mr-2 text-gold">✦</span>{greeting.text}<span aria-hidden="true" className="mx-2 text-gold max-sm:hidden">✦</span>
-            <span className="hidden sm:inline">{DELIVERY.free}</span>
+            <span className="hidden sm:inline">{free}</span>
           </>
         ) : (
-          <>{DELIVERY.free}<span className="hidden sm:inline"> · {DELIVERY.cod}</span></>
+          <>{free}{cod && <span className="hidden sm:inline"> · {cod}</span>}</>
         )}
       </p>
 
@@ -92,7 +93,7 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
           </nav>
 
           <div className="ml-auto flex items-center">
-            <button type="button" className={cn(iconButton, "xl:mr-2 xl:flex xl:w-48 xl:items-center xl:gap-2.5 xl:border xl:border-walnut/25 xl:px-3 xl:text-[0.9375rem] xl:text-muted-foreground xl:hover:border-walnut/60 xl:hover:bg-transparent")} aria-label="Search" onClick={() => setSearchOpen(true)}>
+            <button type="button" data-count="search" className={cn(iconButton, "xl:mr-2 xl:flex xl:w-48 xl:items-center xl:gap-2.5 xl:border xl:border-walnut/25 xl:px-3 xl:text-[0.9375rem] xl:text-muted-foreground xl:hover:border-walnut/60 xl:hover:bg-transparent")} aria-label="Search" onClick={() => setSearchOpen(true)}>
               <Search className="size-5 xl:size-4.5" /><span aria-hidden="true" className="hidden xl:inline">Search the shop</span>
             </button>
             {user ? (
@@ -102,13 +103,14 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
                 </span>
               </Link>
             ) : (
-              <button type="button" className={cn(iconButton, "hidden lg:grid")} aria-label="Sign in" onClick={openAuth}>
+              <button type="button" data-count="account" className={cn(iconButton, "hidden lg:grid")} aria-label="Sign in" onClick={openAuth}>
                 <User className="size-5" />
               </button>
             )}
             <button
               type="button"
               data-cart
+              data-count="cart"
               className={iconButton}
               aria-label={pieces ? `Cart, ${pieces} ${pieces === 1 ? "item" : "items"}` : "Cart"}
               onClick={() => setIsOpen(true)}
@@ -140,7 +142,7 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
                       </div>
                     </div>
                   ) : (
-                    <Button variant="cta" size="xl" className="w-full" onClick={() => { setMenuOpen(false); openAuth(); }}><User /> Sign in</Button>
+                    <Button variant="cta" size="xl" className="w-full" data-count="account" onClick={() => { setMenuOpen(false); openAuth(); }}><User /> Sign in</Button>
                   )}
                 </div>
               </SheetContent>
@@ -218,7 +220,7 @@ export function PhoneBar() {
       <Link href="/" className={style} aria-current={at("/")}><HomeIcon /> Home</Link>
       <Link href="/shop" className={style} aria-current={at("/shop")}><Search className="size-5" /> Shop</Link>
       <Link href="/gifting" className={style} aria-current={at("/gifting")}><Gift className="size-5" /> Gifts</Link>
-      <button type="button" className={style} onClick={() => setIsOpen(true)}>
+      <button type="button" data-count="cart" className={style} onClick={() => setIsOpen(true)}>
         <span data-cart className="relative">
           <ShoppingBag className="size-5" />
           {pieces > 0 && <span key={pieces} className="pop absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-terracotta px-1 text-[0.6875rem] font-bold leading-none text-white">{pieces > 99 ? "99+" : pieces}</span>}
@@ -228,7 +230,7 @@ export function PhoneBar() {
       {user ? (
         <Link href="/account" className={style} aria-current={at("/account")}><User className="size-5" /> Account</Link>
       ) : (
-        <button type="button" className={style} onClick={openAuth}><User className="size-5" /> Sign in</button>
+        <button type="button" data-count="account" className={style} onClick={openAuth}><User className="size-5" /> Sign in</button>
       )}
     </nav>
   );

@@ -13,9 +13,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import type { Product } from "@/lib/data";
 import { packSize, rupees } from "@/lib/format";
-import { FREE_SHIPPING_MIN, orderTotals, unitPrice } from "@/lib/pricing";
-import { DELIVERY } from "@/lib/shop-facts";
+import { orderTotals, unitPrice } from "@/lib/pricing";
+import { missingForFree } from "@/lib/shop-rules";
 import { checkoutPath, useCart, useShopProducts, type CartItem } from "@/lib/store";
+import { useDeliveryTexts, useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,10 +24,13 @@ import { cn } from "@/lib/utils";
  * side, everything scrolls together and only the button stays.
  */
 export function CartDrawer() {
-  const { items, isOpen, setIsOpen, getTotalPrice, couponCode, setCouponCode } = useCart();
+  const { items, isOpen, setIsOpen, getTotalPrice, coupon: entered, setCoupon } = useCart();
+  const rules = useShopRules();
+  const { cod } = useDeliveryTexts();
   const title = useRef<HTMLHeadingElement>(null);
   const subtotal = getTotalPrice();
-  const { coupon, shippingFee, discount, total } = orderTotals({ subtotal, couponCode });
+  const { coupon, shippingFee, discount, total } = orderTotals({ subtotal, coupon: entered }, rules);
+  const missing = missingForFree(rules, subtotal);
   const pieces = items.reduce((sum, item) => sum + item.quantity, 0);
   const close = () => setIsOpen(false);
 
@@ -66,20 +70,20 @@ export function CartDrawer() {
                 ))}
               </ul>
               <Suggestions
-                title={subtotal < FREE_SHIPPING_MIN ? "Add one of these for free delivery" : "Goes well with it"}
-                items={items} missing={FREE_SHIPPING_MIN - subtotal} count={2} onLeave={close} onAdded={() => title.current?.focus()}
+                title={missing > 0 ? "Add one of these for free delivery" : "Goes well with it"}
+                items={items} missing={missing} count={2} onLeave={close} onAdded={() => title.current?.focus()}
               />
             </div>
 
             <div className="mt-auto shrink-0 border-t border-border bg-card px-4 pt-3 sm:px-5">
-              <FreeDelivery subtotal={subtotal} />
-              <CouponField coupon={coupon} subtotal={subtotal} onApply={(found) => setCouponCode(found.code)} onRemove={() => setCouponCode(null)} />
+              <FreeDelivery subtotal={subtotal} missing={missing} />
+              <CouponField coupon={coupon} subtotal={subtotal} onApply={setCoupon} onRemove={() => setCoupon(null)} />
               <PriceLines subtotal={subtotal} shippingFee={shippingFee} discount={discount} couponCode={coupon?.code} total={total} className="border-t border-border pt-3" />
-              <p className="mt-1 text-sm text-muted-foreground">{DELIVERY.cod}</p>
+              {cod && <p className="mt-1 text-sm text-muted-foreground">{cod}</p>}
             </div>
             <div className="sticky bottom-0 shrink-0 bg-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-5">
               <Link
-                href={checkoutPath(coupon?.code ?? null)}
+                href={checkoutPath(coupon)}
                 onClick={close}
                 className={cn(buttonVariants({ variant: "cta", size: "xl" }), "w-full tabular-nums")}
               >
@@ -158,8 +162,7 @@ function Suggestions({ title, items, missing, count, onLeave, onAdded }: {
 }
 
 /** How much is missing for free delivery. */
-function FreeDelivery({ subtotal }: { subtotal: number }) {
-  const missing = FREE_SHIPPING_MIN - subtotal;
+function FreeDelivery({ subtotal, missing }: { subtotal: number; missing: number }) {
   if (missing <= 0) {
     return <p className="flex items-center gap-1.5 text-sm font-semibold text-sage"><Check className="size-4" aria-hidden="true" /> Free delivery on this order</p>;
   }
@@ -167,7 +170,7 @@ function FreeDelivery({ subtotal }: { subtotal: number }) {
     <div>
       <p className="text-sm text-walnut">Add <span className="font-semibold tabular-nums">{rupees(missing)}</span> more for free delivery</p>
       <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-sand" aria-hidden="true">
-        <div className="h-full rounded-full bg-sage transition-[width] duration-200" style={{ width: `${(subtotal / FREE_SHIPPING_MIN) * 100}%` }} />
+        <div className="h-full rounded-full bg-sage transition-[width] duration-200" style={{ width: `${(subtotal / (subtotal + missing)) * 100}%` }} />
       </div>
     </div>
   );

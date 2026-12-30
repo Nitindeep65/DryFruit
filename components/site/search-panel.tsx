@@ -40,7 +40,7 @@ export function SearchPanel({ open, onOpenChange }: { open: boolean; onOpenChang
               autoFocus
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder="Almonds, akhrot, honey…"
+              placeholder="Almonds, akhrot, dates…"
               className="h-12 w-full rounded-lg border border-walnut/30 bg-card pl-11 pr-3 text-base text-walnut outline-none placeholder:text-muted-foreground focus-visible:border-walnut focus-visible:ring-3 focus-visible:ring-ring/30 [&::-webkit-search-cancel-button]:appearance-none"
             />
           </form>

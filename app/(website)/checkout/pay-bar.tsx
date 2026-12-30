@@ -24,7 +24,7 @@ export function PayBar({ form, total, cash, busy, error }: {
     >
       <div ref={row} className="mx-auto max-w-xl max-lg:px-4 max-lg:py-2.5 sm:max-lg:px-6 lg:max-w-none">
         {error && <p role="alert" className="mb-2.5 rounded-lg border border-destructive/40 bg-card px-3.5 py-2.5 text-base leading-snug text-destructive lg:mb-4 lg:p-4">{error}</p>}
-        <Button type="submit" form={form} variant="cta" size="xl" disabled={busy} className="h-13 w-full text-lg tabular-nums">
+        <Button type="submit" data-count="pay" form={form} variant="cta" size="xl" disabled={busy} className="h-13 w-full text-lg tabular-nums">
           {busy ? <><Loader2 className="animate-spin" /> Processing…</> : cash ? `Place COD order · ${rupees(total)}` : `Pay ${rupees(total)}`}
         </Button>
       </div>

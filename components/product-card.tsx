@@ -110,6 +110,7 @@ export function ProductCard({ product, sizes = "(max-width: 767px) 50vw, (max-wi
               size="touch"
               className="mt-3 w-full"
               disabled={!variant.inStock}
+              data-count="add-to-cart"
               onClick={(event) => { flyToCart(event.currentTarget); addItem(product, variant, 1, null, false); }}
               aria-label={variant.inStock ? `Add ${product.name}, ${packSize(variant)}, to cart` : `${product.name}, ${packSize(variant)}, is sold out`}
             >

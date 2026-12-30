@@ -39,7 +39,7 @@ export function ShopList({ products: sent, filters }: { products: Product[]; fil
     <Container className="pb-14 pt-5 sm:pt-8 lg:pb-20 lg:pt-10">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <h1 className="min-w-0 font-heading text-[1.75rem] leading-tight text-walnut [overflow-wrap:anywhere] sm:text-4xl">
-          {filters.search ? `Results for “${filters.search}”` : onlyGroup ? onlyGroup.label : "Dry fruits, nuts and honey"}
+          {filters.search ? `Results for “${filters.search}”` : onlyGroup ? onlyGroup.label : "Nuts and dried fruits"}
         </h1>
         <p role="status" className="text-sm tabular-nums text-muted-foreground sm:text-base">
           {found.length} {found.length === 1 ? "product" : "products"}

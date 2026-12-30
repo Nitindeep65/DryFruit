@@ -8,7 +8,9 @@ import { DateField, today } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import { Textarea } from "@/components/ui/textarea";
-import { enquiryLink, SHOP } from "@/lib/shop-facts";
+import { SHOP } from "@/lib/shop-facts";
+import { enquiryLink, whatsappLink } from "@/lib/shop-rules";
+import { useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 
 const occasions = [
@@ -91,6 +93,7 @@ function FillFromLink() {
  * The shop's server gets nothing, so the page never says "sent".
  */
 export function GiftingEnquiryForm() {
+  const { email, whatsapp } = useShopRules();
   const [errors, setErrors] = useState<Errors>({});
   const [result, setResult] = useState<Result>(null);
 
@@ -109,14 +112,14 @@ export function GiftingEnquiryForm() {
   const openMail = (form: HTMLFormElement) => {
     const enquiry = finish(form);
     if (!enquiry) return;
-    window.location.href = enquiryLink(enquiry.subject, enquiry.text.replaceAll("\n", "\r\n"));
+    window.location.href = enquiryLink({ email }, enquiry.subject, enquiry.text.replaceAll("\n", "\r\n"));
     setResult({ kind: "opened", text: enquiry.text });
   };
 
   const copy = async (form: HTMLFormElement) => {
     const enquiry = finish(form);
     if (!enquiry) return;
-    const text = `To: ${SHOP.email}\nSubject: ${enquiry.subject}\n\n${enquiry.text}`;
+    const text = `To: ${email}\nSubject: ${enquiry.subject}\n\n${enquiry.text}`;
     try {
       await navigator.clipboard.writeText(text);
       setResult({ kind: "copied", text });
@@ -127,7 +130,7 @@ export function GiftingEnquiryForm() {
 
   const openWhatsApp = (form: HTMLFormElement) => {
     const enquiry = finish(form);
-    if (enquiry) window.open(`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(enquiry.text)}`, "_blank", "noopener");
+    if (enquiry && whatsapp) window.open(whatsappLink(whatsapp, enquiry.text), "_blank", "noopener");
   };
 
   const changed = (name: string) => {
@@ -147,7 +150,7 @@ export function GiftingEnquiryForm() {
     // Before the page is ready, the browser itself opens the mail app: no answer ends up in the page address.
     <form
       noValidate
-      action={`mailto:${SHOP.email}?subject=Gift%20boxes`}
+      action={`mailto:${email}?subject=Gift%20boxes`}
       method="post"
       encType="text/plain"
       onSubmit={(event) => { event.preventDefault(); openMail(event.currentTarget); }}
@@ -168,7 +171,7 @@ export function GiftingEnquiryForm() {
           <Input {...field("Budget")} inputMode="numeric" autoComplete="off" maxLength={40} className={fieldStyle} />
         </Field>
         <Field label="What should be inside?" name="Inside" optional className="sm:col-span-2">
-          <Textarea {...field("Inside")} maxLength={INSIDE_LENGTH} rows={3} placeholder="For example walnuts, dates and a jar of honey" className={cn(fieldStyle, "h-auto min-h-24 py-3")} />
+          <Textarea {...field("Inside")} maxLength={INSIDE_LENGTH} rows={3} placeholder="For example walnuts, almonds and dates" className={cn(fieldStyle, "h-auto min-h-24 py-3")} />
           <Suspense><FillFromLink /></Suspense>
         </Field>
         <Field label="Your name" name="Name" error={errors.Name}>
@@ -180,9 +183,9 @@ export function GiftingEnquiryForm() {
       </div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-        <Button type="submit" variant="cta" size="xl"><Mail /> Write the email</Button>
-        {SHOP.whatsapp && (
-          <Button type="button" variant="quiet" size="xl" onClick={(event) => openWhatsApp(event.currentTarget.form!)}><MessageCircle /> Write on WhatsApp</Button>
+        <Button type="submit" data-count="contact" variant="cta" size="xl"><Mail /> Write the email</Button>
+        {whatsapp && (
+          <Button type="button" data-count="contact" variant="quiet" size="xl" onClick={(event) => openWhatsApp(event.currentTarget.form!)}><MessageCircle /> Write on WhatsApp</Button>
         )}
         <Button type="button" variant="quiet" size="xl" onClick={(event) => copy(event.currentTarget.form!)}><Copy /> Copy the text</Button>
       </div>
@@ -192,11 +195,11 @@ export function GiftingEnquiryForm() {
           <p className="rounded-lg bg-sand p-4">Your mail app should be open now. Read the email and press send there. If nothing opened, use “Copy the text”.</p>
         )}
         {result?.kind === "copied" && (
-          <p className="rounded-lg bg-sand p-4">Copied. Paste it into an email to <strong className="font-semibold break-words">{SHOP.email}</strong> and send it.</p>
+          <p className="rounded-lg bg-sand p-4">Copied. Paste it into an email to <strong className="font-semibold break-words">{email}</strong> and send it.</p>
         )}
         {result?.kind === "by-hand" && (
           <div className="rounded-lg bg-sand p-4">
-            <label htmlFor="gift-text">Your browser did not let us copy. Copy this text and send it to <strong className="font-semibold break-words">{SHOP.email}</strong>.</label>
+            <label htmlFor="gift-text">Your browser did not let us copy. Copy this text and send it to <strong className="font-semibold break-words">{email}</strong>.</label>
             <Textarea id="gift-text" readOnly value={result.text} rows={8} onFocus={(event) => event.target.select()} className={cn(fieldStyle, "mt-3 h-auto py-3")} />
           </div>
         )}
@@ -204,7 +207,7 @@ export function GiftingEnquiryForm() {
 
       <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
         Your mail app opens with your answers. Nothing is sent until you press send. No mail app? Copy the text and send it to{" "}
-        <a href={`mailto:${SHOP.email}`} className="font-semibold text-terracotta underline underline-offset-4">{SHOP.email}</a>.
+        <a href={`mailto:${email}`} className="font-semibold text-terracotta underline underline-offset-4">{email}</a>.
       </p>
     </form>
   );

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import type { ShopGroup } from "@/lib/groups-on-sale";
-import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import { SHOP } from "@/lib/shop-facts";
+import { callLink, deliveryTexts, whatsappLink, type ShopRules } from "@/lib/shop-rules";
 import { Logo } from "@/components/header";
 import { cn } from "@/lib/utils";
 import { Container } from "@/components/site/section";
@@ -14,7 +15,7 @@ const about = [
   { label: "Nutrition guide", href: "/nutrition" },
   { label: "Site map", href: "/sitemap" },
 ];
-const rules = [
+const ruleLinks = [
   { label: "Delivery", href: "/terms#shipping" },
   { label: "Returns and refunds", href: "/terms#returns" },
   { label: "Privacy", href: "/terms#privacy" },
@@ -24,7 +25,7 @@ const contact = { label: "Help and contact", href: "/support" };
 
 /** During checkout: only what someone may want to know before paying. It opens beside the page, so nothing typed is lost. */
 export function CheckoutFooter() {
-  const links = [contact, ...rules];
+  const links = [contact, ...ruleLinks];
   return (
     <footer className="border-t border-border pb-[calc(var(--buy-bar,0px)+env(safe-area-inset-bottom))] print:hidden">
       <Container className="flex flex-wrap items-center gap-x-6 gap-y-1 py-4 text-sm text-muted-foreground">
@@ -41,11 +42,12 @@ export function CheckoutFooter() {
 }
 
 /** `groups` are those with something to buy, so no link leads to an empty shelf. */
-export function Footer({ groups }: { groups: ShopGroup[] }) {
+export function Footer({ groups, rules }: { groups: ShopGroup[]; rules: ShopRules }) {
+  const { email, phone, whatsapp } = rules;
   const columns = [
     { title: "Shop", links: [{ label: "All products", href: "/shop" }, ...groups.map(({ label, page }) => ({ label, href: page })), { label: "Gifts", href: "/gifting" }] },
     { title: "About", links: about },
-    { title: "Help", links: [{ label: "Track an order", href: "/track" }, contact, ...rules] },
+    { title: "Help", links: [{ label: "Track an order", href: "/track" }, contact, ...ruleLinks] },
   ];
   return (
     <footer className="border-t border-border bg-sand pb-[calc(var(--phone-bar,0px)+var(--buy-bar,0px)+env(safe-area-inset-bottom))] print:hidden">
@@ -58,14 +60,21 @@ export function Footer({ groups }: { groups: ShopGroup[] }) {
           </p>
           <ul className="space-y-1 text-base text-walnut">
             <li>
-              <a href={`mailto:${SHOP.email}`} className="inline-flex min-h-11 items-center gap-2.5 underline-offset-4 hover:underline">
-                <Mail className="size-4 text-terracotta" /> {SHOP.email}
+              <a href={`mailto:${email}`} className="inline-flex min-h-11 items-center gap-2.5 underline-offset-4 hover:underline">
+                <Mail className="size-4 text-terracotta" /> {email}
               </a>
             </li>
-            {SHOP.phone && (
+            {phone && (
               <li>
-                <a href={`tel:${String(SHOP.phone).replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center gap-2.5 underline-offset-4 hover:underline">
-                  <Phone className="size-4 text-terracotta" /> {SHOP.phone}
+                <a href={callLink(phone)} className="inline-flex min-h-11 items-center gap-2.5 underline-offset-4 hover:underline">
+                  <Phone className="size-4 text-terracotta" /> {phone}
+                </a>
+              </li>
+            )}
+            {whatsapp && (
+              <li>
+                <a href={whatsappLink(whatsapp)} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2.5 underline-offset-4 hover:underline">
+                  <MessageCircle className="size-4 text-terracotta" /> WhatsApp
                 </a>
               </li>
             )}
@@ -91,7 +100,7 @@ export function Footer({ groups }: { groups: ShopGroup[] }) {
       <Container>
         <div className="flex flex-col gap-1 border-t border-walnut/15 py-5 text-sm text-muted-foreground sm:flex-row sm:justify-between">
           <p>© {new Date().getFullYear()} ValleyNuts</p>
-          <p>{DELIVERY.free}. Pictures of products are illustrations.</p>
+          <p>{deliveryTexts(rules).free}. Pictures of products are illustrations.</p>
         </div>
       </Container>
       <Horizon />

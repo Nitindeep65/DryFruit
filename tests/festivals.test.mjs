@@ -7,11 +7,11 @@ import { test } from "node:test";
 registerHooks({
   resolve: (name, context, next) => next(/^\.\.?\/[^.]+$/.test(name) ? `${name}.ts` : name, context),
 });
-const { festivals, festivalDay, nextDates, pickFestival, todayInIndia, NO_SWITCHES } = await import("../lib/festivals/index.ts");
+const { festivals, festivalDay, festivalsWith, findChangeErrors, nextDates, pickFestival, todayInIndia, NO_SWITCHES } = await import("../lib/festivals/index.ts");
 const { SCENES } = await import("../lib/scenes.ts");
 const { products } = await import("../lib/data.ts");
 
-const shown = (day, choices = {}, allOff = false) => pickFestival(day, { allOff, choices })?.id ?? null;
+const shown = (day, choices = {}, allOff = false) => pickFestival(day, { allOff, choices, changes: {} })?.id ?? null;
 
 test("a festival shows on its dates and on no others", () => {
   assert.equal(shown("2026-12-30"), "snow-festival");
@@ -44,7 +44,30 @@ test("the day of the festival is named only before it comes", () => {
   assert.equal(nextDates(diwali, "2099-01-01"), null);
 });
 
-test("nothing is switched off to begin with", () => assert.deepEqual(NO_SWITCHES, { allOff: false, choices: {} }));
+test("nothing is switched off or changed to begin with", () => assert.deepEqual(NO_SWITCHES, { allOff: false, choices: {}, changes: {} }));
+
+test("the owner's dates and words take the place of the calendar's for one year only", () => {
+  const changes = { diwali: { dates: { from: "2027-10-20", until: "2027-10-31", day: "2027-10-28" }, title: "Our Diwali" } };
+  const diwali = festivalsWith({ changes }).find(({ id }) => id === "diwali");
+  const before = festivals.find(({ id }) => id === "diwali");
+  assert.equal(diwali.title, "Our Diwali");
+  assert.equal(diwali.text, before.text);
+  assert.deepEqual(diwali.dates.filter(({ from }) => from.startsWith("2027")), [changes.diwali.dates]);
+  assert.equal(diwali.dates.filter(({ from }) => !from.startsWith("2027")).length, before.dates.filter(({ from }) => !from.startsWith("2027")).length);
+  const on = (day) => pickFestival(day, { ...NO_SWITCHES, changes })?.id;
+  assert.equal(on("2027-10-31"), "diwali");
+  assert.notEqual(on("2027-11-02"), "diwali");
+});
+
+test("dates and words that make no sense are refused", () => {
+  const wrong = (change) => Object.keys(findChangeErrors(change));
+  assert.deepEqual(wrong({ dates: { from: "2027-10-20", until: "2027-10-31" }, title: "Fine" }), []);
+  assert.deepEqual(wrong({ dates: { from: "2027-10-20", until: "2027-10-10" } }), ["until"]);
+  assert.deepEqual(wrong({ dates: { from: "2027-01-01", until: "2027-12-31" } }), ["until"]);
+  assert.deepEqual(wrong({ dates: { from: "soon", until: "2027-10-10" } }), ["from"]);
+  assert.deepEqual(wrong({ dates: { from: "2027-10-20", until: "2027-10-31", day: "2027-11-05" } }), ["day"]);
+  assert.deepEqual(wrong({ title: " ", strip: "x".repeat(61), text: 5 }).sort(), ["strip", "text", "title"]);
+});
 
 /** Contrast of two #rrggbb colours as WCAG measures it. */
 function contrast(a, b) {

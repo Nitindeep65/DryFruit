@@ -9,8 +9,9 @@ import { findPost } from "@/lib/blog";
 import type { Product } from "@/lib/data";
 import { packSize, pricePer100g, rupees } from "@/lib/format";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage } from "@/lib/refresh-pages";
-import { DELIVERY, SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
+import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
+import { deliveryTexts } from "@/lib/shop-rules";
+import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
 import { listData } from "@/lib/structured-data";
 import { guides, wordsFor } from "./guides";
 
@@ -46,6 +47,7 @@ export default async function GroupPage({ params }: Props) {
   if (!guide) notFound();
 
   const all = (await productsForKeptPage({ limit: 200 })).map(convertDBProduct);
+  const { cost } = deliveryTexts(await rulesForKeptPage());
   const products = all.filter(({ category }) => category === guide.category);
   const sold = addressesOf(products);
   const { title, metaText, pictures } = wordsFor(guide, sold);
@@ -85,7 +87,7 @@ export default async function GroupPage({ params }: Props) {
 
           <section aria-labelledby="compare" className="bg-sand">
             <Container className="py-10 sm:py-14">
-              <SectionHeading id="compare" title="Side by side" text={`Prices include all taxes. ${DELIVERY.free}, otherwise ${DELIVERY.fee}.`} />
+              <SectionHeading id="compare" title="Side by side" text={`Prices include all taxes. ${cost}.`} />
               <Comparison products={products} />
             </Container>
           </section>

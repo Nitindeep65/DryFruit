@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db, isDatabaseConfigured } from "@/lib/db";
-import { festivals, NO_SWITCHES, pickFestival, todayInIndia, type FestivalSwitches } from "@/lib/festivals";
+import { festivals, findChangeErrors, NO_SWITCHES, pickFestival, todayInIndia, type FestivalChange, type FestivalSwitches } from "@/lib/festivals";
 import { changeFile, readJsonFile, writeJsonFile } from "@/lib/file-store";
 import { heroContent } from "@/lib/schema";
 
@@ -9,11 +9,25 @@ const FILE = "festivals.json";
 /** A row of its own in a table that exists already, so the live database needs no change. Not a text for the shop. */
 export const SWITCHES_ROW = "festival-switches";
 
-/** Leaves out anything that is not a known festival or a known choice. */
+/** Keeps only the known fields, or nothing when one of them is wrong. */
+function cleanChange(saved: unknown): FestivalChange | null {
+  const { dates, strip, title, text } = Object(saved) as FestivalChange;
+  const change: FestivalChange = {
+    ...(dates && { dates: { from: dates.from, until: dates.until, ...(dates.day && { day: dates.day }) } }),
+    ...(strip && { strip: strip }), ...(title && { title: title }), ...(text && { text: text }),
+  };
+  return Object.keys(change).length > 0 && Object.keys(findChangeErrors(change)).length === 0 ? change : null;
+}
+
+/** Leaves out anything that is not a known festival, choice or change. */
 function clean(saved: unknown): FestivalSwitches {
-  const { allOff, choices } = (saved ?? {}) as Partial<FestivalSwitches>;
+  const { allOff, choices, changes } = (saved ?? {}) as Partial<FestivalSwitches>;
   const known = festivals.flatMap(({ id }) => (choices?.[id] === "on" || choices?.[id] === "off" ? [[id, choices[id]]] : []));
-  return { allOff: allOff === true, choices: Object.fromEntries(known) };
+  const changed = festivals.flatMap(({ id }) => {
+    const change = cleanChange(changes?.[id]);
+    return change ? [[id, change] as const] : [];
+  });
+  return { allOff: allOff === true, choices: Object.fromEntries(known), changes: Object.fromEntries(changed) };
 }
 
 export async function getFestivalSwitches(): Promise<FestivalSwitches> {
@@ -31,7 +45,7 @@ export async function changeFestivalSwitches(change: (now: FestivalSwitches) => 
     });
   }
   const next = clean(change(await getFestivalSwitches()));
-  const row = { headline: "On/off switches of the festivals. Change them on the Festivals page.", subheadline: JSON.stringify(next), isActive: false, updatedAt: new Date() };
+  const row = { headline: "Switches, dates and words of the festivals. Change them on the Festivals page.", subheadline: JSON.stringify(next), isActive: false, updatedAt: new Date() };
   await db.insert(heroContent).values({ key: SWITCHES_ROW, ...row }).onConflictDoUpdate({ target: heroContent.key, set: row });
   return next;
 }

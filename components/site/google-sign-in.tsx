@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
-import { SHOP } from "@/lib/shop-facts";
 import { cn } from "@/lib/utils";
 
 /** What the sign-in service says when the shop has no keys for it. */
@@ -15,7 +14,7 @@ export function SignInError({ className }: { className?: string }) {
   if (!authError) return null;
   return (
     <p role="alert" className={cn("rounded-lg border border-destructive/40 bg-card p-3.5 text-sm leading-relaxed text-destructive", className)}>
-      {authError === NOT_SET_UP ? `Sign-in does not work at the moment. Please try again later, or write to ${SHOP.email}.` : authError}
+      {authError === NOT_SET_UP ? <>Sign-in does not work at the moment. Please try again later, or <a href="/support#contact" className="underline underline-offset-4">write to us</a>.</> : authError}
     </p>
   );
 }
@@ -27,7 +26,7 @@ export function GoogleSignIn({ main, onPress, className }: { main?: boolean; onP
   return (
     <div className={className}>
       {main && <SignInError className="mb-4" />}
-      <Button variant="quiet" size="xl" disabled={busy} onClick={() => { onPress?.(); signInWithGoogle(); }} className={cn("w-full bg-card", main && "h-13 border-2 border-walnut text-lg")}>
+      <Button variant="quiet" size="xl" data-count="account" disabled={busy} onClick={() => { onPress?.(); signInWithGoogle(); }} className={cn("w-full bg-card", main && "h-13 border-2 border-walnut text-lg")}>
         {busy ? <Loader2 className="size-5 animate-spin" /> : <GoogleIcon />}
         {busy ? "Waiting for Google…" : "Continue with Google"}
       </Button>

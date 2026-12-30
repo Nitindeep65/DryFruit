@@ -29,8 +29,24 @@ export function findKind<T extends { slug: string; category?: string }>(products
   return findSameProduct(products, slug) ?? products.find((product) => product.category !== "gift-boxes" && isSameKind(product.slug, slug));
 }
 
+const kindsIn = (products: { slug: string }[]) => [...new Set(products.flatMap(({ slug }) => kindOf(slug)?.[1] ?? []))];
+
 /** "Almonds, walnuts, cashews": what these products are, each once. */
 export function namesOfKinds(products: { slug: string }[]) {
-  const names = [...new Set(products.flatMap(({ slug }) => kindOf(slug)?.[1] ?? []))].join(", ");
+  const names = kindsIn(products).join(", ");
   return names && names[0].toUpperCase() + names.slice(1);
+}
+
+const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/**
+ * The foods on sale, for titles and for the texts that search engines show, so that they never name
+ * something the shop does not have. `kashmiri` holds the foods of which every product on sale says that it grows in Kashmir.
+ */
+export function foodsOnSale(products: { slug: string; origin?: string | null }[]) {
+  const all = KINDS.map(([, name]) => name).filter((name) => name !== "shilajit" && kindsIn(products).includes(name));
+  const fromElsewhere = kindsIn(products.filter(({ origin }) => !/kashmir/i.test(origin ?? "")));
+  const kashmiri = all.filter((name) => !fromElsewhere.includes(name));
+  const others = all.filter((name) => !kashmiri.includes(name));
+  return { all: list.format(all), kashmiri: list.format(kashmiri), others: list.format(others) };
 }

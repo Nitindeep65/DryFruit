@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ChevronDown, CircleCheck, CircleX, Clock, Loader2, Package, RotateCcw, Truck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { packSize, rupees } from "@/lib/format";
-import { DELIVERY } from "@/lib/shop-facts";
+import { useDeliveryTexts } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 import { useOrders, type Order } from "./use-orders";
 
@@ -90,6 +90,7 @@ export function OrdersTab({ expandedOrder, setExpandedOrder }: OrdersTabProps) {
 }
 
 function OrderRow({ order, open, onToggle }: { order: Order; open: boolean; onToggle: () => void }) {
+  const { time } = useDeliveryTexts();
   const { label, icon: Icon, className } = statusOf(order);
   // The shop stores fees as products, so what is missing to the total is the coupon.
   const discount = order.subtotal + order.shippingCost - order.total;
@@ -135,7 +136,7 @@ function OrderRow({ order, open, onToggle }: { order: Order; open: boolean; onTo
               <h3 className="font-semibold text-walnut">Delivery address</h3>
               <p>{address.line1}{address.line2 ? `, ${address.line2}` : ""}</p>
               <p>{address.city}, {address.state} {address.pincode}</p>
-              {onItsWay && <p className="mt-1">Orders arrive in {DELIVERY.time}.</p>}
+              {onItsWay && <p className="mt-1">Orders arrive in {time}.</p>}
             </div>
           )}
           <Link href={`/track?order=${order.orderNumber}`} className={cn(buttonVariants({ variant: "quiet", size: "touch" }), "mt-5 w-full sm:w-auto")}>Track this order</Link>

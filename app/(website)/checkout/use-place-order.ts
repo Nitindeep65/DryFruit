@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { checkPayment, payOrder, post, type Contact, type OrderRef, type PaymentStatus } from "@/lib/pay-order";
+import { checkCoupon } from "@/lib/check-coupon";
+import { visitSource } from "@/lib/count";
 import { useCart, useProductStore, type CartItem } from "@/lib/store";
 import type { CompletedOrder } from "./types";
 
@@ -118,6 +121,7 @@ async function onlyHere(action: () => Promise<void>): Promise<boolean> {
 
 /** Places orders and takes payments, and makes sure that nobody pays for the same goods twice. */
 export function usePlaceOrder(uid: string | undefined) {
+  const router = useRouter();
   const [openOrder, setOpenOrder] = useState<OpenOrder | null>(() => loadOpenOrder(uid) ?? null);
   /** Why the open order cannot be paid or replaced yet. "saved": found on loading the page, not checked yet. */
   const [waiting, setWaiting] = useState<"saved" | "processing" | "unknown" | "problem" | null>(openOrder?.ref ? "saved" : null);
@@ -244,7 +248,7 @@ export function usePlaceOrder(uid: string | undefined) {
 
       let created;
       try {
-        created = (await post("/api/orders/create", { ...request, key: draft.key, replaces: draft.replaces.map(({ key }) => key) })).data;
+        created = (await post("/api/orders/create", { ...request, key: draft.key, replaces: draft.replaces.map(({ key }) => key), cameFrom: visitSource() })).data;
       } catch {
         return setError("The shop did not answer. Please try again. Your order will not be placed twice.");
       }
@@ -257,9 +261,15 @@ export function usePlaceOrder(uid: string | undefined) {
       }
       if (!created.success) {
         if (created.code === "ORDER_CLOSED") forget(draft);
+        if (created.code === "COUPON") useCart.getState().setCoupon(null);
+        // The shop's fees come with the page, and the owner may have changed them.
+        if (created.code === "CART_CHANGED") router.refresh();
         // The saved cart is out of date: load current prices so the new total shows.
         if (created.code === "CART_CHANGED" && (await useProductStore.getState().fetchProducts())) {
           useCart.getState().syncWithProducts(useProductStore.getState().products);
+          // The owner may have changed what the code takes off. With the old value every new try would be refused.
+          const { coupon, setCoupon, getTotalPrice } = useCart.getState();
+          if (coupon) setCoupon((await checkCoupon(coupon.code, getTotalPrice())).coupon);
           if (!useCart.getState().items.length) setSoldOutMessage(created.error);
         }
         return setError(created.error || "Failed to create order");

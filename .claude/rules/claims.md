@@ -10,7 +10,7 @@ paths:
 
 # What we may say to customers
 
-A claim needs a document or a source before it is written, not after. `lib/shop-facts.ts` holds the confirmed facts. If a fact is missing there, leave it out and tell the owner.
+A claim needs a document or a source before it is written, not after. `lib/shop-facts.ts` holds the confirmed facts, and `/admin/settings` the fees, delivery days and contacts. If a fact is missing there, leave it out and tell the owner.
 
 ## Confirmed by the owner on 30 December 2026
 

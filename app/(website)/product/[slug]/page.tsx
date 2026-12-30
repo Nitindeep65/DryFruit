@@ -6,9 +6,10 @@ import type { Product } from "@/lib/data";
 import { packSize, rupees } from "@/lib/format";
 import { getProductBySlug as dbGetProductBySlug, listProducts } from "@/lib/persistence/products";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage } from "@/lib/refresh-pages";
+import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
 import { findSameProduct } from "@/lib/same-product";
-import { DELIVERY, SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
+import { deliveryTexts, type ShopRules } from "@/lib/shop-rules";
+import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
 import { productData } from "@/lib/structured-data";
 import { FrequentlyBoughtTogether } from "@/components/frequently-bought-together";
 import { JsonLd } from "@/components/site/json-ld";
@@ -50,11 +51,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const product = await getProduct((await params).slug);
   if (!product) return { title: "Product not found" };
 
+  const { free } = deliveryTexts(await rulesForKeptPage());
   const [pack] = product.variants;
   const description = [
     product.shortDescription.replace(/\.$/, ""),
     `${packSize(pack)} for ${rupees(pack.price)}`,
-    `${DELIVERY.free}.`,
+    `${free}.`,
   ].filter(Boolean).join(". ");
   const url = `${SHOP.url}/product/${product.slug}`;
   const images = [product.images[0] ? { url: product.images[0], alt: product.name } : { url: "/og-image.jpg" }];
@@ -76,11 +78,14 @@ function relatedTo(product: Product, all: Product[]) {
   return [...new Set([...pairs, ...sameGroup, ...others])].slice(0, 4);
 }
 
-const delivery = [
-  { icon: Truck, title: DELIVERY.free, text: `${DELIVERY.fee}. Arrives in ${DELIVERY.time}.` },
-  { icon: Banknote, title: DELIVERY.cod },
-  { icon: RotateCcw, title: DELIVERY.returns, text: "Damaged, wrong or not as described? Write to us." },
-];
+function promisesOf(rules: ShopRules) {
+  const { free, fee, time, cod, returns } = deliveryTexts(rules);
+  return [
+    { icon: Truck, title: free, text: `${fee ? `${fee}. ` : ""}Arrives in ${time}.` },
+    ...(cod ? [{ icon: Banknote, title: cod, text: undefined }] : []),
+    { icon: RotateCcw, title: returns, text: "Damaged, wrong or not as described? Write to us." },
+  ];
+}
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
@@ -94,10 +99,11 @@ export default async function ProductPage({ params }: Props) {
   const group = SHOP_GROUPS.find(({ category }) => category === product.category);
   const all = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct);
   const related = relatedTo(product, all);
+  const rules = await rulesForKeptPage();
 
   return (
     <>
-      <JsonLd data={productData(product)} />
+      <JsonLd data={productData(product, rules)} />
 
       <Container className="pb-12 pt-3 sm:pt-5 lg:pb-16">
         <Breadcrumbs
@@ -127,7 +133,7 @@ export default async function ProductPage({ params }: Props) {
             <BuyBox product={product} />
 
             <ul className="mt-6 divide-y divide-border border-y border-border">
-              {delivery.map(({ icon: Icon, title, text }) => (
+              {promisesOf(rules).map(({ icon: Icon, title, text }) => (
                 <li key={title} className="flex gap-3 py-3">
                   <Icon className="mt-0.5 size-5 shrink-0 text-terracotta" strokeWidth={1.75} aria-hidden="true" />
                   <p className="text-sm leading-relaxed text-muted-foreground">
@@ -139,7 +145,7 @@ export default async function ProductPage({ params }: Props) {
             </ul>
           </div>
 
-          <DetailSections product={product} />
+          <DetailSections product={product} rules={rules} />
         </div>
       </Container>
 

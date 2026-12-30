@@ -1,247 +1,82 @@
+import { and, gte, notInArray, sql } from "drizzle-orm";
+import { posts } from "@/lib/blog";
 import { db, isDatabaseConfigured } from "@/lib/db";
-import { orders, orderItems, products, users } from "@/lib/schema";
-import { eq, gte, desc, sql as drizzleSql } from "drizzle-orm";
-import * as orderPersistence from "./orders";
-import * as productPersistence from "./products";
-import * as customerPersistence from "./customers";
-import { safeError } from "@/lib/safe-error";
+import { todayInIndia } from "@/lib/festivals";
+import { FEES } from "@/lib/order-stage";
+import { oddPacks } from "@/lib/price-check";
+import { salesReport, todoFrom, type AdminReport, type OrderFacts, type OrderLine } from "@/lib/sales-report";
+import { orderItems, orders } from "@/lib/schema";
+import { addDays, daysUntil, trafficReport } from "@/lib/traffic-report";
+import { countingSince, readCounts } from "./counters";
+import { readOrderSources } from "./order-sources";
+import { listOrders } from "./orders";
+import { listProducts } from "./products";
+import { getMeantPrices } from "./settings";
 
-const CATEGORY_COLORS: Record<string, string> = {
-  nuts: "#C17F59",
-  "dried-fruits": "#D4A574",
-  seeds: "#6B8E6B",
-  mixes: "#8B7355",
-  "nut-butters": "#8B7355",
-  "gift-boxes": "#E07A5F",
-};
-
-/** The cities with the most orders. `total` is in paise, the result in rupees. */
-function salesByCity(list: { shippingAddress: unknown; total: number }[]) {
-  const cities = new Map<string, { city: string; orders: number; revenue: number }>();
-  for (const order of list) {
-    const name = (order.shippingAddress as { city?: unknown } | null)?.city;
-    if (typeof name !== "string" || !name.trim()) continue;
-    const key = name.trim().toLowerCase();
-    const entry = cities.get(key) ?? { city: name.trim(), orders: 0, revenue: 0 };
-    entry.orders += 1;
-    entry.revenue += order.total / 100;
-    cities.set(key, entry);
-  }
-  return [...cities.values()].sort((a, b) => b.orders - a.orders).slice(0, 8);
-}
-
-export async function getAnalytics(days = 30) {
+/** All orders, but only what the figures need, and what was in those of the last `days` days. Amounts in rupees. */
+async function readOrders(days: number): Promise<{ facts: OrderFacts[]; lines: OrderLine[] }> {
+  const cameFrom = await readOrderSources();
   if (isDatabaseConfigured && db) {
-    try {
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - days);
-
-      const totalOrders = await db.$count(orders);
-      const revenueResult = await db.select({
-        total: drizzleSql`SUM(${orders.total})`.mapWith(Number),
-      }).from(orders);
-      const totalRevenue = (revenueResult[0]?.total || 0) / 100;
-
-      // Get unique customer emails across registered users and guest checkouts
-      const dbUsers = await db.select({ email: users.email }).from(users);
-      const dbOrders = await db
-        .select({ guestEmail: orders.guestEmail, shippingAddress: orders.shippingAddress, total: orders.total })
-        .from(orders);
-      const uniqueEmails = new Set<string>();
-      dbUsers.forEach(u => uniqueEmails.add(u.email.toLowerCase()));
-      dbOrders.forEach(o => {
-        if (o.guestEmail) uniqueEmails.add(o.guestEmail.toLowerCase());
-      });
-      const totalCustomers = uniqueEmails.size;
-
-      const totalProducts = await db.$count(products);
-
-      const ordersByStatus = await db.select({
-        status: orders.orderStatus,
-        count: drizzleSql`COUNT(*)`.mapWith(Number),
-      }).from(orders).groupBy(orders.orderStatus);
-
-      const recentOrders = await db.query.orders.findMany({
-        orderBy: desc(orders.createdAt),
-        limit: 5,
-        with: { items: true },
-      });
-
-      const topProducts = await db.select({
-        name: orderItems.productName,
-        totalSold: drizzleSql`SUM(${orderItems.quantity})`.mapWith(Number),
-        revenue: drizzleSql`SUM(${orderItems.total})`.mapWith(Number),
-      }).from(orderItems).groupBy(orderItems.productName).orderBy(drizzleSql`SUM(${orderItems.quantity}) DESC`).limit(5);
-
-      const revenueByDayRaw = await db.select({
-        date: drizzleSql<string>`DATE(${orders.createdAt})`,
-        revenue: drizzleSql`SUM(${orders.total})`.mapWith(Number),
-        orders: drizzleSql`COUNT(*)`.mapWith(Number),
-      }).from(orders).where(gte(orders.createdAt, startDate)).groupBy(drizzleSql`DATE(${orders.createdAt})`);
-
-      // Pad revenue data for the chart so it is a continuous time-series
-      const dateMap: Record<string, { date: string; revenue: number; orders: number }> = {};
-      for (let i = days - 1; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const dateStr = d.toISOString().slice(0, 10);
-        dateMap[dateStr] = { date: dateStr, revenue: 0, orders: 0 };
-      }
-
-      for (const row of revenueByDayRaw) {
-        if (row.date) {
-          const formattedDate = new Date(row.date).toISOString().slice(0, 10);
-          if (dateMap[formattedDate]) {
-            dateMap[formattedDate].revenue = row.revenue / 100;
-            dateMap[formattedDate].orders = row.orders;
-          } else {
-            dateMap[formattedDate] = { date: formattedDate, revenue: row.revenue / 100, orders: row.orders };
-          }
-        }
-      }
-
-      const revenueByDay = Object.values(dateMap).sort((a, b) => a.date.localeCompare(b.date));
-
-      const lowStockProducts = await db.select({
-        id: products.id,
-        name: products.name,
-        slug: products.slug,
-        inStock: products.inStock,
-      }).from(products).where(eq(products.inStock, false)).limit(5);
-
-      const categoryCounts = await db.select({
-        category: products.category,
-        count: drizzleSql`COUNT(*)`.mapWith(Number),
-      }).from(products).groupBy(products.category);
-
-      const totalCat = categoryCounts.reduce((a, b) => a + b.count, 0) || 1;
-      const categoryBreakdown = categoryCounts.map((c) => ({
-        name: c.category.replace(/-/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()),
-        value: Math.round((c.count / totalCat) * 100),
-        color: CATEGORY_COLORS[c.category] || "#C17F59",
-      }));
-
-      const pendingOrders = ordersByStatus.find((s) => s.status === "pending")?.count || 0;
-
-      return {
-        overview: {
-          totalOrders,
-          totalRevenue,
-          totalCustomers,
-          totalProducts,
-          avgOrderValue: totalOrders > 0 ? Number((totalRevenue / totalOrders).toFixed(2)) : 0,
-          pendingOrders,
-        },
-        ordersByStatus,
-        recentOrders: recentOrders.map((o) => ({
-          id: o.id,
-          orderNumber: o.orderNumber,
-          total: o.total / 100,
-          status: o.orderStatus ?? "pending",
-          customerName: o.guestName || "Guest",
-          createdAt: o.createdAt?.toISOString() || new Date().toISOString(),
-          firstProduct: o.items?.[0]?.productName || "—",
-        })),
-        topProducts: topProducts.map((p) => ({ ...p, revenue: p.revenue / 100 })),
-        revenueByDay,
-        lowStockProducts,
-        categoryBreakdown,
-        cityData: salesByCity(dbOrders),
-        source: "database" as const,
-      };
-    } catch (e) {
-      // Do not fall through: the file store holds sample orders, not real ones.
-      console.error("Analytics DB error:", safeError(e));
-      throw e;
-    }
+    // A day more than asked, because a day in India begins before it does in the database.
+    const from = new Date(Date.now() - (days + 1) * 24 * 60 * 60 * 1000);
+    const [facts, lines] = await Promise.all([
+      db.select({
+        id: orders.id, orderNumber: orders.orderNumber, createdAt: orders.createdAt, total: orders.total, city: sql<string | null>`${orders.shippingAddress} ->> 'city'`,
+        orderStatus: orders.orderStatus, paymentStatus: orders.paymentStatus, paymentMethod: orders.paymentMethod,
+      }).from(orders),
+      db.select({ orderId: orderItems.orderId, name: orderItems.productName, quantity: orderItems.quantity, total: orderItems.total })
+        .from(orderItems).where(and(gte(orderItems.createdAt, from), notInArray(orderItems.productSlug, FEES))),
+    ]);
+    return {
+      facts: facts.map(({ orderNumber, ...order }) => ({ ...order, source: cameFrom.get(orderNumber) ?? null, total: order.total / 100 })),
+      lines: lines.map((line) => ({ ...line, total: line.total / 100 })),
+    };
   }
-
-  const { orders: orderList } = await orderPersistence.listOrders({ limit: 200 });
-  const { products: productList } = await productPersistence.listProducts({ limit: 200 });
-  const { customers } = await customerPersistence.listCustomers();
-
-  const totalRevenue = orderList
-    .filter((o) => o.orderStatus !== "cancelled")
-    .reduce((sum, o) => sum + o.total / 100, 0);
-
-  const statusCounts: Record<string, number> = {};
-  for (const o of orderList) {
-    const status = String(o.orderStatus ?? "pending");
-    statusCounts[status] = (statusCounts[status] || 0) + 1;
-  }
-
-  const productSales: Record<string, { name: string; totalSold: number; revenue: number }> = {};
-  for (const o of orderList) {
-    for (const item of o.items || []) {
-      if (!productSales[item.productName]) {
-        productSales[item.productName] = { name: item.productName, totalSold: 0, revenue: 0 };
-      }
-      productSales[item.productName].totalSold += item.quantity;
-      productSales[item.productName].revenue += item.total / 100;
-    }
-  }
-
-  const categoryCounts: Record<string, number> = {};
-  for (const p of productList) {
-    categoryCounts[p.category] = (categoryCounts[p.category] || 0) + 1;
-  }
-  const totalCat = Object.values(categoryCounts).reduce((a, b) => a + b, 0) || 1;
-  const categoryBreakdown = Object.entries(categoryCounts).map(([name, count]) => ({
-    name: name.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-    value: Math.round((count / totalCat) * 100),
-    color: CATEGORY_COLORS[name] || "#C17F59",
-  }));
-
-  const lowStockProducts = productList
-    .filter((p) => !p.inStock || p.variants?.every((v) => !v.inStock))
-    .slice(0, 5)
-    .map((p) => ({ id: p.id, name: p.name, slug: p.slug, inStock: !!p.inStock }));
-
+  const { orders: list } = await listOrders({ limit: Infinity });
   return {
-    overview: {
-      totalOrders: orderList.length,
-      totalRevenue,
-      totalCustomers: customers.length,
-      totalProducts: productList.length,
-      avgOrderValue: orderList.length ? Number((totalRevenue / orderList.length).toFixed(2)) : 0,
-      pendingOrders: statusCounts.pending || 0,
-    },
-    ordersByStatus: Object.entries(statusCounts).map(([status, count]) => ({ status, count })),
-    recentOrders: orderList.slice(0, 5).map((o) => ({
-      id: o.id,
-      orderNumber: o.orderNumber,
-      total: o.total / 100,
-      status: o.orderStatus,
-      customerName: o.guestName || "Guest",
-      createdAt: o.createdAt,
-      firstProduct: o.items?.[0]?.productName,
-    })),
-    topProducts: Object.values(productSales)
-      .sort((a, b) => b.totalSold - a.totalSold)
-      .slice(0, 5),
-    revenueByDay: salesByDay(orderList, days),
-    lowStockProducts,
-    categoryBreakdown,
-    cityData: salesByCity(orderList),
-    source: "file" as const,
+    facts: list.map((order) => ({ ...order, source: cameFrom.get(order.orderNumber) ?? null, total: order.total / 100, city: order.shippingAddress?.city ?? null })),
+    lines: list.flatMap(({ id, items }) => (items ?? []).filter((item) => !FEES.includes(item.productSlug)).map((item) => ({ orderId: id, name: item.productName, quantity: item.quantity, total: item.total / 100 }))),
   };
 }
 
-function salesByDay(orderList: Awaited<ReturnType<typeof orderPersistence.listOrders>>["orders"], days: number) {
-  const byDate = new Map<string, { date: string; revenue: number; orders: number }>();
-  for (let i = days - 1; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const date = d.toISOString().slice(0, 10);
-    byDate.set(date, { date, revenue: 0, orders: 0 });
-  }
-
-  for (const o of orderList) {
-    if (o.orderStatus === "cancelled" || !o.createdAt) continue;
-    const entry = byDate.get(new Date(o.createdAt).toISOString().slice(0, 10));
-    if (!entry) continue;
-    entry.revenue += o.total / 100;
-    entry.orders += 1;
-  }
-  return [...byDate.values()];
+/** Everything the dashboard and the Analytics page show about the last `days` days, today included. */
+export async function getAnalytics(days: number): Promise<AdminReport> {
+  const today = todayInIndia();
+  const [first] = daysUntil(today, days);
+  const [since, counts, { facts, lines }, { products }, { orders: recent }, meant] = await Promise.all([
+    countingSince(),
+    readCounts(addDays(first, -days), today),
+    readOrders(days),
+    listProducts({ limit: 500 }),
+    listOrders({ limit: 5 }),
+    getMeantPrices(),
+  ]);
+  const titles = Object.fromEntries([
+    ...products.map(({ slug, name }) => [`/product/${slug}`, name]),
+    ...posts.map(({ slug, title }) => [`/blog/${slug}`, `Article: ${title}`]),
+  ]);
+  return {
+    days,
+    since,
+    traffic: trafficReport(counts, { today, days, since, titles }),
+    sales: salesReport(facts, lines, { today, days, since }),
+    todo: {
+      ...todoFrom(facts),
+      soldOut: products.filter(({ variants }) => !variants.some(({ inStock }) => inStock)).map(({ slug, name }) => ({ slug, name })),
+      oddPrices: products
+        .filter(({ name, variants }) => oddPacks(name, variants.map(({ sku, weight, weightUnit, price }) => ({ sku, weight, weightUnit: weightUnit ?? "g", price: price / 100 })), meant).length > 0)
+        .map(({ name }) => name),
+    },
+    recentOrders: recent.map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      customer: order.guestName || "Guest",
+      products: (order.items ?? []).filter((item) => !FEES.includes(item.productSlug)).map(({ productName }) => productName),
+      total: order.total / 100,
+      createdAt: new Date(order.createdAt ?? 0).toISOString(),
+      orderStatus: order.orderStatus,
+      paymentStatus: order.paymentStatus,
+      paymentMethod: order.paymentMethod,
+    })),
+  };
 }

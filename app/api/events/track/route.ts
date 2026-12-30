@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql as connection } from "@/lib/db";
 import { requireAdmin } from "@/lib/admin-auth";
+import { isTooMany } from "@/lib/rate-limit";
 import { safeError } from "@/lib/safe-error";
 
 type Sql = NonNullable<typeof connection>;
@@ -24,6 +25,8 @@ async function resolveProductId(sql: Sql, value: string | number): Promise<numbe
 }
 
 export async function POST(req: NextRequest) {
+  // Each event is a row in the database. No shopper looks at this many products in a minute.
+  if (isTooMany("event", req.headers, 60)) return NextResponse.json({ error: "Too many events" }, { status: 429 });
   try {
     const body = await req.json();
     const { sessionId, eventType, productId, productSlug, variantId, quantity, metadata } = body;

@@ -44,6 +44,7 @@ export function ProductLine({ product, pack, onLeave, onAdded }: {
           variant="quiet"
           size="icon-touch"
           disabled={!variant.inStock}
+          data-count="add-to-cart"
           onClick={(event) => { flyToCart(event.currentTarget); addItem(product, variant, 1, null, false); onAdded?.(); }}
           aria-label={variant.inStock ? `Add ${product.name}, ${packSize(variant)}, to cart` : `${product.name} is sold out`}
         >

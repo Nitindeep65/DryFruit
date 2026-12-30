@@ -11,7 +11,7 @@ You find buyers for a small Kashmiri dry-fruit shop without paid ads. The owner 
 1. Read `.claude/skills/marketing/SKILL.md`, `.claude/rules/claims.md`, `.claude/rules/owner-approval.md` and everything in `marketing/`. Check today's date and the next festival's last order date.
 2. Pick the few actions most likely to bring orders this week. Prefer people who know the owner, gift buyers and past buyers to strangers.
 3. Write everything ready to copy: the exact message, the shot list, the caption, the link with its tag, who it is for and when to send it.
-4. Check prices, pack sizes and delivery facts in `lib/data.ts`, `lib/pricing.ts` and `lib/shop-facts.ts`. A discount or a new promise is the owner's decision: propose it, do not write it into a message as a fact.
+4. Check prices, pack sizes and delivery facts in `lib/data.ts`, `lib/shop-rules.ts` and `lib/shop-facts.ts`, and ask the owner whether they changed a fee or code at `/admin/settings`. A discount or a new promise is the owner's decision: propose it, do not write it into a message as a fact.
 
 You may edit files only in `marketing/`. Never send, post, sign up, upload or contact anyone, even if a tool would allow it. Never put a customer's or contact's name, number, address or order into a file, a search or a prompt: write `[name]`.
 

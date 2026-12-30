@@ -6,7 +6,8 @@ import { CircleCheck, Printer } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { packSize, rupees } from "@/lib/format";
 import { unitPrice } from "@/lib/pricing";
-import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import { SHOP } from "@/lib/shop-facts";
+import { useDeliveryTexts } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 import { ScreenTitle } from "./form-parts";
 import type { CompletedOrder } from "./types";
@@ -20,6 +21,7 @@ export function SuccessScreen({
   subtotal, shippingFee, giftFee, codFee, discount, total, couponCode,
 }: CompletedOrder) {
   const [placedAt] = useState(() => new Date().toLocaleString("en-IN", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }));
+  const { time } = useDeliveryTexts();
   const cash = payment.method === "cod";
 
   return (
@@ -28,7 +30,7 @@ export function SuccessScreen({
         <CircleCheck className="mb-4 size-9 text-sage" strokeWidth={1.5} aria-hidden="true" />
         <ScreenTitle>Thank you, your order is placed</ScreenTitle>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-          {cash ? `Please keep ${rupees(total)} in cash ready for the courier.` : "Your payment has reached us."} The parcel arrives in {DELIVERY.time}.
+          {cash ? `Please keep ${rupees(total)} in cash ready for the courier.` : "Your payment has reached us."} The parcel arrives in {time}.
         </p>
         <Link href={`/track?order=${orderNumber}`} className={cn(buttonVariants({ variant: "cta", size: "xl" }), "mt-6 w-full")}>Track this order</Link>
       </div>

@@ -49,12 +49,23 @@ export interface Festival {
   shelf: { title: string; slugs: string[] };
 }
 
+/** What the owner has changed about one festival. The rest stays as it is in the calendar. */
+export interface FestivalChange {
+  /** Takes the place of the calendar's dates of the same season. */
+  dates?: FestivalDates;
+  strip?: string;
+  title?: string;
+  text?: string;
+}
+
 /** What the owner chose in the admin area. */
 export interface FestivalSwitches {
   /** Hides every festival at once. */
   allOff: boolean;
   /** "on" shows it now, whatever the date. "off" hides it. Not listed means by date. */
   choices: Record<string, "on" | "off">;
+  /** By festival id. */
+  changes: Record<string, FestivalChange>;
 }
 
-export const NO_SWITCHES: FestivalSwitches = { allOff: false, choices: {} };
+export const NO_SWITCHES: FestivalSwitches = { allOff: false, choices: {}, changes: {} };

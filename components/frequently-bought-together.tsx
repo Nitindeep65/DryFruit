@@ -67,7 +67,7 @@ export function FrequentlyBoughtTogether({ currentProductSlug, shown }: { curren
           </li>
         ))}
       </ul>
-      <Button variant="quiet" size="xl" className="mt-5 w-full tabular-nums sm:w-auto" disabled={chosen.length === 0} onClick={addChosen}>
+      <Button variant="quiet" size="xl" className="mt-5 w-full tabular-nums sm:w-auto" disabled={chosen.length === 0} data-count="add-to-cart" onClick={addChosen}>
         {chosen.length > 0 ? `Add ${pieces} · ${rupees(total)}` : "Add to cart"}
       </Button>
     </Section>

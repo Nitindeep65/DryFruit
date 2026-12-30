@@ -4,8 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findPost, headingId, longDate, posts, readingMinutes } from "@/lib/blog";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage } from "@/lib/refresh-pages";
+import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
 import { SHOP } from "@/lib/shop-facts";
+import { enquiryLink } from "@/lib/shop-rules";
 import { PostBody, RichText } from "@/components/blog/post-body";
 import { DraftLabel, PostCard } from "@/components/blog/post-card";
 import { RecipeCard, recipeData } from "@/components/blog/recipe-card";
@@ -44,6 +45,7 @@ export default async function BlogPostPage({ params }: Props) {
 
   const url = `${SHOP.url}/blog/${post.slug}`;
   const products = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct);
+  const rules = await rulesForKeptPage();
   const headings = post.body.flatMap((block) => (block.type === "h2" ? [block.text] : []));
   const related = post.related.flatMap((slug) => findPost(slug) ?? []);
 
@@ -138,7 +140,7 @@ export default async function BlogPostPage({ params }: Props) {
           )}
           <p className="mt-8 rounded-xl bg-sand p-4 text-base leading-relaxed text-muted-foreground">
             We sell some of the foods named here. This article was drafted with the help of AI and checked against the sources above. Found a mistake?{" "}
-            <a href={`mailto:${SHOP.email}?subject=${encodeURIComponent(`Article: ${post.title}`)}`} className="font-medium text-terracotta underline underline-offset-4">Tell us</a>.
+            <a href={enquiryLink(rules, `Article: ${post.title}`, "")} className="font-medium text-terracotta underline underline-offset-4">Tell us</a>.
           </p>
         </Container>
       </article>

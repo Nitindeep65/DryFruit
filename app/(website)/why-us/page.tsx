@@ -6,24 +6,29 @@ import { Container, PageHeader, Section, SectionHeading, TextLink } from "@/comp
 import { ProductImage } from "@/components/site/product-image";
 import { buttonVariants } from "@/components/ui/button";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage } from "@/lib/refresh-pages";
-import { DELIVERY, SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
+import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
+import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
+import { deliveryTexts, type ShopRules } from "@/lib/shop-rules";
 
 export const metadata: Metadata = {
   title: "Our story: what we sell and where it comes from",
-  description: "ValleyNuts sells dry fruits, nuts and honey online from Jammu & Kashmir. See the place of origin of every product and how a pack gets to you.",
+  description: "ValleyNuts sells nuts and dried fruits online from Jammu & Kashmir. See where our foods grow and how a pack gets to you.",
   alternates: { canonical: `${SHOP.url}/why-us` },
 };
 
-const steps = [
-  { icon: MapPin, title: "You choose", text: "Every product shows where it comes from, its pack sizes and the full price." },
-  { icon: Banknote, title: "You pay", text: `Online by UPI, card or net banking. ${DELIVERY.cod}.` },
-  { icon: PackageCheck, title: "It is packed", text: `${SHOP.foodSafety}.` },
-  { icon: Truck, title: "It comes to you", text: `In ${DELIVERY.time}. ${DELIVERY.free}, ${DELIVERY.fee}.` },
-];
+function stepsWith(rules: ShopRules) {
+  const { cod, cost, time } = deliveryTexts(rules);
+  return [
+    { icon: MapPin, title: "You choose", text: "Every product shows its pack sizes, the full price and the price of 100 g." },
+    { icon: Banknote, title: "You pay", text: `Online by UPI, card or net banking.${cod ? ` ${cod}.` : ""}` },
+    { icon: PackageCheck, title: "It is packed", text: `${SHOP.foodSafety}.` },
+    { icon: Truck, title: "It comes to you", text: `In ${time}. ${cost}.` },
+  ];
+}
 
 export default async function OurStoryPage() {
   const products = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct).filter((product) => product.origin);
+  const rules = await rulesForKeptPage();
   const known: string[] = SHOP_GROUPS.map((group) => group.category);
   const groups = [
     ...SHOP_GROUPS.map((group) => ({ label: group.label as string, products: products.filter((product) => product.category === group.category) })),
@@ -34,9 +39,9 @@ export default async function OurStoryPage() {
     <>
       <PageHeader
         title="We sell dry fruits and tell you where they grow"
-        text={`${SHOP.name} is an online shop for dry fruits, nuts and honey in ${SHOP.region}.`}
+        text={`${SHOP.name} is an online shop for nuts and dried fruits in ${SHOP.region}.`}
         trail={[{ label: "Our story" }]}
-        pictures={["/products/walnuts.jpg", "/products/honey.jpg"]}
+        pictures={["/products/walnuts.jpg", "/products/almonds.jpg"]}
       />
 
       {/*
@@ -82,7 +87,7 @@ export default async function OurStoryPage() {
         <Container className="py-10 sm:py-14 lg:py-16">
           <SectionHeading id="way" title="How a pack gets to you" link={{ href: "/track", label: "Track an order" }} />
           <ol className="grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map(({ icon: Icon, title, text }) => (
+            {stepsWith(rules).map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-3 border-t border-walnut/20 pt-4">
                 <Icon className="mt-0.5 size-5 shrink-0 text-terracotta" strokeWidth={1.75} />
                 <div>
@@ -99,7 +104,7 @@ export default async function OurStoryPage() {
         <div className="max-w-2xl">
           <h2 id="ask" className="font-heading text-[1.75rem] leading-tight text-walnut sm:text-4xl">Questions before you buy?</h2>
           <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Write to <a href={`mailto:${SHOP.email}`} className="font-semibold text-terracotta underline underline-offset-4">{SHOP.email}</a>.
+            Write to <a href={`mailto:${rules.email}`} className="font-semibold text-terracotta underline underline-offset-4">{rules.email}</a>.
             Also when a pack arrives damaged or is not what you ordered: you have 7 days after delivery to tell us.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
