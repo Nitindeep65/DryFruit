@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
-import { inTime, normalizeEnv, razorpayClient } from '@/lib/razorpay';
+import { askOrderPayment, inTime, isPriceOver, normalizeEnv, razorpayClient } from '@/lib/razorpay';
 import { safeError } from "@/lib/safe-error";
 
 function keyMode(keyId: string) {
@@ -60,7 +60,10 @@ export async function POST(request: NextRequest) {
     if (!saved || saved.orderNumber !== orderNumber) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
-    if (saved.paymentStatus !== 'pending' || saved.orderStatus === 'cancelled') {
+    const canBePaid = saved.paymentStatus === 'pending' && saved.orderStatus !== 'cancelled';
+    if (!canBePaid || isPriceOver(saved)) {
+      // A payment that was begun in time may still arrive, so ask before the order is cancelled.
+      if (canBePaid && ['unpaid', 'closed'].includes(await askOrderPayment(razorpay, saved))) await orderPersistence.cancelUnpaidOrder(saved.id);
       return NextResponse.json({ success: false, error: 'This order can no longer be paid for' }, { status: 409 });
     }
     // Razorpay does not accept less than ₹1.

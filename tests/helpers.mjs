@@ -3,6 +3,7 @@
 /** The admin of the test shop. Exists only in the test copy. */
 export const ADMIN = { email: "owner@example.com", password: "test-only-password" };
 export const RAZORPAY_SECRET = "test-only-secret";
+export const WEBHOOK_SECRET = "test-only-webhook-secret";
 
 export const ALICE = { email: "alice@example.com", email_verified: true };
 

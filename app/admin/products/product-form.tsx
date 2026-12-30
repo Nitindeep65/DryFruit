@@ -49,6 +49,7 @@ export function ProductForm({ product, meant, onClose, onSaved }: Props) {
             onCancel={close}
             // The list first: a product that is opened again at once must not show, and later save, its old packs.
             onDone={async () => { await onSaved(); setChanged(false); onClose(); }}
+            onStale={onSaved}
           />
         </DialogContent>
       )}
@@ -65,9 +66,18 @@ type FormProps = {
   onChange: () => void;
   onCancel: () => void;
   onDone: () => Promise<void>;
+  /** Another device has changed this product: the list has to be read again before it is opened again. */
+  onStale: () => Promise<void>;
 };
 
-function Form({ product, meant, confirm, onChange, onCancel, onDone }: FormProps) {
+/** A form that stayed open for long would put old prices back. */
+async function isUnchanged(product: DBProduct) {
+  const { product: now } = await askAdmin<{ product: DBProduct }>(`/api/products/${product.slug}`, { cache: "no-store" });
+  const text = (each: DBProduct) => JSON.stringify(draftOf(each), (name, value) => (name === "key" ? undefined : value));
+  return text(now) === text(product);
+}
+
+function Form({ product, meant, confirm, onChange, onCancel, onDone, onStale }: FormProps) {
   const [draft, setDraft] = useState(() => draftOf(product));
   /** Prices confirmed in this form, by the key of the pack. */
   const [confirmed, setConfirmed] = useState<Record<string, number>>({});
@@ -112,6 +122,10 @@ function Form({ product, meant, confirm, onChange, onCancel, onDone }: FormProps
     const { packs: drafts, pictures, labels, ...texts } = draft;
     const packs = drafts.map((pack) => ({ ...pack, sku: pack.sku || newSku(pack, slug) }));
     try {
+      if (product && !(await isUnchanged(product))) {
+        await onStale();
+        throw new Error("This product was changed on another device meanwhile. Close this window, open the product again and repeat your change.");
+      }
       await askAdmin(product ? `/api/products/${product.slug}` : "/api/products", {
         method: product ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },

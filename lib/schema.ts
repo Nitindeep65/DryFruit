@@ -302,7 +302,7 @@ export const pictures = pgTable('pictures', {
 
 /** What the owner sets at /admin/settings: fees, delivery, contact, discount codes. The site adds this table by itself. See lib/persistence/settings.ts. */
 export const shopSettings = pgTable('shop_settings', {
-  name: varchar('name', { length: 40 }).primaryKey(), // 'rules', 'coupons', 'prices'
+  name: varchar('name', { length: 40 }).primaryKey(), // 'rules', 'coupons', 'prices', 'alerts'
   value: jsonb('value').notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

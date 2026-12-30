@@ -10,11 +10,12 @@ const { clickOn, sourceOfVisit, stepsOf } = await import("../lib/traffic.ts");
 const { addDays, trafficReport } = await import("../lib/traffic-report.ts");
 const { WAYS, SOURCES } = await import("../lib/traffic.ts");
 const { salesReport, todoFrom } = await import("../lib/sales-report.ts");
-const { paymentWords, stageOf } = await import("../lib/order-stage.ts");
+const { isCertain, paymentWords, stageOf } = await import("../lib/order-stage.ts");
 const { visitorAddress } = await import("../lib/visitor-address.ts");
 const { oddPacks, packProblem, priceDoubt } = await import("../lib/price-check.ts");
 const { unprovenWords } = await import("../lib/claim-check.ts");
 const { products } = await import("../lib/data.ts");
+const { cleanTrackingNumber, findParcelErrors } = await import("../lib/couriers.ts");
 
 const shop = "https://www.valleynuts.shop/";
 
@@ -31,6 +32,14 @@ test("a visit is counted under the site it came from", () => {
 
 test("going on inside the shop, signing in and paying are not new visits", () => {
   for (const referrer of [`${shop}shop`, "https://accounts.google.com/", "https://api.razorpay.com/v1/x"]) assert.equal(sourceOfVisit(referrer, shop), null, referrer);
+});
+
+test("a parcel has a courier and a number, or neither", () => {
+  assert.equal(cleanTrackingNumber(" 1234 5678 ab "), "12345678AB");
+  assert.deepEqual(findParcelErrors({ courierName: "Blue Dart", trackingNumber: "12345678AB" }), {});
+  assert.deepEqual(findParcelErrors({ courierName: null, trackingNumber: null }), {});
+  for (const courierName of ["", null, undefined, "<b>x</b>", "javascript:alert(1)", { a: 1 }]) assert.ok(findParcelErrors({ courierName, trackingNumber: "12345" }).courierName, String(courierName));
+  for (const trackingNumber of ["", null, "12", "a b c d e", "1".repeat(41), "12345<"]) assert.ok(findParcelErrors({ courierName: "DTDC", trackingNumber }).trackingNumber, String(trackingNumber));
 });
 
 test("a click is counted under what it is for", () => {
@@ -88,6 +97,7 @@ test("every order is counted under the way its visit began", () => {
 
 test("an order says what the owner has to do", () => {
   assert.equal(stageOf(order(1)), "new");
+  assert.deepEqual(["new", "processing", "shipped", "delivered", "unpaid", "cancelled"].filter(isCertain), ["new", "processing", "shipped", "delivered"]);
   assert.equal(stageOf(order(1, { paymentMethod: "COD" })), "new");
   assert.equal(stageOf(order(1, { paymentMethod: "razorpay" })), "unpaid");
   assert.equal(paymentWords(order(1, { orderStatus: "cancelled", paymentStatus: "completed" })), "Paid, check refund");

@@ -35,10 +35,14 @@ export function useOrders({ stage, search }: Wanted) {
   const [problem, setProblem] = useState("");
   const [loading, setLoading] = useState(true);
   const turn = useRef(0);
+  const isLoading = useRef(false);
   const shown = useRef(0);
 
   const load = useCallback(async ({ quiet, ...page }: { offset?: number; limit?: number; quiet?: boolean } = {}) => {
+    // The minute's look must not push aside what the owner has just asked for.
+    if (quiet && isLoading.current) return;
     const mine = ++turn.current;
+    isLoading.current = true;
     setLoading(true);
     try {
       const answer = await ask({ stage, search }, page);
@@ -52,6 +56,7 @@ export function useOrders({ stage, search }: Wanted) {
       // When the minute's look fails, the list that is on the screen is still worth more than a message.
       else if (!quiet) setProblem((error as Error).message);
     }
+    isLoading.current = false;
     setLoading(false);
   }, [stage, search]);
 

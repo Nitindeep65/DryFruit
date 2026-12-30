@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { HomePage } from "@/components/home/home-page";
-import { festivals, festivalsWith, NO_SWITCHES } from "@/lib/festivals";
+import { isAdmin } from "@/lib/admin-auth";
+import { festivalsWith, NO_SWITCHES } from "@/lib/festivals";
 import { getFestivalSwitches } from "@/lib/persistence/festivals";
 import { convertDBProduct } from "@/lib/product-conversion";
 import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
 
 export const metadata: Metadata = { title: "Festival preview", robots: { index: false, follow: false } };
-export const dynamicParams = false;
-export const generateStaticParams = () => festivals.map(({ id }) => ({ id }));
 
-/** The home page as it looks during one festival. The admin area links here. */
+/**
+ * The home page as it looks during one festival. The admin area links here. Only for the owner, because the
+ * words can name a discount that has not begun. On a developer's computer it opens without signing in.
+ */
 export default async function FestivalPreview({ params }: { params: Promise<{ id: string }> }) {
+  if (process.env.NODE_ENV === "production" && !(await isAdmin())) notFound();
   const { id } = await params;
   const switches = await getFestivalSwitches().catch((error) => {
     console.error("Error reading the changed festivals for a preview:", error);

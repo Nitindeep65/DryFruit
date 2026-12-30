@@ -28,6 +28,7 @@ const requiredEnvVars = {
 };
 
 const optionalEnvVars = {
+  'RAZORPAY_WEBHOOK_SECRET': 'Lets Razorpay tell the shop about each payment (see /admin/settings)',
   'RECAPTCHA_SECRET_KEY': 'reCAPTCHA Enterprise API Key (for backend verification)',
   'RECAPTCHA_PROJECT_ID': 'reCAPTCHA Project ID',
 };

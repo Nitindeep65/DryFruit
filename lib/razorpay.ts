@@ -1,5 +1,7 @@
+import { createHmac, timingSafeEqual } from "crypto";
 import Razorpay from "razorpay";
 import type { Payments } from "razorpay/dist/types/payments";
+import { alertOwner } from "@/lib/alerts";
 import * as orderPersistence from "@/lib/persistence/orders";
 import { recordPayment } from "@/lib/persistence/payments";
 import { safeError } from "@/lib/safe-error";
@@ -23,6 +25,13 @@ export function razorpayClient({ keyId, keySecret }: { keyId: string; keySecret:
   return new Razorpay({ key_id: keyId, key_secret: keySecret });
 }
 
+/** Only Razorpay and we know the secret, so nobody else can make a signature that fits the text. */
+export function isSignedWith(secret: string, text: string, signature: string) {
+  const expected = Buffer.from(createHmac("sha256", secret).update(text).digest("hex"));
+  const received = Buffer.from(signature);
+  return expected.length === received.length && timingSafeEqual(expected, received);
+}
+
 type Payment = Payments.RazorpayPayment;
 
 const TIMEOUT_MS = 15_000;
@@ -41,8 +50,20 @@ interface PayableOrder {
   total: number; // paise
   paymentStatus: string | null;
   orderStatus: string | null;
+  paymentMethod: string | null;
+  createdAt: string | Date | null;
   razorpayOrderId?: string | null;
 }
+
+/** As long as a shopper's browser remembers an unpaid order, see KEEP_MS in checkout/use-place-order.ts. */
+const PRICE_HOLDS_MS = 3 * 24 * 60 * 60 * 1000;
+
+/**
+ * True for an online order whose price no longer holds at `time`. Without this, somebody could order while a code
+ * runs and pay the low price weeks later. Written so that a missing date never counts as old.
+ */
+export const isPriceOver = ({ paymentMethod, createdAt }: PayableOrder, time = Date.now()) =>
+  paymentMethod !== "cod" && createdAt !== null && time - new Date(createdAt).getTime() > PRICE_HOLDS_MS;
 
 /** The right order, amount and currency, and nothing paid back. */
 export function paymentMatchesOrder(order: PayableOrder, payment: Payment) {
@@ -67,6 +88,8 @@ export type OrderPayment = "paid" | "processing" | "unpaid" | "closed" | "proble
 /** Takes the money of a payment that matches the order, and marks the order as paid. */
 export async function completePayment(razorpay: Razorpay, order: PayableOrder, found: Payment): Promise<OrderPayment> {
   let payment = found;
+  // Reserved money for a cancelled order is not taken, and money that has already come shows as "check refund".
+  if (isPriceOver(order, payment.created_at * 1000)) await orderPersistence.cancelUnpaidOrder(order.id);
   // "authorized" means the bank has only reserved the money. It is returned to
   // the customer unless the payment is captured.
   if (payment.status === "authorized") {
@@ -86,6 +109,9 @@ export async function completePayment(razorpay: Razorpay, order: PayableOrder, f
   const razorpayOrderId = payment.order_id;
   const marked = await orderPersistence.markOrderPaid(order.id, { razorpayOrderId, razorpayPaymentId: payment.id });
   if (!marked) throw new Error(`Could not mark order ${order.id} as paid`);
+  const isCancelled = (await orderPersistence.getOrderById(order.id))?.orderStatus === "cancelled";
+  // The browser, the webhook and the sync may all bring the same payment. Only one of them is the first.
+  if (marked === "first" && !isCancelled) alertOwner();
 
   // The order is already marked paid, so a failure to write this extra record
   // must not tell the customer that their payment failed.
@@ -105,9 +131,17 @@ export async function completePayment(razorpay: Razorpay, order: PayableOrder, f
     console.error("[Razorpay] could not write payment record:", safeError(error));
   }
 
-  if ((await orderPersistence.getOrderById(order.id))?.orderStatus !== "cancelled") return "paid";
+  if (!isCancelled) return "paid";
   console.error(`[Razorpay] Payment ${payment.id} arrived for cancelled order ${order.id}`);
   return "problem";
+}
+
+/** Writes down that the whole payment went back. False when Razorpay does not say so. */
+export async function noteRefund(razorpay: Razorpay, order: { id: number; paymentStatus: string | null; razorpayPaymentId?: string | null }) {
+  if (order.paymentStatus !== "completed" || !order.razorpayPaymentId) return false;
+  if ((await razorpay.payments.fetch(order.razorpayPaymentId)).status !== "refunded") return false;
+  await orderPersistence.markOrderRefunded(order.id);
+  return true;
 }
 
 /** Razorpay marks a payment as failed when the bank has not answered after 10 minutes. */

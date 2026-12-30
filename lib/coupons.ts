@@ -38,7 +38,7 @@ const isDay = (value: unknown) => typeof value === "string" && /^\d{4}-\d{2}-\d{
 export function findCouponErrors(coupon: Coupon, others: string[] = []): Partial<Record<keyof Coupon, string>> {
   const { code, type, value, minSubtotal, lastDay, isOn } = coupon;
   return {
-    ...(!/^[A-Z0-9]{3,20}$/.test(code) ? { code: "Use 3 to 20 letters and numbers, without spaces." } : others.includes(code) && { code: "This code exists already." }),
+    ...(typeof code !== "string" || !/^[A-Z0-9]{3,20}$/.test(code) ? { code: "Use 3 to 20 letters and numbers, without spaces." } : others.includes(code) && { code: "This code exists already." }),
     ...(type !== "percent" && type !== "flat" && { type: "Choose percent or rupees." }),
     ...(type === "percent" ? !isWhole(value, 1, 90) && { value: "Write a whole number from 1 to 90." } : !isWhole(value, 1, 10_000) && { value: "Write whole rupees from 1 to 10,000." }),
     ...(!isWhole(minSubtotal, 0, 100_000) && { minSubtotal: "Write whole rupees, or 0 for any amount." }),

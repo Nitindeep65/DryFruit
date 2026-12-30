@@ -16,10 +16,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
 
-    const estimatedDelivery = new Date(order.createdAt || new Date());
-    estimatedDelivery.setDate(estimatedDelivery.getDate() + 5);
-
-    const courier = order as { trackingNumber?: string | null; courierName?: string | null };
     return NextResponse.json({
       success: true,
       order: {
@@ -28,15 +24,14 @@ export async function GET(request: NextRequest) {
         paymentStatus: order.paymentStatus,
         total: order.total,
         createdAt: order.createdAt,
-        estimatedDelivery: estimatedDelivery.toISOString(),
         shippingAddress: { city: order.shippingAddress.city, state: order.shippingAddress.state },
         items: (order.items ?? []).map((it) => ({
           productName: it.productSlug === 'gift-wrap' ? 'Gift wrap' : it.productName,
           quantity: it.quantity,
           price: it.price,
         })),
-        courierPartner: courier.courierName ?? null,
-        trackingNumber: courier.trackingNumber ?? null,
+        courierPartner: order.courierName ?? null,
+        trackingNumber: order.trackingNumber ?? null,
       },
     });
   } catch (error) {

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Copy, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Container, PageHeader, TextLink } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { courierPage } from "@/lib/couriers";
 import { rupees } from "@/lib/format";
 import { useDeliveryTexts, useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
@@ -143,6 +144,7 @@ function TrackOrder({ initialNumber }: { initialNumber: string }) {
 function OrderStatus({ order }: { order: TrackedOrder }) {
   const { time } = useDeliveryTexts();
   const { orderStatus, paymentStatus, courierPartner, trackingNumber } = order;
+  const page = courierPage(courierPartner);
   const ended = orderStatus === "cancelled" || orderStatus === "refunded";
   const current = steps.findIndex(({ status }) => status === orderStatus);
 
@@ -197,11 +199,16 @@ function OrderStatus({ order }: { order: TrackedOrder }) {
                       </p>
                       {now && <p className="mt-1 max-w-md text-base leading-relaxed text-muted-foreground">{text}</p>}
                       {now && status === "shipped" && trackingNumber && (
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 text-base text-walnut">
+                        <div className="mt-2 flex max-w-md flex-wrap items-center gap-x-3 text-base text-walnut">
                           <span className="[overflow-wrap:anywhere]">{courierPartner ? `${courierPartner}: ` : "Tracking number: "}<span className="font-semibold">{trackingNumber}</span></span>
                           <button type="button" onClick={copy} className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-terracotta underline-offset-4 hover:underline">
                             <Copy className="size-4" aria-hidden="true" /> Copy
                           </button>
+                          {page && (
+                            <a href={page} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-terracotta underline-offset-4 hover:underline">
+                              Follow it at {courierPartner} <ExternalLink className="size-4" aria-hidden="true" />
+                            </a>
+                          )}
                         </div>
                       )}
                     </div>

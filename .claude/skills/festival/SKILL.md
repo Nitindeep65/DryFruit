@@ -18,7 +18,7 @@ A festival changes three things: the line at the very top of every page, the top
 | Decoration | one component per festival in `components/festival/looks/`, listed in `looks/index.tsx` |
 | Wide pictures | `public/festivals/`, and where the bowls stand in them in `lib/scenes.ts` |
 | Which one shows today | `pickFestival()` in `lib/festivals/index.ts` |
-| Look at one without switching it on | `/festival-preview/<id>` |
+| Look at one without switching it on | `/festival-preview/<id>` (on the live site only after signing in to the admin area) |
 
 ## Steps
 

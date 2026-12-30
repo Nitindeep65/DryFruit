@@ -14,6 +14,8 @@ export async function startServices(port, pool) {
   const payments = {};
   const timesAsked = {};
   const hanging = new Set();
+  /** Messages to the owner's devices, as [address, headers, body]. */
+  const pushes = [];
 
   /** Neon's HTTP format, answered by the local database. */
   async function runSql(client, { query, params }, asArrays) {
@@ -58,6 +60,10 @@ export async function startServices(port, pool) {
 
   async function answer(request, path, body) {
     if (path === "/jwks") return [200, { keys: [jwk] }];
+    if (path.startsWith("/push/")) {
+      pushes.push([path.replace("/push", "https://fcm.googleapis.com"), request.headers, body]);
+      return [path.includes("gone") ? 410 : 201, {}];
+    }
 
     if (path === "/sql") {
       try {
@@ -145,5 +151,6 @@ export async function startServices(port, pool) {
     hang: (orderId) => hanging.add(orderId),
 
     timesAsked,
+    pushes,
   };
 }

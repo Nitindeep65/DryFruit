@@ -22,11 +22,14 @@ export const cookieConsent = {
   },
 };
 
-// Generate or retrieve a stable session ID for anonymous users
+const newId = () => `session_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+
+/** One number for the visit, but only after "Accept All". Otherwise each event gets its own, so that they cannot be put together. */
 function getSessionId(): string {
+  if (localStorage.getItem(COOKIE_KEY) !== "all") return newId();
   let id = sessionStorage.getItem("valleynuts_session_id");
   if (!id) {
-    id = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    id = newId();
     sessionStorage.setItem("valleynuts_session_id", id);
   }
   return id;

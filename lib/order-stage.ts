@@ -24,6 +24,9 @@ export function stageOf(order: OrderState): Stage {
   return isCash(order) || paymentStatus === "completed" ? "new" : "unpaid";
 }
 
+/** Paid or cash on delivery, and not cancelled. */
+export const isCertain = (stage: Stage) => stage !== "unpaid" && stage !== "cancelled";
+
 /** Waits for the owner to pack and send it. */
 export const isToPack = (order: OrderState) => ["new", "processing"].includes(stageOf(order));
 

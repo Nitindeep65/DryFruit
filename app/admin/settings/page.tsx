@@ -1,7 +1,9 @@
 import { Check, X } from "lucide-react";
 import { getAdminCredentials, isAdmin } from "@/lib/admin-auth";
 import { isDatabaseConfigured } from "@/lib/db";
+import { SHOP } from "@/lib/shop-facts";
 import { PageTitle, Panel } from "../parts";
+import { AlertsPanel } from "./alerts-panel";
 import { ShopSettings } from "./shop-settings";
 
 /** The rules of the shop, which the owner changes here, and what is connected and how to sign in, which is set at the host. */
@@ -17,12 +19,18 @@ export default async function SettingsPage() {
       name: "Online payment (Razorpay)", works: canTakeMoney && !paymentKey.startsWith("rzp_test"),
       yes: "Real payments are taken.", no: canTakeMoney ? "Test mode: shoppers cannot pay with real money. Use the live keys from Razorpay." : "Not connected. Shoppers cannot pay online.",
     },
+    {
+      name: "Payments that confirm themselves (Razorpay webhook)", works: canTakeMoney && Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
+      yes: "Razorpay tells the shop about each payment, also when the shopper has closed the page.",
+      no: <>Not switched on. A payment is missed when a shopper closes the page too early, until you press “Check payments”. At Razorpay open Account &amp; Settings, then Webhooks, and add <span className="[overflow-wrap:anywhere]">{SHOP.url}/api/payments/webhook</span> with the events payment.authorized, payment.captured, order.paid and refund.processed. Write the same secret there and in RAZORPAY_WEBHOOK_SECRET at the host.</>,
+    },
     { name: "Customers signing in (Google)", works: Boolean(process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID), yes: "Shoppers can sign in and see their orders.", no: "Not connected. Shoppers cannot sign in, and so cannot order." },
   ];
 
   return (
     <div className="space-y-5">
       <PageTitle title="Settings" text="What you save here is in the shop at once: on every page, in the cart and at the checkout." />
+      <AlertsPanel />
       <ShopSettings />
 
       <Panel title="What is connected" text="Checked each time you open this page. The keys are set at the host of the website, so that nobody can change them from here.">

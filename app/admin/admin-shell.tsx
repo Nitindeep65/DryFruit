@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BarChart3, ExternalLink, LayoutDashboard, LogOut, Menu, Package, PartyPopper, Settings, ShoppingCart, Users } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -73,23 +73,18 @@ export function AdminShell({ signedIn, children }: { signedIn: boolean; children
   const isSignInPage = pathname === "/admin/login";
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const { toPack, take } = useToPack();
+  const { toPack, look } = useToPack();
 
   const router = useRouter();
-  /** How many new orders there were at the last look. */
-  const known = useRef<number | null>(null);
 
   const count = useCallback(async () => {
     if (isSignInPage || !signedIn) return;
     // The page itself says what is wrong.
     const answer = await askAdmin<{ counts: Record<Stage, number> }>("/api/admin/orders/count").catch(() => null);
-    if (!answer) return;
-    take(answer.counts);
-    if (known.current !== null && answer.counts.new > known.current) {
+    if (answer && look(answer.counts)) {
       toast.success("A new order has come in", { duration: 15_000, action: { label: "See it", onClick: () => router.push("/admin/orders") } });
     }
-    known.current = answer.counts.new;
-  }, [isSignInPage, signedIn, take, router]);
+  }, [isSignInPage, signedIn, look, router]);
   useFresh(count);
 
   useEffect(() => {

@@ -1,9 +1,10 @@
 // Talks to the running test site the way a browser, a stranger and a thief would.
-import { createHmac, randomBytes, scryptSync } from "node:crypto";
+import { createHmac, createPublicKey, randomBytes, scryptSync } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { ADMIN, ALICE, RAZORPAY_SECRET, createReport } from "./helpers.mjs";
+import { jwtVerify } from "jose";
+import { ADMIN, ALICE, RAZORPAY_SECRET, WEBHOOK_SECRET, createReport } from "./helpers.mjs";
 
 /** Handlers that anyone may call. Every other one must refuse a stranger. */
 const PUBLIC = new Set([
@@ -23,6 +24,7 @@ const PUBLIC = new Set([
   "POST /api/razorpay/create-order",
   "POST /api/razorpay/verify-payment",
   "POST /api/razorpay/check-payment",
+  "POST /api/payments/webhook",
   "GET /api/recommendations",
 ]);
 
@@ -112,6 +114,9 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const extra = await change({ rules: { ...rules, adminPassword: "hacked-pass-1" } });
   check("settings keep only known fields", extra.status === 200 && !extra.text.includes("adminPassword") && !(await call("/api/admin/settings", admin)).text.includes("adminPassword"), extra.text);
   const badRules = await Promise.all([{ deliveryFee: -49 }, { codFee: "x" }, { email: "javascript:alert(1)" }, { phone: "<b>1</b>" }, { daysFrom: 9, daysUntil: 2 }].map((bad) => change({ rules: { ...rules, ...bad } })));
+  const oneRule = await change({ rules: { giftWrapFee: 31 } });
+  check("one setting can change without the others", JSON.stringify(oneRule.json.rules) === JSON.stringify({ ...rules, giftWrapFee: 31 }), oneRule.text);
+  await change({ rules });
   check("a wrong setting is refused, with the reason", badRules.every(({ status, json }) => status === 400 && json.error.length > 10), badRules.map(({ text }) => text));
   check("and so is one that says nothing", (await change({})).status === 400 && (await change({ meantPrices: { a: "cheap" } })).status === 400);
 
@@ -162,6 +167,12 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   await post("/api/products", pair, admin);
   check("a new product has a page with its price", await shows(`/product/${partner}`, 777));
   await call(`/api/products/${partner}`, { method: "PUT", body: { variants: [{ ...variant(888), sku: partner }] }, ...admin });
+  const stock = async (on) => {
+    await call(`/api/products/${partner}`, { method: "PUT", body: { inStock: on, allPacksInStock: on }, ...admin });
+    return (await call(`/api/products/${partner}`)).json.product.variants;
+  };
+  const [[soldOut], [backAgain]] = [await stock(false), await stock(true)];
+  check("switching a product to sold out and back leaves its price alone", soldOut.inStock === false && backAgain.inStock === true && soldOut.price === 88800 && backAgain.price === 88800, { soldOut, backAgain });
   check("a changed price shows on the product page", (await shows(`/product/${partner}`, 888)) && !(await shows(`/product/${partner}`, 777)));
 
   const gift = `${slug}-gift`;
@@ -239,7 +250,8 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
     paymentMethod: "razorpay",
   };
   const item = (weight, quantity = 1, extra = {}) => ({ productSlug: slug, sku: `${slug}-${weight}`, weight, weightUnit: "g", quantity, ...extra });
-  const placeOrder = (order) => post("/api/orders/create", { ...customer, ...order });
+  /** Each order comes from another computer, because one may only send 30 a minute. */
+  const placeOrder = (order, ip = `10.1.${randomBytes(1)[0]}.${randomBytes(1)[0]}`) => post("/api/orders/create", { ...customer, ...order }, { ip });
 
   /** `total` is the amount in rupees that the shopper saw. */
   async function accepts(what, total, order) {
@@ -280,6 +292,10 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   await refuses("a wrong PIN code", 400, { shippingAddress: { ...customer.shippingAddress, pincode: "1" } });
   await refuses("a wrong email", 400, { guestEmail: "x" });
   await refuses("an unknown way to pay", 400, { paymentMethod: "free" });
+  const flooded = await Promise.all(Array.from({ length: 35 }, () => placeOrder({ items: [] }, "198.51.100.30")));
+  check("one computer cannot flood the shop with orders", flooded.filter(({ status }) => status === 429).length === 5, flooded.map(({ status }) => status));
+  const guessing = await Promise.all(Array.from({ length: 25 }, (_, i) => placeOrder({ items: [item(250)], couponCode: `GUESS${i}`, expectedTotal: 0 }, "198.51.100.31")));
+  check("nor find discount codes by ordering", guessing.filter(({ status }) => status === 429).length === 5 && (await post("/api/coupons/check", { code: "VALLEY10", subtotal: 1099 }, { ip: "198.51.100.31" })).status === 429, guessing.map(({ status }) => status));
 
   // ── Tracking shows no personal details ────────────────────────────────────
   const orderStatus = async (number) => (await call(`/api/orders/track?orderNumber=${number}`)).json.order;
@@ -491,8 +507,100 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
     return first;
   };
 
+  const holdsPriceForThreeDays = async () => {
+    const day = 24 * 60;
+    const old = await unpaidOrder();
+    const late = services.pay(old.razorpayOrder, 109900, "authorized", minutesAgo(-4 * day));
+    check("money that comes four days later is not taken for the old price", (await checkPayment(old)).status === "closed" && late.status === "authorized" && (await orderStatus(old.orderNumber)).orderStatus === "cancelled");
+    const inTime = await unpaidOrder();
+    services.pay(inTime.razorpayOrder, 109900, "authorized", minutesAgo(-2 * day));
+    check("two days later it is", (await checkPayment(inTime)).status === "paid");
+    if (pool) {
+      const forgotten = await unpaidOrder();
+      await pool.query("update orders set created_at = now() - interval '4 days' where order_number = $1", [forgotten.orderNumber]);
+      check("an old order cannot be paid any more", (await startPayment(forgotten)).status === 409 && (await orderStatus(forgotten.orderNumber)).orderStatus === "cancelled");
+      const slowBank = await unpaidOrder();
+      await pool.query("update orders set created_at = created_at - interval '3 days 1 minute' where order_number = $1", [slowBank.orderNumber]);
+      const begun = services.pay(slowBank.razorpayOrder, 109900, "created", minutesAgo(5));
+      check("one whose payment was begun in time waits for the bank", (await startPayment(slowBank)).status === 409 && (await orderStatus(slowBank.orderNumber)).orderStatus === "pending");
+      services.settle(begun, "captured");
+      check("and is paid when the bank answers", (await checkPayment(slowBank)).status === "paid" && (await orderStatus(slowBank.orderNumber)).orderStatus === "processing");
+    }
+  };
+
+  // ── Razorpay tells the shop by itself, and the shop tells the owner ───────
+  const webhook = (event, order, payment, signedWith = WEBHOOK_SECRET) => {
+    const body = { event, payload: { payment: { entity: { id: payment?.id, order_id: order?.razorpayOrder, status: "captured", amount: 1 } } } };
+    return post("/api/payments/webhook", body, { headers: { "x-razorpay-signature": createHmac("sha256", signedWith).update(JSON.stringify(body)).digest("hex") } });
+  };
+  const device = `https://fcm.googleapis.com/fcm/send/${pool ? "database" : "files"}`;
+  const alerts = () => services.pushes.filter(([address]) => address === device);
+  /** The message goes out after the answer to the shopper. */
+  const alertsBecome = async (number) => {
+    for (let i = 0; i < 20 && alerts().length < number; i++) await setTimeout(100);
+    await setTimeout(200); // one too many would come now
+    return alerts().length === number;
+  };
+  const alertsApi = (method, body) => call("/api/admin/alerts", { method, body, ...admin });
+
+  const { publicKey } = (await alertsApi("GET")).json;
+  const strangers = await Promise.all(["https://evil.example/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.example/x", "https://a@fcm.googleapis.com/x", "http://169.254.169.254/", "", null].map((address) => alertsApi("POST", { device: address })));
+  check("messages go to the browsers' own services only", strangers.every(({ status }) => status === 400), strangers.map(({ status }) => status));
+  const added = await alertsApi("POST", { device });
+  check("a device that asks for messages gets a first one", added.status === 200 && alerts().length === 1, added.text);
+  const [, pushHeaders, pushBody] = alerts()[0] ?? [];
+  const [, token, shownKey] = pushHeaders?.authorization.match(/^vapid t=(\S+), k=(\S+)$/) ?? [];
+  const point = Buffer.from(publicKey, "base64url");
+  const jwk = { kty: "EC", crv: "P-256", x: point.subarray(1, 33).toString("base64url"), y: point.subarray(33).toString("base64url") };
+  const tokenSays = await jwtVerify(token, createPublicKey({ key: jwk, format: "jwk" }), { audience: "https://fcm.googleapis.com" }).then(({ payload }) => payload, (error) => ({ error: error.message }));
+  check("signed with the key that the browser knows", shownKey === publicKey && /^https:/.test(tokenSays.sub) && tokenSays.exp - Date.now() / 1000 < 24 * 3600, tokenSays);
+  check("and with nothing in it about anybody", pushBody === "" && pushHeaders.ttl === "86400", pushBody);
+  check("the same key stays", (await alertsApi("GET")).json.publicKey === publicKey && (await alertsApi("POST", { device, onlyAsk: true })).json.isOn === true);
+  check("the private half of it is shown nowhere", !/"d":/.test((await call("/api/admin/settings", admin)).text) && !/"d":/.test((await alertsApi("GET")).text));
+  const lostDevice = await alertsApi("POST", { device: `${device}-gone` });
+  check("a device that no longer listens is forgotten", lostDevice.status === 502 && (await alertsApi("POST", { device: `${device}-gone`, onlyAsk: true })).json.isOn === false, lostDevice.text);
+
+  const paidAlone = await unpaidOrder();
+  check("an unpaid order is no news for the owner", await alertsBecome(1));
+  const forgery = [await webhook("payment.captured", paidAlone, null, "guess"), await webhook("payment.captured", paidAlone, null, RAZORPAY_SECRET), await post("/api/payments/webhook", {})];
+  check("a message that Razorpay did not sign is refused", forgery.every(({ status }) => status === 400), forgery.map(({ status }) => status));
+  const early = await webhook("payment.captured", paidAlone);
+  check("a signed message alone does not make an order paid", early.status === 200 && (await orderStatus(paidAlone.orderNumber)).paymentStatus === "pending", early.text);
+  const itsPayment = services.pay(paidAlone.razorpayOrder, 109900, "authorized");
+  await setTimeout(1100);
+  itsPayment.captureFails = true;
+  const failedOnce = await webhook("payment.authorized", paidAlone, itsPayment);
+  check("when taking the money fails, Razorpay is asked to tell us again", failedOnce.status === 500 && (await orderStatus(paidAlone.orderNumber)).paymentStatus === "pending", failedOnce.text);
+  itsPayment.captureFails = false;
+  const told = await Promise.all([1, 2, 3].map(() => webhook("payment.authorized", paidAlone, itsPayment)));
+  const afterwards = await orderStatus(paidAlone.orderNumber);
+  check("an order is paid without the shopper's browser", told.every(({ status }) => status === 200) && itsPayment.status === "captured" && afterwards.paymentStatus === "completed" && afterwards.orderStatus === "processing", { told: told.map(({ text }) => text), afterwards });
+  check("the owner hears of it once, however often it is said", await alertsBecome(2), alerts().length);
+  check("a payment for something else is left alone", (await webhook("payment.captured", { razorpayOrder: "order_elsewhere" })).json?.status === "ignored");
+  services.settle(itsPayment, "refunded");
+  await webhook("refund.processed", paidAlone, itsPayment);
+  const givenBack = await orderStatus(paidAlone.orderNumber);
+  check("money that went back is written down, and nobody packs the order", givenBack.paymentStatus === "refunded" && givenBack.orderStatus === "cancelled", givenBack);
+  const inCashOnce = { ...cash, key: newKey() };
+  await placeOrder(inCashOnce);
+  await placeOrder(inCashOnce);
+  check("a cash order is news at once, and only once", await alertsBecome(3), alerts().length);
+  const manyAtOnce = await Promise.all(Array.from({ length: 12 }, () => placeOrder({ ...cash, key: newKey() })));
+  await alertsBecome(12);
+  check("a flood of orders does not ring for each", manyAtOnce.every(({ json }) => json.success) && alerts().length >= 6 && alerts().length <= 11, alerts().length);
+  const otherDevice = `${device}-second`;
+  await alertsApi("POST", { device: otherDevice });
+  check("the owner sees that another device gets messages", (await alertsApi("POST", { device, onlyAsk: true })).json.others === 1);
+  await alertsApi("DELETE", { allBut: device });
+  const left = [(await alertsApi("POST", { device: otherDevice, onlyAsk: true })).json, (await alertsApi("POST", { device, onlyAsk: true })).json];
+  check("and can switch it off from here", left[0].isOn === false && left[1].isOn === true && left[1].others === 0, left);
+  await alertsApi("DELETE", { device });
+  const soFar = alerts().length;
+  await placeOrder({ ...cash, key: newKey() });
+  check("a device that is switched off gets nothing more", await alertsBecome(soFar), alerts().length);
+
   const [replaced] = await Promise.all(
-    [replaces, findsLostPayment, survivesHanging, asksRazorpayRarely, keepsOrders, refusesWrongMoney, refusesCancelled, survivesNewKeys].map((checks) => checks())
+    [replaces, holdsPriceForThreeDays, findsLostPayment, survivesHanging, asksRazorpayRarely, keepsOrders, refusesWrongMoney, refusesCancelled, survivesNewKeys].map((checks) => checks())
   );
 
   const forgotten = await unpaidOrder();
@@ -589,19 +697,25 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const tryCode = (code, subtotal = 1099, ip = "198.51.100.20") => post("/api/coupons/check", { code, subtotal }, { ip });
   const fresh = { code: "WINTER15", type: "percent", value: 15, minSubtotal: 500, lastDay: null, isOn: true };
   check("a code nobody made is refused", (await tryCode("winter15")).json.success === false);
-  check("a new code is saved", (await change({ coupons: [fresh, ...coupons] })).json.coupons?.length === coupons.length + 1);
+  const changeCode = (code, part) => change({ coupon: { code, change: part } });
+  check("a new code is saved", (await changeCode(null, fresh)).json.coupons?.length === coupons.length + 1);
   const known = await tryCode(" winter15 ");
   check("and works at once", known.json.coupon?.value === 15 && known.json.coupon.label === "15% off orders from ₹500", known.text);
   await accepts("the new code", 1099 - 165, { items: [item(250)], couponCode: "WINTER15" });
   check("the owner sees in how many orders it is", (await call("/api/admin/settings", admin)).json.used.WINTER15 === 1);
-  await change({ coupons: [{ ...fresh, lastDay: "2020-01-01" }, ...coupons] });
+  await changeCode("WINTER15", { lastDay: "2020-01-01" });
   check("a code ends after its last day", /has ended/.test((await tryCode("WINTER15")).json.error));
   await refuses("a code that has ended", 400, { couponCode: "WINTER15", expectedTotal: 1099 - 165 }, "COUPON");
-  await change({ coupons: [{ ...fresh, isOn: false }, ...coupons] });
+  await changeCode("WINTER15", { lastDay: null, value: 20 });
+  const { coupons: switched } = (await changeCode("WINTER15", { isOn: false })).json;
+  check("switching a code off keeps what another device changed", JSON.stringify(switched[0]) === JSON.stringify({ ...fresh, value: 20, isOn: false }) && switched.length === coupons.length + 1, switched);
   check("a code that is off looks like no code", (await tryCode("WINTER15")).text === (await tryCode("NOSUCHCODE")).text);
-  const badCoupons = await Promise.all([[{ ...fresh, value: 100 }], [fresh, fresh], [{ ...fresh, code: "<b>" }], [null], Array(101).fill(fresh)].map((list) => change({ coupons: list })));
+  const badCoupons = await Promise.all([["WINTER15", { value: 100 }], [null, fresh], ["WINTER15", { code: "<b>" }], ["WINTER15", { code: "VALLEY10" }], [null, {}], ["NOSUCHCODE", { isOn: true }]].map((bad) => changeCode(...bad)));
   check("a wrong code is not saved", badCoupons.every(({ status }) => status === 400) && (await call("/api/admin/settings", admin)).json.coupons.length === coupons.length + 1, badCoupons.map(({ text }) => text));
-  await change({ coupons });
+  await changeCode(null, { ...fresh, code: "ALLFREE", type: "flat", value: 10_000, minSubtotal: 0 });
+  await refuses("an online order that costs nothing", 400, { couponCode: "ALLFREE", expectedTotal: 0 });
+  await changeCode("ALLFREE", null);
+  check("a deleted code is gone", (await changeCode("WINTER15", null)).json.coupons.length === coupons.length && (await tryCode("ALLFREE")).json.success === false);
   const guessedCodes = await Promise.all(Array.from({ length: 30 }, (_, i) => tryCode(`GUESS${i}`, 1099, "198.51.100.21")));
   check("codes cannot be found by trying many", guessedCodes.filter(({ status }) => status === 429).length === 10);
 
@@ -654,7 +768,8 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const words = { title: "Colours and kahwa", dates: { from: "2027-03-15", until: "2027-03-24", day: "2027-03-23" } };
   check("the owner can change the dates and words of a festival", (await setFestival({ id: "holi", change: words })).json.success);
   await setFestival({ allOff: false });
-  check("and the shop uses them", (await homeShows("Colours and kahwa")) && (await call("/festival-preview/holi")).text.includes("Colours and kahwa"));
+  check("and the shop uses them", (await homeShows("Colours and kahwa")) && (await call("/festival-preview/holi", admin)).text.includes("Colours and kahwa"));
+  check("nobody else can look at a festival before it is shown", (await call("/festival-preview/holi")).status === 404);
   const badChanges = await Promise.all([{ title: "x".repeat(41) }, { dates: { from: "2027-03-20", until: "2027-03-01" } }, { dates: { from: "x", until: "y" } }, "text", []].map((change) => setFestival({ id: "holi", change })));
   check("wrong dates and words are refused", badChanges.every(({ status }) => status === 400), badChanges.map(({ text }) => text));
   const original = await setFestival({ id: "holi", change: null });
@@ -670,9 +785,23 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   check("a cash order waits to be packed, an online one without money does not", stages[0].list.orders.some(({ paymentMethod }) => /cod/i.test(paymentMethod)) && stages[4].list.orders.every(({ paymentMethod, paymentStatus }) => !/cod/i.test(paymentMethod) && paymentStatus !== "completed"));
   check("orders are found by city and by phone", (await orders({ search: "pUNe" })).orders.length > 0 && (await orders({ search: "98765 00001" })).orders.length > 0 && (await orders({ search: "Nowhere" })).orders.length === 0);
   const older = await orders({ offset: 2 });
-  check("older orders follow without a gap", all.orders.length > 3 && older.orders[0].id === all.orders[2].id && (await orders({ limit: 1e9, offset: -5, stage: "x" })).orders.length === all.orders.length);
+  check("older orders follow without a gap", all.orders.length > 3 && older.orders[0].id === all.orders[2].id && (await orders({ limit: 1e9, offset: -5, stage: "x" })).orders.length === Object.values(all.counts).reduce((sum, count) => sum + count, 0));
   const [{ id: anOrder }] = all.orders;
-  check("a made-up state is refused", (await call("/api/admin/orders", { method: "PATCH", body: { orderId: anOrder, status: "lost" }, ...admin })).status === 400);
+  const patch = (body) => call("/api/admin/orders", { method: "PATCH", body, ...admin });
+  check("a made-up state is refused", (await patch({ orderId: anOrder, status: "lost" })).status === 400);
+  const [{ id: toSend, orderNumber: itsNumber }] = stages[0].list.orders;
+  const parcel = { courierName: "Delhivery", trackingNumber: "1490-12345678" };
+  await patch({ orderId: toSend, status: "shipped", parcel });
+  const onItsWay = (await call(`/api/orders/track?orderNumber=${itsNumber}`)).json.order;
+  check("the customer sees which courier has the parcel, and its number", onItsWay.orderStatus === "shipped" && onItsWay.courierPartner === "Delhivery" && onItsWay.trackingNumber === "1490-12345678", onItsWay);
+  check("the next parcel starts with the same courier", (await orders({})).usualCourier === "Delhivery");
+  const badParcels = await Promise.all([{ courierName: "<b>", trackingNumber: "12345" }, { courierName: "DTDC", trackingNumber: "1" }, { courierName: "DTDC" }, "text"].map((bad) => patch({ orderId: toSend, parcel: bad })));
+  check("an odd parcel is refused", badParcels.every(({ status }) => status === 400), badParcels.map(({ text }) => text));
+  await patch({ orderId: toSend, status: "processing" });
+  check("changing the state keeps the number", (await call(`/api/orders/track?orderNumber=${itsNumber}`)).json.order.trackingNumber === "1490-12345678");
+  await patch({ orderId: toSend, status: "pending", parcel: { courierName: null, trackingNumber: null } });
+  check("a wrong number can be taken off", (await call(`/api/orders/track?orderNumber=${itsNumber}`)).json.order.trackingNumber === null);
+  check("an order that does not exist cannot be changed", (await patch({ orderId: 99999999, status: "shipped" })).status === 404 && (await patch({ orderId: "1", status: "shipped" })).status === 400);
   const waiting = (await call("/api/admin/orders/count", admin)).json;
   check("the menu shows how many orders wait", waiting.success && waiting.counts.new === all.counts.new, waiting);
 

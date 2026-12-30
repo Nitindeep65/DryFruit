@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
 import { requireAdmin } from "@/lib/admin-auth";
+import { findParcelErrors } from "@/lib/couriers";
 import { STAGES, type Stage } from "@/lib/order-stage";
 import { safeError } from "@/lib/safe-error";
 
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
   try {
     const { stage, search, offset, limit } = Object(await request.json().catch(() => null));
     const page = Number.isInteger(limit) ? Math.min(Math.max(limit, PAGE), MOST) : PAGE;
-    const [{ orders }, counts] = await Promise.all([
+    const [{ orders }, counts, usualCourier] = await Promise.all([
       orderPersistence.listOrders({
         stage: typeof stage === 'string' && Object.hasOwn(STAGES, stage) ? (stage as Stage) : undefined,
         search: typeof search === 'string' ? search.slice(0, 100) : undefined,
@@ -26,29 +27,34 @@ export async function POST(request: NextRequest) {
         offset: Number.isInteger(offset) && offset > 0 ? offset : 0,
       }),
       orderPersistence.countOrders(),
+      orderPersistence.lastCourier(),
     ]);
-    return NextResponse.json({ success: true, orders: orders.slice(0, page), hasMore: orders.length > page, counts });
+    return NextResponse.json({ success: true, orders: orders.slice(0, page), hasMore: orders.length > page, counts, usualCourier });
   } catch (error) {
     console.error('Error fetching orders:', safeError(error));
     return NextResponse.json({ success: false, error: 'Failed to fetch orders' }, { status: 500 });
   }
 }
 
+/** Takes `status`, `parcel: { courierName, trackingNumber }` or both. A parcel of two nulls takes the number off again. */
 export async function PATCH(request: NextRequest) {
   const denied = await requireAdmin();
   if (denied) return denied;
 
   try {
-    const body = await request.json();
-    const { orderId, status } = body;
-    if (!orderId || !STATUSES.includes(status)) {
+    const { orderId, status, parcel } = Object(await request.json().catch(() => null));
+    if (!Number.isInteger(orderId) || (status === undefined && !parcel) || (status !== undefined && !STATUSES.includes(status))) {
       return NextResponse.json({ success: false, error: 'Missing orderId or an unknown status' }, { status: 400 });
     }
-    const ok = await orderPersistence.updateOrderStatus(Number(orderId), status);
+    const { courierName, trackingNumber } = Object(parcel);
+    const [error] = parcel ? Object.values(findParcelErrors({ courierName, trackingNumber })) : [];
+    if (error) return NextResponse.json({ success: false, error }, { status: 400 });
+
+    const ok = await orderPersistence.updateOrder(orderId, { ...(status && { orderStatus: status }), ...(parcel && { courierName, trackingNumber }) });
     if (!ok) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
-    return NextResponse.json({ success: true, message: 'Order status updated' });
+    return NextResponse.json({ success: true, message: 'Order updated' });
   } catch (error) {
     console.error('Error updating order:', safeError(error));
     return NextResponse.json({ success: false, error: 'Failed to update order' }, { status: 500 });

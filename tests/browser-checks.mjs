@@ -743,8 +743,23 @@ export async function runBrowserChecks({ base, services }) {
     })));
     await page.emulateMedia({ media: "screen" });
     const answer = page.waitForResponse((response) => response.url().endsWith("/api/admin/orders") && response.request().method() === "POST");
+    await orderWindow.getByLabel("Tracking number").fill("1490 1234 5678");
+    await sent.click();
+    await orderWindow.getByText("Choose the courier.").waitFor();
+    check("a tracking number needs its courier", await sent.isVisible());
+    await orderWindow.getByLabel("Courier", { exact: true }).click();
+    await page.getByRole("option", { name: "Delhivery" }).click();
     await sent.click();
     await orderWindow.getByRole("button", { name: "Mark as delivered" }).waitFor();
+    check("the owner sees the number that the customer gets", await orderWindow.getByText("Delhivery: 149012345678").isVisible());
+    const letter = decodeURIComponent(await orderWindow.locator('a[href^="mailto:"]').getAttribute("href"));
+    check("the letter to the customer is written already", /is on its way/.test(letter) && letter.includes("149012345678") && letter.includes("/track?order=VN-"), letter);
+    const shopper = await context.newPage();
+    await shopper.goto(`${base}/track?order=${letter.match(/VN-[2-9A-Z]{10}/)[0]}`);
+    await shopper.getByText("149012345678").waitFor();
+    check("and the tracking page leads to the courier", (await shopper.getByRole("link", { name: /Follow it at Delhivery/ }).getAttribute("href")) === "https://www.delhivery.com/tracking");
+    await shopper.close();
+    await page.bringToFront();
     const { counts } = await (await answer).json();
     await page.waitForFunction((number) => Number(document.querySelector('nav a[href="/admin/orders"]').innerText.match(/\d+/)?.[0] ?? 0) === number, counts.new + counts.processing);
     check("the menu shows at once how many orders still wait", true);
@@ -874,7 +889,7 @@ export async function runBrowserChecks({ base, services }) {
     const of = (list, name) => list.find((row) => row.name === name)?.count ?? 0;
     const before = await traffic();
     await page.goto(`${base}/?utm_source=instagram`);
-    await page.getByRole("link", { name: "Shop dry fruits" }).or(page.getByRole("link", { name: "Fill the winter bowl" })).first().click();
+    await page.locator('main a[href="/shop"]').first().click(); // its words change with the festivals
     await page.waitForURL(/\/shop/);
     const message = await page.evaluate(async () => {
       const send = navigator.sendBeacon.bind(navigator);
@@ -1082,7 +1097,63 @@ export async function runBrowserChecks({ base, services }) {
     check("a sign still moves the scene, with the keyboard too", isInTheMiddle(), place);
   }, { reducedMotion: "reduce" });
 
-  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin, isCounted]);
+  // A headless Chrome gets no real messages, so this one gives the answers that a browser gives.
+  const getsAlerts = visitor("messages about orders", PHONE, async (page, context) => {
+    await context.request.post(`${base}/api/admin/login`, { data: ADMIN });
+    const device = "https://fcm.googleapis.com/fcm/send/browser";
+    await page.addInitScript((endpoint) => {
+      const made = { endpoint, unsubscribe: async () => (localStorage.removeItem("test-device"), true) };
+      Object.defineProperty(Notification, "permission", { get: () => localStorage.getItem("test-permission") ?? "default" });
+      Notification.requestPermission = async () => (localStorage.setItem("test-permission", "granted"), "granted");
+      PushManager.prototype.getSubscription = async () => (localStorage.getItem("test-device") ? made : null);
+      PushManager.prototype.subscribe = async ({ applicationServerKey }) => (localStorage.setItem("test-device", applicationServerKey), made);
+    }, device);
+    const messages = () => services.pushes.filter(([address]) => address === device).length;
+
+    await page.goto(`${base}/admin/settings`);
+    await page.getByRole("button", { name: "Switch on for this device" }).click();
+    await page.getByText("This device gets a message for each order.").waitFor();
+    check("the owner's phone gets a first message at once", messages() === 1, messages());
+    const worker = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(({ scope, active }) => [new URL(scope).pathname, new URL(active.scriptURL).pathname]));
+    check("only the admin area knows the message script", JSON.stringify(worker) === '[["/admin","/admin-alerts.js"]]', worker);
+    await context.request.post(`${base}/api/admin/alerts`, { data: { device: `${device}-old-phone` } });
+    await page.reload();
+    await page.getByText("This device gets a message for each order.").waitFor();
+    await page.getByRole("button", { name: "Send a test" }).click();
+    await page.getByText("A test message is on its way.").waitFor();
+    check("a test goes to the same device", messages() === 2, messages());
+    await page.getByText("One other device gets these messages too.").waitFor();
+    await page.getByRole("button", { name: "Switch it off" }).click();
+    await page.getByText("One other device gets these messages too.").waitFor({ state: "detached" });
+    check("an old phone can be switched off from here", await page.getByText("This device gets a message for each order.").isVisible());
+    await page.route("**/api/admin/alerts", (route) => (route.request().postDataJSON()?.onlyAsk ? route.continue() : route.fulfill({ status: 500, json: { success: false, error: "Out of order" } })));
+    await context.request.delete(`${base}/api/admin/alerts`, { data: { device } });
+    await page.getByRole("button", { name: "Send a test" }).click();
+    await page.getByRole("button", { name: "Switch on for this device" }).waitFor();
+    check("after a fault the page does not claim that messages come", await page.getByText("Out of order").isVisible());
+    await page.unroute("**/api/admin/alerts");
+    await page.getByRole("button", { name: "Switch on for this device" }).click();
+    await page.getByText("This device gets a message for each order.").waitFor();
+    await page.getByRole("button", { name: "Switch off", exact: true }).click();
+    await page.getByRole("button", { name: "Switch on for this device" }).waitFor();
+    check("and can be switched off", messages() === 3, messages());
+  });
+
+  const staysPrivate = visitor("somebody who wants no counting", PHONE, async (page) => {
+    await page.addInitScript(() => localStorage.setItem("df_cookie_consent", "essential"));
+    const sent = [];
+    page.on("request", (request) => request.url().endsWith("/api/events/track") && sent.push(request.postDataJSON()));
+    await page.goto(`${base}/product/${product.slug}`);
+    for (let times = 1; times <= 2; times++) {
+      await page.getByRole("button", { name: /^Add to cart/ }).first().click();
+      await page.keyboard.press("Escape");
+      for (let i = 0; i < 30 && sent.length < times; i++) await page.waitForTimeout(100);
+      await page.goto(`${base}/product/${product.slug}`);
+    }
+    check("two things put into the cart cannot be connected", sent.length === 2 && sent[0].sessionId !== sent[1].sessionId && (await page.evaluate(() => sessionStorage.length)) === 0, sent);
+  });
+
+  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin, isCounted, getsAlerts, staysPrivate]);
 
   // After the others, because it changes the home page for everybody.
   await visitor("festivals", PHONE, async (page, context) => {
@@ -1126,6 +1197,22 @@ export async function runBrowserChecks({ base, services }) {
     await page.getByRole("button", { name: "Change Diwali and Bhai Dooj" }).click();
     await banner.getByRole("button", { name: "Back to the original" }).click();
     await banner.waitFor({ state: "detached" });
+
+    // Dates of the owner's own that are over. Changing a word must not bring the calendar's dates back.
+    const dayFromNow = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const over = { from: dayFromNow(-9), until: dayFromNow(-3) };
+    await context.request.put(`${base}/api/admin/festivals`, { data: { id: "holi", change: { dates: over } } });
+    await page.reload();
+    await page.getByRole("button", { name: "Change Holi" }).click();
+    const holi = page.getByRole("dialog", { name: "Holi" });
+    await holi.getByLabel("Text below it").fill("Words for next year.");
+    await holi.getByRole("button", { name: "Save" }).click();
+    await holi.waitFor({ state: "detached" });
+    const { switches } = await (await context.request.get(`${base}/api/admin/festivals`)).json();
+    check("new words leave the owner's dates alone", switches.changes.holi.text === "Words for next year." && switches.changes.holi.dates.until === over.until, switches.changes);
+    await context.request.put(`${base}/api/admin/festivals`, { data: { id: "holi", change: null } });
+    await page.reload();
+
     await page.getByRole("switch", { name: "Festival banners" }).click();
     await page.getByText("All off. The shop shows its usual page.").waitFor();
     await page.goto(base);
@@ -1145,6 +1232,8 @@ export async function runBrowserChecks({ base, services }) {
     const delivery = page.getByLabel("Delivery (₹)", { exact: true });
     await delivery.waitFor();
     check("there is nothing to save before something is changed", await page.getByRole("button", { name: "All saved" }).isDisabled());
+    // The phone changes the gift wrap while this page is open.
+    await context.request.put(`${base}/api/admin/settings`, { data: { rules: { giftWrapFee: 37 } } });
     await delivery.fill("");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     check("an empty fee is not taken for zero", await page.getByText("Write whole rupees from 0 to 1,000.").isVisible());
@@ -1153,6 +1242,8 @@ export async function runBrowserChecks({ base, services }) {
     check("the owner reads what shoppers will read", await page.getByText("Free delivery on orders of ₹5,000 or more, ₹63 below ₹5,000.", { exact: false }).isVisible());
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByText("Saved. The shop uses it now.").waitFor();
+    check("a page that was open for long brings no old value back", (await (await context.request.get(`${base}/api/admin/settings`)).json()).rules.giftWrapFee === 37 && (await page.getByLabel("Gift wrap (₹)").inputValue()) === "37");
+    await context.request.put(`${base}/api/admin/settings`, { data: { rules: { giftWrapFee: 29 } } });
     await page.getByRole("button", { name: "New code" }).click();
     const code = page.getByRole("dialog", { name: "New discount code" });
     await code.getByLabel("Code", { exact: true }).fill("snow12");
@@ -1179,8 +1270,7 @@ export async function runBrowserChecks({ base, services }) {
       const totalWith = (percent) => goods + 63 + 49 - Math.round((goods * percent) / 100);
       // The owner changes the code while it is in somebody's cart.
       await payButton(shop).filter({ hasText: `₹${totalWith(12).toLocaleString("en-IN")}` }).waitFor();
-      const { coupons } = await (await context.request.get(`${base}/api/admin/settings`)).json();
-      await context.request.put(`${base}/api/admin/settings`, { data: { coupons: coupons.map((each) => (each.code === "SNOW12" ? { ...each, value: 10 } : each)) } });
+      await context.request.put(`${base}/api/admin/settings`, { data: { coupon: { code: "SNOW12", change: { value: 10 } } } });
       await payButton(shop).click();
       await shop.getByText(/Prices in your cart have changed/).first().waitFor();
       const total = totalWith(10);
