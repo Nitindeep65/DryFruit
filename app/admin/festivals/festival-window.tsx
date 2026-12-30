@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { unprovenWords } from "@/lib/claim-check";
-import { findChangeErrors, nextDates, WORDS_AT_MOST, type Festival, type FestivalChange } from "@/lib/festivals";
+import { findChangeErrors, nextDates, WORDS_AT_MOST, type Festival, type FestivalChange, type FestivalDates } from "@/lib/festivals";
 import { fieldStyle, Hint, TextField } from "../products/form-parts";
 
 type Props = {
@@ -17,6 +17,8 @@ type Props = {
   /** As it is in the calendar. */
   original: Festival | undefined;
   isChanged: boolean;
+  /** The dates that the owner has set, also when they are over. */
+  ownDates: FestivalDates | undefined;
   today: string;
   busy: boolean;
   onSave: (change: FestivalChange | null) => Promise<boolean>;
@@ -24,7 +26,7 @@ type Props = {
 };
 
 /** The dates and the words of one banner. */
-export function FestivalWindow({ festival, original, isChanged, today, busy, onSave, onClose }: Props) {
+export function FestivalWindow({ festival, original, isChanged, ownDates, today, busy, onSave, onClose }: Props) {
   const next = festival && nextDates(festival, today);
   const [draft, setDraft] = useState({ from: next?.from ?? "", until: next?.until ?? "", day: next?.day ?? "", strip: festival?.strip ?? "", title: festival?.title ?? "", text: festival?.text ?? "" });
   const [showErrors, setShowErrors] = useState(false);
@@ -43,10 +45,11 @@ export function FestivalWindow({ festival, original, isChanged, today, busy, onS
     setShowErrors(Boolean(firstWrong));
     if (firstWrong) return document.getElementById(`festival-${firstWrong}`)?.focus();
     // Only what differs, so that a better text in the calendar still arrives.
-    const before = original && nextDates(original, today);
-    const sameDates = dates?.from === before?.from && dates?.until === before?.until && dates?.day === before?.day;
+    const isSame = (other: FestivalDates | null | undefined) => dates?.from === other?.from && dates?.until === other?.until && dates?.day === other?.day;
+    // Own dates stay when nobody touched them. Without them the calendar's dates would count again, and an ended banner come back.
+    const newDates = isSame(next) ? ownDates : isSame(original && nextDates(original, today)) ? undefined : dates;
     const change: FestivalChange = {
-      ...(dates && !sameDates && { dates }),
+      ...(newDates && { dates: newDates }),
       ...Object.fromEntries(Object.entries(words).filter(([name, word]) => word !== original?.[name as keyof typeof words])),
     };
     if (await onSave(Object.keys(change).length > 0 ? change : null)) onClose();

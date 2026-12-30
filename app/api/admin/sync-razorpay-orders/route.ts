@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
-import { findOrderPayment, razorpayClient, razorpayKeys, type OrderPayment } from '@/lib/razorpay';
+import { findOrderPayment, noteRefund, razorpayClient, razorpayKeys, type OrderPayment } from '@/lib/razorpay';
 import { requireAdmin } from "@/lib/admin-auth";
 import { safeError } from "@/lib/safe-error";
 
@@ -36,15 +36,13 @@ export async function POST() {
         const existing = await orderPersistence.getOrderByRazorpayId(rzpOrder.id);
         
         if (existing.order) {
-          const { id, orderNumber, paymentStatus, orderStatus, razorpayPaymentId } = existing.order;
+          const { orderNumber, paymentStatus, orderStatus } = existing.order;
           let status: OrderPayment | null = null;
           if (paymentStatus === 'pending' && rzpOrder.status !== 'created') {
             // The customer may have paid without their browser telling the shop.
             status = await findOrderPayment(razorpay, existing.order);
           } else if (paymentStatus === 'completed' && orderStatus === 'cancelled') {
-            const payment = razorpayPaymentId ? await razorpay.payments.fetch(razorpayPaymentId) : null;
-            if (payment?.status === 'refunded') await orderPersistence.markOrderRefunded(id);
-            else status = 'problem';
+            if (!(await noteRefund(razorpay, existing.order))) status = 'problem';
           }
           if (status === 'paid') confirmedOrders.push(orderNumber);
           else if (status === 'problem') problemOrders.push(orderNumber);

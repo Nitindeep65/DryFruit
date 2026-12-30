@@ -1,8 +1,9 @@
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { orders, orderItems } from "@/lib/schema";
 import { changeFile, readJsonFile, writeJsonFile } from "@/lib/file-store";
+import type { Parcel } from "@/lib/couriers";
 import { STAGES, stageOf, type Stage } from "@/lib/order-stage";
-import { and, count, eq, desc, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, count, eq, desc, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { createHmac, randomUUID } from "crypto";
 
 export type StoredOrderItem = {
@@ -38,6 +39,8 @@ export type StoredOrder = {
   paymentMethod: string | null;
   razorpayOrderId?: string | null;
   razorpayPaymentId?: string | null;
+  courierName?: string | null;
+  trackingNumber?: string | null;
   createdAt: string;
   updatedAt: string;
   items: StoredOrderItem[];
@@ -198,23 +201,34 @@ export async function countOrders(): Promise<Record<Stage, number>> {
   return counts;
 }
 
-export async function updateOrderStatus(orderId: number, status: string) {
+/** What the owner changes by hand. Only what is named changes. False when there is no such order. */
+export async function updateOrder(orderId: number, change: { orderStatus?: string } & Partial<Parcel>) {
   if (isDatabaseConfigured && db) {
-    await db.update(orders)
-      .set({ orderStatus: status as typeof orders.$inferInsert.orderStatus, updatedAt: new Date() })
-      .where(eq(orders.id, orderId));
-    return true;
+    const found = await db.update(orders)
+      .set({ ...change, orderStatus: change.orderStatus as typeof orders.$inferInsert.orderStatus, updatedAt: new Date() })
+      .where(eq(orders.id, orderId))
+      .returning({ id: orders.id });
+    return found.length > 0;
   }
 
   return changeFile(FILE, async () => {
     const file = await loadFile();
     const order = file.orders.find((o) => o.id === orderId);
     if (!order) return false;
-    order.orderStatus = status;
-    order.updatedAt = now();
+    Object.assign(order, change, { updatedAt: now() });
     await saveFile(file);
     return true;
   });
+}
+
+/** The courier of the parcel that was sent last, so that the owner need not choose it each time. */
+export async function lastCourier(): Promise<string | null> {
+  if (isDatabaseConfigured && db) {
+    const [last] = await db.select({ name: orders.courierName }).from(orders).where(isNotNull(orders.courierName)).orderBy(desc(orders.updatedAt)).limit(1);
+    return last?.name ?? null;
+  }
+  const sent = (await loadFile()).orders.filter(({ courierName }) => courierName).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return sent[0]?.courierName ?? null;
 }
 
 export async function deleteOrder(orderId: number) {
@@ -424,10 +438,14 @@ export async function cancelUnpaidOrder(orderId: number) {
   });
 }
 
-/** The money went back to the customer. This only writes it down: it does not move money. */
+/** The money went back to the customer. This only writes it down: it does not move money. What is not sent yet is cancelled, so that nobody packs it. */
 export async function markOrderRefunded(orderId: number) {
   if (isDatabaseConfigured && db) {
-    await db.update(orders).set({ paymentStatus: 'refunded', updatedAt: new Date() }).where(eq(orders.id, orderId));
+    await db.update(orders).set({
+      paymentStatus: 'refunded',
+      orderStatus: sql`CASE WHEN ${orders.orderStatus} IN ('pending', 'processing') THEN 'cancelled' ELSE ${orders.orderStatus} END`,
+      updatedAt: new Date(),
+    }).where(eq(orders.id, orderId));
     return;
   }
   await changeFile(FILE, async () => {
@@ -435,38 +453,39 @@ export async function markOrderRefunded(orderId: number) {
     const order = file.orders.find((o) => o.id === orderId);
     if (!order) return;
     order.paymentStatus = 'refunded';
+    if (order.orderStatus === 'pending' || order.orderStatus === 'processing') order.orderStatus = 'cancelled';
     order.updatedAt = now();
     await saveFile(file);
   });
 }
 
-export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?: string; razorpayPaymentId?: string }) {
-  
+/** "first" for the one call that changes it to paid, "again" when it was paid already, null when there is no such order. */
+export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?: string; razorpayPaymentId?: string }): Promise<"first" | "again" | null> {
   if (isDatabaseConfigured && db) {
-    await db.update(orders).set({
+    const changed = await db.update(orders).set({
       paymentStatus: 'completed',
       // Only a new order moves on. One that is already shipped, or cancelled, stays so.
       orderStatus: sql`CASE WHEN ${orders.orderStatus} = 'pending' THEN 'processing' ELSE ${orders.orderStatus} END`,
       razorpayOrderId: updates.razorpayOrderId,
       razorpayPaymentId: updates.razorpayPaymentId,
       updatedAt: new Date(),
-    }).where(eq(orders.id, orderId));
-    return true;
+    }).where(and(eq(orders.id, orderId), sql`${orders.paymentStatus} is distinct from 'completed'`)).returning({ id: orders.id });
+    if (changed.length > 0) return "first";
+    return (await getOrderById(orderId)) ? "again" : null;
   }
 
   return changeFile(FILE, async () => {
     const file = await loadFile();
     const order = file.orders.find((o) => o.id === orderId);
-    if (!order) {
-      return false;
-    }
+    if (!order) return null;
+    if (order.paymentStatus === 'completed') return "again";
     order.paymentStatus = 'completed';
     if (order.orderStatus === 'pending') order.orderStatus = 'processing';
     order.razorpayOrderId = updates.razorpayOrderId;
     order.razorpayPaymentId = updates.razorpayPaymentId;
     order.updatedAt = now();
     await saveFile(file);
-    return true;
+    return "first";
   });
 }
 

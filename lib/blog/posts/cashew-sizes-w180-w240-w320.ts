@@ -5,8 +5,8 @@ export const post: BlogPost = {
   title: "W180, W240 or W320: which cashew size should you buy?",
   description:
     "The number on a kaju pack is a size, not a quality. How many cashews are in 100 g of W180, W210, W240, W320 and W450, and which one suits gifts or cooking.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+  published: "2026-12-31",
+  updated: "2026-12-31",
   topic: "Buying guides",
   picture: { src: "/products/cashews.jpg", alt: "Drawing of a bowl filled with whole pale cashews" },
   answer:
@@ -43,7 +43,7 @@ export const post: BlogPost = {
       type: "list",
       items: [
         "**Colour.** The trade sorts it separately. First quality is white, pale ivory or light yellow. \"Scorched\" is the second quality: light brown from too much heat in the factory.",
-        "**Freshness.** A large cashew can be old. Look for the packing date, and smell: a sharp, paint-like smell means the oil has turned.",
+        "**Freshness.** A large cashew can be old. Look for the packing date, and taste one: a sharp, unpleasant taste means the oil has turned.",
         "**Where it grew.** The code says nothing about the country. Ask, if it matters to you.",
       ],
     },
@@ -60,7 +60,7 @@ export const post: BlogPost = {
         ["Baking", "W320 or pieces", "You chop them in any case"],
       ],
     },
-    { type: "p", text: "The name of [our cashews](/product/premium-cashew-nuts) says which size they are. If you only cook with cashews, broken pieces are the better buy, and we do not always have them, so look around." },
+    { type: "p", text: "The name of [our cashews](/product/premium-cashew-nuts) says which size they are. If you only cook with cashews, broken pieces are the better buy. We do not sell those." },
     { type: "h2", text: "Comparing two prices fairly" },
     { type: "p", text: "Compare the price of 100 g, and only between packs of the same size. A cheap \"W240\" can hold W320, and that is where counting helps. If a pack names no size, count it once, and you know for the next time. How many almonds and walnuts make 100 g is in [this table of counts](/blog/pieces-in-100-g-of-dry-fruits)." },
     { type: "products", slugs: ["premium-cashew-nuts", "kashmiri-mamra-almonds", "kashmiri-walnuts"] },
@@ -70,9 +70,10 @@ export const post: BlogPost = {
     { question: "Why is it counted per pound in India?", answer: "Cashews have been traded between countries for a long time, and the trade kept the pound (454 g). Indian packs use the same codes." },
   ],
   sources: [
-    { title: "Cashew specifications: count per kilo and pound for each size, colour classes, what counts as whole, tolerances", publisher: "Association of Food Industries (AFI)", url: "https://afius.org/wp-content/uploads/2024/05/cashews.pdf", read: "2026-12-30" },
-    { title: "Cashew processing: whole kernels are sorted by the number of kernels in one pound", publisher: "Tamil Nadu Agricultural University", url: "https://agritech.tnau.ac.in/horticulture/horti_plantation%20crops_cashewnut.html", read: "2026-12-30" },
+    { title: "Cashew specifications: count per kilo and pound for each size, colour classes, what counts as whole, tolerances", publisher: "Association of Food Industries (AFI)", url: "https://afius.org/wp-content/uploads/2024/05/cashews.pdf", read: "2026-12-31" },
+    { title: "Cashew processing: whole kernels are sorted by the number of kernels in one pound", publisher: "Tamil Nadu Agricultural University", url: "https://agritech.tnau.ac.in/horticulture/horti_plantation%20crops_cashewnut.html", read: "2026-12-31" },
+    { title: "Nuts: Safe Methods for Home Gardeners to Harvest, Store, and Enjoy: rancid nuts have a sharp flavour", publisher: "University of California", url: "https://ucfoodsafety.ucdavis.edu/files/48870.pdf", read: "2026-12-31" },
   ],
   related: ["pieces-in-100-g-of-dry-fruits", "dry-fruits-per-wedding-guest", "store-dry-fruits-in-summer"],
-  status: "draft",
+  status: "published",
 };

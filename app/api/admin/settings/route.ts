@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
-import { couponsFrom, findCouponErrors, MOST_COUPONS, type Coupon } from "@/lib/coupons";
+import { findCouponErrors, MOST_COUPONS, type Coupon } from "@/lib/coupons";
 import { totalsOf } from "@/lib/persistence/counters";
 import { confirmPrices, getCoupons, getMeantPrices, getRules, saveCoupons, saveRules } from "@/lib/persistence/settings";
 import { refreshAllPages } from "@/lib/refresh-pages";
@@ -21,29 +21,44 @@ export async function GET() {
 
 const refused = (error: string) => NextResponse.json({ success: false, error }, { status: 400 });
 
-/** Takes one of `{ rules }`, `{ coupons }` (the whole list) and `{ meantPrices: { [stock code]: rupees } }`. Refuses what is wrong instead of putting it right silently. */
+/**
+ * Takes one of
+ *   `{ rules }`: only the rules that change
+ *   `{ coupon: { code, change } }`: code null makes a new one, change null deletes it, otherwise only the parts that change
+ *   `{ meantPrices: { [stock code]: rupees } }`
+ * and puts it together with what is saved now, so that a page that was opened long ago cannot bring old values back.
+ * Refuses what is wrong instead of putting it right silently.
+ */
 export async function PUT(request: NextRequest) {
   const denied = await requireAdmin();
   if (denied) return denied;
 
-  const { rules, coupons, meantPrices } = Object(await request.json().catch(() => null));
+  const { rules: changedRules, coupon, meantPrices } = Object(await request.json().catch(() => null));
   try {
-    if (rules) {
-      const [error] = Object.values(findRuleErrors(Object(rules)));
+    if (changedRules) {
+      const rules = { ...(await getRules()), ...Object(changedRules) };
+      const [error] = Object.values(findRuleErrors(rules));
       if (error) return refused(error);
       await saveRules(rules);
       refreshAllPages();
       return NextResponse.json({ success: true, rules: rulesFrom(rules) });
     }
-    if (Array.isArray(coupons)) {
-      if (coupons.length > MOST_COUPONS) return refused(`The shop can keep ${MOST_COUPONS} codes. Delete old ones first.`);
-      const codes = coupons.map((coupon) => Object(coupon).code);
-      for (const [index, coupon] of coupons.entries()) {
-        const [error] = Object.values(findCouponErrors(Object(coupon) as Coupon, codes.slice(0, index)));
+    if (coupon) {
+      const { code, change } = Object(coupon) as { code?: unknown; change?: Partial<Coupon> | null };
+      const coupons = await getCoupons();
+      const old = coupons.find((each) => each.code === code);
+      if (code !== null && !old) return refused("This code is not there any more. Load the page again.");
+      const others = coupons.filter((each) => each !== old);
+      if (change === null) {
+        await saveCoupons(others);
+      } else {
+        if (!old && coupons.length >= MOST_COUPONS) return refused(`The shop can keep ${MOST_COUPONS} codes. Delete old ones first.`);
+        const next = { ...old, ...Object(change) } as Coupon;
+        const [error] = Object.values(findCouponErrors(next, others.map((each) => each.code)));
         if (error) return refused(error);
+        await saveCoupons(old ? coupons.map((each) => (each === old ? next : each)) : [next, ...coupons]);
       }
-      await saveCoupons(coupons);
-      return NextResponse.json({ success: true, coupons: couponsFrom(coupons) });
+      return NextResponse.json({ success: true, coupons: await getCoupons() });
     }
     const prices = Object.entries(Object(meantPrices));
     if (prices.length > 0 && prices.length <= 50 && prices.every(([sku, price]) => sku.length <= 100 && typeof price === "number" && price > 0)) {

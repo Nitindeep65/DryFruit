@@ -38,13 +38,17 @@ const rulesOf = (draft: Draft): ShopRules => ({
 /** Fees, delivery and contact, with the words that shoppers will read. */
 export function RulesForm({ saved, onSaved }: { saved: ShopRules; onSaved: (rules: ShopRules) => void }) {
   const router = useRouter();
-  const [draft, setDraft] = useState(() => draftOf(saved));
+  /** Only what was typed here. The rest follows what is saved, also when another device changes it. */
+  const [typed, setTyped] = useState<Partial<Draft>>({});
+  const draft = { ...draftOf(saved), ...typed };
+  const set = (part: Partial<Draft>) => setTyped((now) => ({ ...now, ...part }));
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const rules = rulesOf(draft);
   const found = findRuleErrors(rules);
   const errors = showErrors ? found : {};
-  const isChanged = (Object.keys(rules) as (keyof ShopRules)[]).some((name) => !Object.is(rules[name], saved[name]));
+  const changed = Object.fromEntries(Object.entries(rules).filter(([name, value]) => !Object.is(value, saved[name as keyof ShopRules])));
+  const isChanged = Object.keys(changed).length > 0;
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -54,9 +58,9 @@ export function RulesForm({ saved, onSaved }: { saved: ShopRules; onSaved: (rule
     if (firstWrong) return document.getElementById(`rule-${firstWrong}`)?.focus();
     setBusy(true);
     try {
-      const answer = await askAdmin<{ rules: ShopRules }>("/api/admin/settings", send("PUT", { rules }));
-      setDraft(draftOf(answer.rules));
+      const answer = await askAdmin<{ rules: ShopRules }>("/api/admin/settings", send("PUT", { rules: changed }));
       onSaved(answer.rules);
+      setTyped({});
       router.refresh(); // the parcel slip prints the email
       toast.success("Saved. The shop uses it now.");
     } catch (error) {
@@ -69,8 +73,8 @@ export function RulesForm({ saved, onSaved }: { saved: ShopRules; onSaved: (rule
     <TextField id={`rule-${name}`} label={label} error={errors[name]} hint={more.hint} className={more.className}>
       {(props) =>
         (AMOUNTS as readonly string[]).includes(name)
-          ? <NumberField {...props} value={draft[name]} onValueChange={(text) => setDraft({ ...draft, [name]: text })} className={fieldStyle} />
-          : <Input {...props} type={more.type} autoComplete="off" value={draft[name]} onChange={(event) => setDraft({ ...draft, [name]: event.target.value })} className={fieldStyle} />}
+          ? <NumberField {...props} value={draft[name]} onValueChange={(text) => set({ [name]: text })} className={fieldStyle} />
+          : <Input {...props} type={more.type} autoComplete="off" value={draft[name]} onChange={(event) => set({ [name]: event.target.value })} className={fieldStyle} />}
     </TextField>
   );
 
@@ -87,7 +91,7 @@ export function RulesForm({ saved, onSaved }: { saved: ShopRules; onSaved: (rule
           <div>
             <p id="rule-cash" className="mb-1.5 text-base font-medium text-walnut">Cash on delivery</p>
             <label className="flex h-12 w-fit cursor-pointer items-center gap-3 pl-1 text-base text-walnut">
-              <Switch aria-labelledby="rule-cash" checked={draft.cashOnDelivery} onCheckedChange={(cashOnDelivery) => setDraft({ ...draft, cashOnDelivery })} /> {draft.cashOnDelivery ? "Yes, we take cash" : "No, only online"}
+              <Switch aria-labelledby="rule-cash" checked={draft.cashOnDelivery} onCheckedChange={(cashOnDelivery) => set({ cashOnDelivery })} /> {draft.cashOnDelivery ? "Yes, we take cash" : "No, only online"}
             </label>
           </div>
           {draft.cashOnDelivery && field("codFee", "Extra for cash (₹)")}
@@ -112,7 +116,7 @@ export function RulesForm({ saved, onSaved }: { saved: ShopRules; onSaved: (rule
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
-            {isChanged && <Button type="button" variant="quiet" size="xl" disabled={busy} onClick={() => { setDraft(draftOf(saved)); setShowErrors(false); }}>Undo</Button>}
+            {isChanged && <Button type="button" variant="quiet" size="xl" disabled={busy} onClick={() => { setTyped({}); setShowErrors(false); }}>Undo</Button>}
             <Button type="submit" variant="cta" size="xl" disabled={busy || !isChanged}>{busy && <Loader2 className="animate-spin" />}{isChanged || busy ? "Save" : "All saved"}</Button>
           </div>
         </div>

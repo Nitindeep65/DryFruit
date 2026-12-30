@@ -105,6 +105,7 @@ export default function FestivalsPage() {
         festival={all.find(({ id }) => id === open) ?? null}
         original={festivals.find(({ id }) => id === open)}
         isChanged={open !== null && open in switches.changes}
+        ownDates={open ? switches.changes[open]?.dates : undefined}
         today={today}
         busy={saving}
         onSave={(change) => save({ id: open!, change }, change ? "Saved. The shop uses it now." : "The original is back")}

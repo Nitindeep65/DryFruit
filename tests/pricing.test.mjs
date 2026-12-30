@@ -44,7 +44,8 @@ test("a wrong setting is refused, and a broken saved one cannot stop the shop", 
   assert.deepEqual(rulesFrom({ deliveryFee: "free", codFee: 20, admin: true }), { ...DEFAULT_RULES, codFee: 20 });
   assert.deepEqual(rulesFrom(null), DEFAULT_RULES);
   assert.equal(phoneNumber("098765-43210"), "+91 98765 43210");
-  assert.equal(phoneNumber("12345"), null);
+  assert.equal(phoneNumber("0194 2501234"), "+91 1942501234", "a landline");
+  for (const text of ["12345", "98765 4321", "00000 00000"]) assert.equal(phoneNumber(text), null, text);
 });
 
 test("a percentage coupon is rounded to whole rupees", () => {

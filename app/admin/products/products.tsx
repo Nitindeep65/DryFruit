@@ -15,9 +15,10 @@ import type { DBProduct } from "@/lib/product-conversion";
 import { productPictures } from "@/lib/product-pictures";
 import { cn } from "@/lib/utils";
 import { askAdmin } from "../admin-fetch";
+import { send } from "../orders/use-orders";
 import { Choice, number, PageTitle, Problem } from "../parts";
 import { useFresh } from "../use-fresh";
-import { bySize, categoryName, draftOf, packsToSave } from "./product";
+import { bySize, categoryName } from "./product";
 import { ProductForm } from "./product-form";
 
 type Show = "all" | "out" | "check";
@@ -73,11 +74,11 @@ export function Products({ start }: { start: Show }) {
       const all = await confirm({ title: `Are all ${sizes} sizes back in stock?`, text: `Shoppers can then buy every size of ${product.name}.`, action: "Yes, all sizes", keep: "Choose the sizes", harmless: true });
       if (!all) return setOpen(product);
     }
-    const packs = draftOf(product).packs.map((pack) => ({ ...pack, inStock: on }));
     const mark = (value: boolean) => setProducts((now) => now?.map((each) => (each.id === product.id ? { ...each, variants: each.variants.map((pack) => ({ ...pack, inStock: value })) } : each)) ?? null);
     mark(on);
     try {
-      await askAdmin(`/api/products/${product.slug}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ inStock: on, variants: packsToSave(packs) }) });
+      // No prices: this list can be a minute old, and another device may have changed them.
+      await askAdmin(`/api/products/${product.slug}`, send("PUT", { inStock: on, allPacksInStock: on }));
       toast.success(on ? `${product.name} can be bought again.` : `${product.name} is sold out in the shop now.`);
     } catch (error) {
       toast.error((error as Error).message);

@@ -9,14 +9,16 @@ import { rupees } from "@/lib/format";
 import { isToPack, needsRefundCheck, paymentWords, stageOf } from "@/lib/order-stage";
 import { cn } from "@/lib/utils";
 import { StageTag } from "../stage-tag";
-import { addressLines, customerOf, fees, nextStep, placedOn, products, sizeOf, statuses, type Order } from "./order";
+import { addressLines, customerOf, fees, mailLink, nextStep, placedOn, products, sizeOf, statuses, type Order, type OrderChange } from "./order";
+import { ParcelForm } from "./parcel-form";
 
 type Props = {
   order: Order | null;
   /** The question that may be asked over the window. Inside it, so that Escape closes only the question. */
   question: React.ReactNode;
   onClose: () => void;
-  onStatus: (order: Order, status: string, done: string) => Promise<void>;
+  usualCourier: string | null;
+  onChange: (order: Order, change: OrderChange, done: string) => Promise<void>;
   onPrint: (order: Order) => void;
   onDelete: (order: Order) => void;
 };
@@ -27,7 +29,7 @@ export function OrderDetails({ order, question, onClose, ...actions }: Props) {
     <Dialog open={order !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
       {order && (
         <DialogContent className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto bg-card p-5 text-base sm:max-w-xl sm:p-6 print:hidden">
-          <Details order={order} {...actions} />
+          <Details key={order.id} order={order} {...actions} />
         </DialogContent>
       )}
       {question}
@@ -35,12 +37,12 @@ export function OrderDetails({ order, question, onClose, ...actions }: Props) {
   );
 }
 
-function Details({ order, onStatus, onPrint, onDelete }: Omit<Props, "order" | "question" | "onClose"> & { order: Order }) {
+function Details({ order, usualCourier, onChange, onPrint, onDelete }: Omit<Props, "order" | "question" | "onClose"> & { order: Order }) {
   // A second press while the first is on its way would take the next step too.
   const [busy, setBusy] = useState(false);
-  const change = async (status: string, done: string) => {
+  const change = async (what: OrderChange, done: string) => {
     setBusy(true);
-    await onStatus(order, status, done);
+    await onChange(order, what, done);
     setBusy(false);
   };
   const stage = stageOf(order);
@@ -82,17 +84,28 @@ function Details({ order, onStatus, onPrint, onDelete }: Omit<Props, "order" | "
         </address>
         <div className="mt-3 flex flex-wrap gap-2">
           {phone && <a href={`tel:${phone}`} className={buttonVariants({ variant: "quiet", size: "touch" })}><Phone /> {order.guestPhone}</a>}
-          {order.guestEmail && <a href={`mailto:${order.guestEmail}?subject=${encodeURIComponent(`Your ValleyNuts order ${order.orderNumber}`)}`} className={cn(buttonVariants({ variant: "quiet", size: "touch" }), "max-w-full")}><Mail /> <span className="truncate">{order.guestEmail}</span></a>}
+          {order.guestEmail && <a href={mailLink(order)} className={cn(buttonVariants({ variant: "quiet", size: "touch" }), "max-w-full")}><Mail /> <span className="truncate">{order.guestEmail}</span></a>}
         </div>
       </section>
 
+      {(stage === "processing" || stage === "shipped") && (
+        <ParcelForm
+          // Sending the order turns the empty form into the saved number.
+          key={stage}
+          order={order} usualCourier={usualCourier} busy={busy}
+          onSend={stage === "processing" ? (parcel) => change({ status: "shipped", ...(parcel && { parcel }) }, "is on its way") : undefined}
+          onSave={(parcel) => change({ parcel }, parcel.trackingNumber ? "has a new tracking number" : "has no tracking number now")}
+        />
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2">
-        {next && <Button variant="cta" size="xl" className="h-13 sm:col-span-2" disabled={busy} onClick={() => change(next.status, next.done)}>{next.label}</Button>}
+        {/* The form above has the button that sends the order. */}
+        {next && stage !== "processing" && <Button variant="cta" size="xl" className="h-13 sm:col-span-2" disabled={busy} onClick={() => change({ status: next.status }, next.done)}>{next.label}</Button>}
         <Button variant="quiet" size="xl" onClick={() => onPrint(order)}><Printer /> Print the slip</Button>
         <SelectField
           aria-label="Change the state by hand" title="Change the state" options={statuses} disabled={busy}
           value={order.orderStatus ?? "pending"}
-          onValueChange={(status) => { if (status !== order.orderStatus) change(status, `is now “${statuses.find(({ value }) => value === status)?.label}”`); }}
+          onValueChange={(status) => { if (status !== order.orderStatus) change({ status }, `is now “${statuses.find(({ value }) => value === status)?.label}”`); }}
         />
         <Button variant="link" size="touch" className="justify-self-start px-0 text-destructive" onClick={() => onDelete(order)}><Trash2 /> Delete this order</Button>
       </div>

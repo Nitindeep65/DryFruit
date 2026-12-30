@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
 import { getProductBySlug } from '@/lib/persistence/products';
 import { MAX_QUANTITY, orderTotals, unitPrice } from '@/lib/pricing';
+import { alertOwner } from '@/lib/alerts';
 import { findCoupon } from '@/lib/coupons';
 import { todayInIndia } from '@/lib/festivals';
 import { addCounts } from '@/lib/persistence/counters';
 import { isSource, noteOrderSource } from '@/lib/persistence/order-sources';
 import { getCoupons, getRules } from '@/lib/persistence/settings';
 import { askOrderPayment, razorpayClient, razorpayKeys, type OrderPayment } from '@/lib/razorpay';
+import { isTooMany } from "@/lib/rate-limit";
 import { safeError } from "@/lib/safe-error";
 
 // The browser says what is being bought, never what it costs. Prices, discount,
@@ -114,6 +116,8 @@ async function priceLine(raw: unknown) {
 export async function POST(request: NextRequest) {
   const started = Date.now();
   try {
+    // Many phones share one address in India, so the limit is far above what a shop of this size sees.
+    if (isTooMany('order', request.headers, 30)) throw new OrderError('Too many orders at once. Please wait a minute and try again.', 429);
     const body = await request.json().catch(() => null);
     if (!body || !Array.isArray(body.items) || !body.shippingAddress) {
       throw new OrderError('Invalid order');
@@ -150,6 +154,8 @@ export async function POST(request: NextRequest) {
     const subtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
 
     const couponCode = optionalText(body.couponCode, 'Coupon', 50);
+    // The answers here say whether a code counts, so they share the limit of /api/coupons/check.
+    if (couponCode && isTooMany('coupon', request.headers, 20)) throw new OrderError('Too many tries. Please wait a minute.', 429);
     const { coupon = null, error: couponError } = couponCode ? findCoupon(couponCode, subtotal, await getCoupons(), todayInIndia()) : {};
     if (couponError) throw new OrderError(`${couponError}. We took the coupon off. Please check the new total and place your order again.`, 400, 'COUPON');
     const giftWrap = body.giftWrap === true;
@@ -162,6 +168,10 @@ export async function POST(request: NextRequest) {
         409,
         'CART_CHANGED'
       );
+    }
+
+    if (paymentMethod === 'razorpay' && totals.total < 1) {
+      throw new OrderError(`An order of ₹0 cannot be paid online. ${rules.cashOnDelivery ? 'Choose cash on delivery, or add something to the cart.' : 'Add something to the cart, or take the coupon off.'}`);
     }
 
     // Fees are listed as items so the shop sees them on the order and packs the gift.
@@ -209,6 +219,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // An online order is certain only when it is paid, see completePayment().
+    if (isNew && paymentMethod === 'cod') alertOwner();
     // Both are only for the owner's figures, so an order never fails over them.
     if (isNew && isSource(body.cameFrom)) {
       await noteOrderSource(order.orderNumber, body.cameFrom).catch((error) => console.error('[Orders] could not note where an order came from:', safeError(error)));

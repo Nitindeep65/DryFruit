@@ -4,9 +4,9 @@ export const post: BlogPost = {
   slug: "pieces-in-100-g-of-dry-fruits",
   title: "How many almonds, cashews or walnuts are in 100 g?",
   description:
-    "Pieces in 30 g, 100 g and 250 g of almonds, walnuts, cashews and dates, and what a cup weighs. For recipes, tiffin boxes and party shopping without a scale.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+    "Pieces in 30 g, 100 g and 250 g of almonds, walnuts, cashews and dates, and what a cup weighs. For recipes, tiffin boxes and parties without a scale.",
+  published: "2026-12-31",
+  updated: "2026-12-31",
   topic: "Buying guides",
   picture: { src: "/moments/guests.jpg", alt: "Drawing of a round wooden tray with bowls of almonds, walnuts, cashews, cherries and dates" },
   answer:
@@ -28,7 +28,7 @@ export const post: BlogPost = {
         ["Deglet Noor dates", "7 g", "4", "14", "35"],
       ],
     },
-    { type: "p", text: "Weights in the shell are another matter. Seven walnuts give about 28 g of kernels, so for 100 g of kernels you crack about 25. Whether that saves money is in [walnuts in the shell or kernels](/blog/walnuts-in-shell-or-kernels)." },
+    { type: "p", text: "Weights in the shell are another matter. Seven walnuts give about 28 g of kernels, so for 100 g of kernels you crack about 25." },
     { type: "h2", text: "What a cup weighs" },
     {
       type: "table",
@@ -48,7 +48,7 @@ export const post: BlogPost = {
       type: "list",
       items: [
         "**For a recipe.** 50 g of almonds in a halwa? Count 42 and put the scale away.",
-        "**For guests.** 20 g each is about 10 almonds and 4 cashews. For whole parties, see [how much dry fruit per guest](/blog/dry-fruits-per-wedding-guest).",
+        "**For guests.** 20 g each is about 10 almonds and 4 cashews. For 50 guests that makes 1 kg.",
         "**To check a pack.** Weigh 100 g and count. If a cashew pack says W240 and you find 70, you got a [smaller size](/blog/cashew-sizes-w180-w240-w320).",
       ],
     },
@@ -61,13 +61,13 @@ export const post: BlogPost = {
     { question: "Why do my almonds come out differently?", answer: "Almonds are sold in many sizes. The usual figure of 1.2 g is from the US food database. Weigh ten of yours and divide by ten." },
   ],
   sources: [
-    { title: "Nuts, almonds: weight of one and of a cup", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/170567/nutrients", read: "2026-12-30" },
-    { title: "Nuts, walnuts, english: 50 halves in 100 g, 7 nuts in the shell give 28 g", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/170187/nutrients", read: "2026-12-30" },
-    { title: "Dates, medjool: weight of one without stone", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/168191/nutrients", read: "2026-12-30" },
-    { title: "Dates, deglet noor: weight of one without stone, and of a cup", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/171726/nutrients", read: "2026-12-30" },
-    { title: "Cashew specifications: count per kilo", publisher: "Association of Food Industries (AFI)", url: "https://afius.org/wp-content/uploads/2024/05/cashews.pdf", read: "2026-12-30" },
+    { title: "Nuts, almonds: weight of one and of a cup", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/170567/nutrients", read: "2026-12-31" },
+    { title: "Nuts, walnuts, english: 50 halves in 100 g, 7 nuts in the shell give 28 g", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/170187/nutrients", read: "2026-12-31" },
+    { title: "Dates, medjool: weight of one without stone", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/168191/nutrients", read: "2026-12-31" },
+    { title: "Dates, deglet noor: weight of one without stone, and of a cup", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/171726/nutrients", read: "2026-12-31" },
+    { title: "Cashew specifications: count per kilo", publisher: "Association of Food Industries (AFI)", url: "https://afius.org/wp-content/uploads/2024/05/cashews.pdf", read: "2026-12-31" },
     { title: "Genetic diversity of 23 indigenous almond genotypes, table 2: kernel weights, 2018", publisher: "Indian Journal of Agricultural Sciences", url: "https://epubs.icar.org.in/index.php/IJAgS/article/download/79228/33265/354329", read: "2026-12-30" },
   ],
   related: ["cashew-sizes-w180-w240-w320", "dry-fruits-per-wedding-guest", "nuts-for-exam-tiffin"],
-  status: "draft",
+  status: "published",
 };

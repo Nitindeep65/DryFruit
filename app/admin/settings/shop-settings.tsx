@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Coupon } from "@/lib/coupons";
 import type { ShopRules } from "@/lib/shop-rules";
 import { askAdmin } from "../admin-fetch";
 import { Problem } from "../parts";
+import { useFresh } from "../use-fresh";
 import { CouponList } from "./coupon-list";
 import { RulesForm } from "./rules-form";
 
@@ -15,21 +16,38 @@ export function ShopSettings() {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState("");
 
-  const load = useCallback(() => {
-    setProblem("");
-    askAdmin<Saved>("/api/admin/settings").then(setSaved, (error: Error) => setProblem(error.message));
+  /** Goes up with each save, so that an answer from before it is not shown as the newest. */
+  const saves = useRef(0);
+
+  const load = useCallback((quiet = false) => {
+    const before = saves.current;
+    askAdmin<Saved>("/api/admin/settings").then(
+      (answer) => {
+        if (before !== saves.current) return;
+        setSaved(answer);
+        setProblem("");
+      },
+      (error: Error) => { if (!quiet) setProblem(error.message); }
+    );
   }, []);
+  // Another device may have changed something.
+  useFresh(useCallback(() => load(true), [load]));
   useEffect(() => {
-    const timer = setTimeout(load, 0);
+    const timer = setTimeout(() => load(), 0);
     return () => clearTimeout(timer);
   }, [load]);
 
-  if (problem) return <Problem text={problem} onRetry={load} />;
+  const take = (part: Partial<Saved>) => {
+    saves.current += 1;
+    setSaved((now) => now && { ...now, ...part });
+  };
+
+  if (problem) return <Problem text={problem} onRetry={() => load()} />;
   if (!saved) return <p role="status" className="py-10 text-center text-base text-muted-foreground">Loading the settings…</p>;
   return (
     <>
-      <RulesForm saved={saved.rules} onSaved={(rules) => setSaved({ ...saved, rules })} />
-      <CouponList coupons={saved.coupons} used={saved.used} onSaved={(coupons) => setSaved({ ...saved, coupons })} />
+      <RulesForm saved={saved.rules} onSaved={(rules) => take({ rules })} />
+      <CouponList coupons={saved.coupons} used={saved.used} onSaved={(coupons) => take({ coupons })} />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { BlogTeaser } from "@/components/home/blog-teaser";
 import { FestivalHero } from "@/components/festival/festival-hero";
 import { PersonalizedRecommendations } from "@/components/personalized-recommendations";
 import { ProductCard } from "@/components/product-card";
+import { JsonLd } from "@/components/site/json-ld";
 import { Container, Section, SectionHeading } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { BoxBuilder } from "./box-builder";
@@ -49,7 +50,7 @@ export function HomePage({ products, festival, rules }: { products: Product[]; f
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([organizationSchema(rules), websiteSchema]) }} />
+      <JsonLd data={[organizationSchema(rules), websiteSchema]} />
 
       {festival ? <FestivalHero festival={festival} products={products} time={deliveryTexts(rules).time} /> : <Hero products={products} />}
       <Promises rules={rules} />

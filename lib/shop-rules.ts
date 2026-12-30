@@ -29,11 +29,12 @@ export const DEFAULT_RULES: ShopRules = {
   email: "valleynuts@valleynuts.shop", phone: null, whatsapp: null,
 };
 
-/** "9876543210" and "+91 98765-43210" are the same number. Null when it is none. */
+/** "9876543210" and "+91 98765-43210" are the same number. So are "0194 2501234" and "+91 1942501234". Null when it is none. */
 export function phoneNumber(text: string): string | null {
   const digits = text.replace(/\D/g, "");
-  const indian = /^(?:91|0)?([6-9]\d{9})$/.exec(digits)?.[1];
-  if (indian) return `+91 ${indian.slice(0, 5)} ${indian.slice(5)}`;
+  const indian = /^(?:91|0)?([1-9]\d{9})$/.exec(digits)?.[1];
+  // Mobile numbers are written in two halves. For a landline that depends on how long the area code is.
+  if (indian) return /^[6-9]/.test(indian) ? `+91 ${indian.slice(0, 5)} ${indian.slice(5)}` : `+91 ${indian}`;
   return text.trim().startsWith("+") && !digits.startsWith("91") && digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
 }
 
@@ -41,7 +42,7 @@ const isWhole = (value: unknown, least: number, most: number) => typeof value ==
 const amount = (most: number) => (value: unknown) => (isWhole(value, 0, most) ? null : `Write whole rupees from 0 to ${most.toLocaleString("en-IN")}.`);
 const days = (value: unknown) => (isWhole(value, 1, 60) ? null : "Write a number of days from 1 to 60.");
 const yesOrNo = (value: unknown) => (typeof value === "boolean" ? null : "Choose yes or no.");
-const phone = (value: unknown) => (value === null || (typeof value === "string" && phoneNumber(value) === value) ? null : "Write a phone number with 10 digits, or leave it empty.");
+const phone = (value: unknown) => (value === null || (typeof value === "string" && phoneNumber(value) === value) ? null : "Write a phone number with 10 digits, with the area code if it is a landline, or leave it empty.");
 
 /** Says what is wrong with a value, or null. */
 const CHECKS: { [Name in keyof ShopRules]: (value: unknown) => string | null } = {

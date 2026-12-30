@@ -1,5 +1,7 @@
 import { packSize } from "@/lib/format";
+import type { Parcel } from "@/lib/couriers";
 import { isFee, type OrderState, type Stage } from "@/lib/order-stage";
+import { SHOP } from "@/lib/shop-facts";
 
 /** One order as /api/admin/orders gives it. Amounts are in paise. */
 export type Order = OrderState & {
@@ -14,6 +16,8 @@ export type Order = OrderState & {
   discountAmount: number | null;
   total: number;
   razorpayPaymentId?: string | null;
+  courierName?: string | null;
+  trackingNumber?: string | null;
   createdAt: string | null;
   items: OrderItem[];
 };
@@ -27,7 +31,7 @@ export type OrderItem = {
   variantDetails?: { weight: number; weightUnit: string } | null;
 };
 
-export type OrderList = { orders: Order[]; hasMore: boolean; counts: Record<Stage, number> };
+export type OrderList = { orders: Order[]; hasMore: boolean; counts: Record<Stage, number>; usualCourier: string | null };
 
 export const customerOf = (order: Order) => order.guestName || "Guest";
 export const products = (order: Order) => order.items.filter(({ productSlug }) => !isFee(productSlug));
@@ -39,6 +43,17 @@ export const addressLines = ({ shippingAddress: address }: Order) =>
 
 export const placedOn = ({ createdAt }: Order, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) =>
   createdAt ? new Date(createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...options }) : "";
+
+/** What the owner changes on an order. */
+export type OrderChange = { status?: string; parcel?: Parcel };
+
+/** Opens the owner's own mail program. When the parcel is on its way, the letter is written already. */
+export function mailLink({ orderNumber, orderStatus, courierName, trackingNumber, guestEmail }: Order) {
+  const isSent = orderStatus === "shipped" && trackingNumber;
+  const subject = `Your ${SHOP.name} order ${orderNumber}${isSent ? " is on its way" : ""}`;
+  const body = isSent ? `Hello,\n\nyour order ${orderNumber} is with ${courierName}. The tracking number is ${trackingNumber}.\nYou can follow it here: ${SHOP.url}/track?order=${orderNumber}\n\n${SHOP.name}` : "";
+  return `mailto:${guestEmail}?subject=${encodeURIComponent(subject)}${body && `&body=${encodeURIComponent(body)}`}`;
+}
 
 /** What the owner does next with an order, and the state it then has. */
 export const nextStep: Partial<Record<Stage, { status: string; label: string; done: string }>> = {

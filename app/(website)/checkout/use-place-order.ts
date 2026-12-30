@@ -269,7 +269,12 @@ export function usePlaceOrder(uid: string | undefined) {
           useCart.getState().syncWithProducts(useProductStore.getState().products);
           // The owner may have changed what the code takes off. With the old value every new try would be refused.
           const { coupon, setCoupon, getTotalPrice } = useCart.getState();
-          if (coupon) setCoupon((await checkCoupon(coupon.code, getTotalPrice())).coupon);
+          if (coupon) {
+            const found = await checkCoupon(coupon.code, getTotalPrice());
+            // A code that could not be looked up stays. The order looks it up again.
+            if (found.coupon || !found.isUnsure) setCoupon(found.coupon);
+            if (!found.coupon && !found.isUnsure) created.error = `${found.error}. We took the coupon off. ${created.error}`;
+          }
           if (!useCart.getState().items.length) setSoldOutMessage(created.error);
         }
         return setError(created.error || "Failed to create order");

@@ -6,7 +6,11 @@ import { DEFAULT_RULES, type ShopRules } from "@/lib/shop-rules";
 import { ShopRulesProvider } from "@/lib/use-shop-rules";
 import { AdminShell } from "./admin-shell";
 
-export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: "Admin", robots: { index: false, follow: false },
+  // iPhones give messages about new orders only to a page that was added to the home screen, and for that it needs this.
+  manifest: "/admin.webmanifest",
+};
 
 /** Only the parcel slip needs them here, so a fault must not close the whole admin area. */
 async function rulesForSlip(): Promise<ShopRules> {

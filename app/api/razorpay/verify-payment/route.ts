@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 import * as orderPersistence from '@/lib/persistence/orders';
-import { completePayment, inTime, paymentMatchesOrder, razorpayClient, razorpayKeys } from '@/lib/razorpay';
+import { completePayment, inTime, isSignedWith, paymentMatchesOrder, razorpayClient, razorpayKeys } from '@/lib/razorpay';
 import { safeError } from "@/lib/safe-error";
-
-function signatureMatches(expected: string, received: string) {
-  const a = Buffer.from(expected);
-  const b = Buffer.from(received);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
 
 function fail(error: string, status: number) {
   return NextResponse.json({ success: false, error }, { status });
@@ -31,12 +24,7 @@ export async function POST(request: NextRequest) {
     const keys = razorpayKeys();
     if (!keys) return fail('Razorpay is not configured on server', 500);
 
-    // HMAC-SHA256(order_id + "|" + payment_id, key_secret)
-    const expected = crypto
-      .createHmac('sha256', keys.keySecret)
-      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-      .digest('hex');
-    if (!signatureMatches(expected, signature)) {
+    if (!isSignedWith(keys.keySecret, `${razorpayOrderId}|${razorpayPaymentId}`, signature)) {
       console.warn('[Razorpay] Signature mismatch — possible tampered request');
       return fail('Payment verification failed — signature mismatch', 400);
     }

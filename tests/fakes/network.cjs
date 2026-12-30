@@ -1,4 +1,4 @@
-// Loaded into the test server before the site. Calls to Razorpay, Google and Neon
+// Loaded into the test server before the site. Calls to Razorpay, Google and Neon, and messages to browsers,
 // go to tests/fakes/services.mjs. Any other outside call stops with an error.
 // The build runs without this, because it downloads the site's font.
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -48,6 +48,7 @@ globalThis.fetch = (input, init) => {
   const url = new URL(input?.url ?? input);
   if (url.href.includes("securetoken@system")) return realFetch(new URL("/jwks", services), init);
   if (url.hostname.endsWith("neon.tech")) return realFetch(new URL("/sql", services), init);
+  if (url.hostname === "fcm.googleapis.com") return realFetch(new URL(`/push${url.pathname}`, services), init);
   if (isLocal(url.hostname)) return realFetch(input, init);
   throw new Error(`The test blocked a call to ${url.hostname}`);
 };

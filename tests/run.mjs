@@ -29,7 +29,7 @@ import { promisify } from "node:util";
 import pg from "pg";
 import { runBrowserChecks } from "./browser-checks.mjs";
 import { startServices } from "./fakes/services.mjs";
-import { ADMIN, RAZORPAY_SECRET } from "./helpers.mjs";
+import { ADMIN, RAZORPAY_SECRET, WEBHOOK_SECRET } from "./helpers.mjs";
 import { runServerChecks } from "./server-checks.mjs";
 
 const run = promisify(execFile);
@@ -48,6 +48,7 @@ const siteEnv = {
   NEXT_PUBLIC_RAZORPAY_KEY_ID: "rzp_test_abc",
   RAZORPAY_KEY_ID: "rzp_test_abc",
   RAZORPAY_KEY_SECRET: RAZORPAY_SECRET,
+  RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
   TEST_SERVICES_URL: `http://127.0.0.1:${PORTS.services}`,

@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
 import { askAdmin } from "../admin-fetch";
 import { number, PageTitle, Problem } from "../parts";
 import { StageTag } from "../stage-tag";
-import { addressLines, customerOf, fees, nextStep, placedOn, products, sizeOf, type Order } from "./order";
+import { useToPack } from "../to-pack";
+import { addressLines, customerOf, fees, nextStep, placedOn, products, sizeOf, type Order, type OrderChange } from "./order";
 import { OrderDetails } from "./order-details";
 import { OrderSlip } from "./order-slip";
 import { allOrders, send, useOrders } from "./use-orders";
@@ -41,7 +42,7 @@ export function Orders({ start }: { start: { stage: Stage | null; search: string
     await again();
   };
 
-  const setStatus = async (order: Order, status: string, done: string) => {
+  const change = async (order: Order, { status, parcel }: OrderChange, done: string) => {
     if (status === "cancelled") {
       const sure = await confirm({
         title: "Cancel this order?",
@@ -51,10 +52,11 @@ export function Orders({ start }: { start: { stage: Stage | null; search: string
       if (!sure) return;
     }
     try {
-      await askAdmin("/api/admin/orders", send("PATCH", { orderId: order.id, status }));
+      await askAdmin("/api/admin/orders", send("PATCH", { orderId: order.id, status, parcel }));
+      if (status) useToPack.getState().moved(stageOf(order), stageOf({ ...order, orderStatus: status }));
       toast.success(`${customerOf(order)}’s order ${done}`);
       // The window stays open for the next step, also when the order has left the list behind it.
-      setOpen((now) => (now?.id === order.id ? { ...now, orderStatus: status } : now));
+      setOpen((now) => (now?.id === order.id ? { ...now, ...(status && { orderStatus: status }), ...parcel } : now));
     } catch (error) {
       toast.error((error as Error).message);
     }
@@ -70,6 +72,7 @@ export function Orders({ start }: { start: { stage: Stage | null; search: string
     if (!sure) return;
     try {
       await askAdmin(`/api/admin/orders?orderId=${order.id}`, { method: "DELETE" });
+      useToPack.getState().moved(stageOf(order), null);
       setOpen(null);
       toast.success("The order is deleted");
     } catch (error) {
@@ -89,11 +92,11 @@ export function Orders({ start }: { start: { stage: Stage | null; search: string
     try {
       const every = await allOrders({ stage, search });
       downloadCsv(`valleynuts-orders-${todayInIndia()}`, [
-        ["Order", "Placed", "Customer", "Email", "Phone", "Address", "Products", "Subtotal", "Delivery", "Discount", "Total", "Payment", "Status"],
+        ["Order", "Placed", "Customer", "Email", "Phone", "Address", "Products", "Subtotal", "Delivery", "Discount", "Total", "Payment", "Status", "Courier", "Tracking number"],
         ...every.map((order) => [
           order.orderNumber, placedOn(order, { dateStyle: "medium", timeStyle: "short" }), customerOf(order), order.guestEmail ?? "", order.guestPhone ?? "", addressLines(order).join(", "),
           [...products(order), ...fees(order)].map((item) => `${item.quantity} x ${item.productName}${sizeOf(item) ? ` ${sizeOf(item)}` : ""}`).join("; "),
-          order.subtotal / 100, (order.shippingCost ?? 0) / 100, (order.discountAmount ?? 0) / 100, order.total / 100, paymentWords(order), STAGES[stageOf(order)],
+          order.subtotal / 100, (order.shippingCost ?? 0) / 100, (order.discountAmount ?? 0) / 100, order.total / 100, paymentWords(order), STAGES[stageOf(order)], order.courierName ?? "", order.trackingNumber ?? "",
         ]),
       ]);
     } catch (error) {
@@ -152,7 +155,7 @@ export function Orders({ start }: { start: { stage: Stage | null; search: string
         )}
       </div>
 
-      <OrderDetails order={open} question={question} onClose={() => setOpen(null)} onStatus={setStatus} onPrint={print} onDelete={remove} />
+      <OrderDetails order={open} question={question} onClose={() => setOpen(null)} usualCourier={list?.usualCourier ?? null} onChange={change} onPrint={print} onDelete={remove} />
       {slip && <OrderSlip order={slip} />}
     </>
   );

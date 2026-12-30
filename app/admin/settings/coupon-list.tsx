@@ -18,6 +18,9 @@ import { send } from "../orders/use-orders";
 import { Panel } from "../parts";
 import { fieldStyle, TextField } from "../products/form-parts";
 
+/** One change to the list. The server puts it together with what is saved now. */
+type Change = { code: string | null; change: Partial<Coupon> | null };
+
 const longDay = (day: string) => new Date(`${day}T00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The codes that take something off an order. */
@@ -26,10 +29,10 @@ export function CouponList({ coupons, used, onSaved }: { coupons: Coupon[]; used
   const [busy, setBusy] = useState(false);
   const today = todayInIndia();
 
-  const save = async (next: Coupon[], done: string) => {
+  const save = async (coupon: Change, done: string) => {
     setBusy(true);
     try {
-      onSaved((await askAdmin<{ coupons: Coupon[] }>("/api/admin/settings", send("PUT", { coupons: next }))).coupons);
+      onSaved((await askAdmin<{ coupons: Coupon[] }>("/api/admin/settings", send("PUT", { coupon }))).coupons);
       toast.success(done);
       return true;
     } catch (error) {
@@ -61,7 +64,7 @@ export function CouponList({ coupons, used, onSaved }: { coupons: Coupon[]; used
                   </p>
                 </div>
                 <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 px-1 text-base text-walnut">
-                  <Switch aria-label={`${code} can be used`} checked={isOn} disabled={busy} onCheckedChange={(on) => save(coupons.map((each) => (each.code === code ? { ...each, isOn: on } : each)), `${code} is ${on ? "on" : "off"}`)} />
+                  <Switch aria-label={`${code} can be used`} checked={isOn} disabled={busy} onCheckedChange={(on) => save({ code, change: { isOn: on } }, `${code} is ${on ? "on" : "off"}`)} />
                   <span aria-hidden="true" className="w-7">{isOn ? "On" : "Off"}</span>
                 </label>
                 <Button variant="ghost" size="icon-touch" aria-label={`Change ${code}`} onClick={() => setOpen(coupon)}><Pencil /></Button>
@@ -75,7 +78,7 @@ export function CouponList({ coupons, used, onSaved }: { coupons: Coupon[]; used
   );
 }
 
-type WindowProps = { coupon: Coupon | "new" | null; coupons: Coupon[]; busy: boolean; onSave: (next: Coupon[], done: string) => Promise<boolean>; onClose: () => void };
+type WindowProps = { coupon: Coupon | "new" | null; coupons: Coupon[]; busy: boolean; onSave: (coupon: Change, done: string) => Promise<boolean>; onClose: () => void };
 
 function CouponWindow({ coupon, coupons, busy, onSave, onClose }: WindowProps) {
   const old = coupon === "new" ? null : coupon;
@@ -85,7 +88,7 @@ function CouponWindow({ coupon, coupons, busy, onSave, onClose }: WindowProps) {
     minSubtotal: old?.minSubtotal ? String(old.minSubtotal) : "", lastDay: old?.lastDay ?? "",
   });
   const [showErrors, setShowErrors] = useState(false);
-  const others = coupons.filter((each) => each !== old);
+  const others = coupons.filter(({ code }) => code !== old?.code);
   const next: Coupon = {
     code: cleanCode(draft.code), type: draft.type, value: draft.value ? Number(draft.value) : NaN,
     minSubtotal: draft.minSubtotal ? Number(draft.minSubtotal) : 0, lastDay: draft.lastDay || null, isOn: old?.isOn ?? true,
@@ -100,11 +103,15 @@ function CouponWindow({ coupon, coupons, busy, onSave, onClose }: WindowProps) {
     setShowErrors(Boolean(firstWrong));
     if (firstWrong) return document.getElementById(`coupon-${firstWrong}`)?.focus();
     if (isLarge && !(await confirm({ title: `${couponLabel(next)}?`, text: "That is a large discount. Anyone who has the code can use it.", action: "Yes, save it", keep: "Change it", harmless: true }))) return;
-    if (await onSave(old ? coupons.map((each) => (each === old ? next : each)) : [next, ...coupons], `${next.code} is saved`)) onClose();
+    const isOther = (name: keyof Coupon) => next[name] !== old?.[name];
+    // 80 means something else in percent than in rupees, so these two go together.
+    const isAmount = (name: string) => (name === "type" || name === "value") && (isOther("type") || isOther("value"));
+    const change = Object.fromEntries(Object.entries(next).filter(([name]) => isAmount(name) || isOther(name as keyof Coupon)));
+    if (await onSave({ code: old?.code ?? null, change }, `${next.code} is saved`)) onClose();
   };
   const remove = async () => {
     if (!old || !(await confirm({ title: `Delete ${old.code}?`, text: "Nobody can use it any more. Orders that used it stay as they are.", action: "Delete", keep: "Keep it" }))) return;
-    if (await onSave(others, `${old.code} is deleted`)) onClose();
+    if (await onSave({ code: old.code, change: null }, `${old.code} is deleted`)) onClose();
   };
 
   return (

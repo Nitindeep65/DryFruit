@@ -34,6 +34,7 @@ const PUBLIC = {
   "GET /api/products/[slug]": "the public catalogue",
   "POST /api/razorpay/create-order": "needs the order id and number; amount comes from the stored order",
   "POST /api/razorpay/verify-payment": "needs a valid Razorpay signature",
+  "POST /api/payments/webhook": "needs a signature made with the webhook secret; the payment itself is asked at Razorpay",
   "POST /api/razorpay/check-payment": "needs the order id and number; answers only whether that order is paid",
 };
 

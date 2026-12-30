@@ -15,7 +15,7 @@ Honest expectation: a new page needs weeks to months to be found. In a study by 
 | 5 | Kashmiri, Chilean or Californian walnuts? | walnuts | early Feb | draft, waits for the owner |
 | 6 | Kashmiri or California almonds? (`kashmiri-vs-california-almonds`, rewrite) | almonds | now | on the site copy, live with the next deploy |
 | 7 | How to spot adulterated dry fruits (`how-to-detect-adulterated-dry-fruits`, rewrite) | walnuts, dates | now | on the site copy, live with the next deploy |
-| 8 | W180, W240, W320: which cashew size? (`cashew-sizes-w180-w240-w320`) | cashews | February | draft, waits for the owner |
+| 8 | W180, W240, W320: which cashew size? (`cashew-sizes-w180-w240-w320`) | cashews | now | sources checked 31 December, live with the next deploy |
 | 9 | Dry fruits for Eid and sheer khurma: list and amounts (`sheer-khurma-dry-fruits-for-eid`) | dates, cashews | 20 Feb | draft, waits for the owner |
 | 10 | What to do with dried cherries | cherries | 10 Feb | open |
 | 11 | Nuts for the exam tiffin (`nuts-for-exam-tiffin`) | almonds, walnuts | 10 Feb | draft, waits for the owner |
@@ -25,10 +25,10 @@ Honest expectation: a new page needs weeks to months to be found. In a study by 
 | 15 | How many nuts a day? (ICMR-NIN sources say 30 g and 35 g: settle first) | mixed | later | open |
 | 16 | How to make kahwa, with what we sell (`how-to-make-kashmiri-kahwa`) | almonds, honey | later | draft, waits for the owner |
 | 17 | Are Medjool dates grown in India? (`medjool-dates-grown-in-india`) | dates | 20 Jan | draft, waits for the owner |
-| 18 | How many almonds, cashews or walnuts are in 100 g? (`pieces-in-100-g-of-dry-fruits`) | all nuts | 25 Jan | draft, waits for the owner |
+| 18 | How many almonds, cashews or walnuts are in 100 g? (`pieces-in-100-g-of-dry-fruits`) | all nuts | now | sources checked 31 December, live with the next deploy |
 | 19 | Walnuts in the shell or kernels: which costs less? (`walnuts-in-shell-or-kernels`) | walnuts | February | draft, waits for the owner |
 
-**In which order to publish.** One or two a week, each before people look for it: 18 and 8 first (they are about what the shop sells and every other article links to them), then 17, 11, 2, 9, 12, 13. Articles 2, 3 and 4 name dates, cherries and apricots that the live shop did not sell on 30 December: put those on sale first or change the sentence "we sell".
+**In which order to publish.** One or two a week, each before people look for it: after 18 and 8 come 17, 11, 2, 9, 12, 13. A link to a draft is shown as plain text, so read each article for sentences that need the other one. When 3 and 19 go online, link to them from 18. Articles 2, 3 and 4 name dates, cherries and apricots that the live shop did not sell on 30 December: put those on sale first or change the sentence "we sell".
 
 Not planned: anjeer and saffron, because the shop does not sell them.
 

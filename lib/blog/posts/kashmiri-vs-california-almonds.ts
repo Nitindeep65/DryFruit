@@ -6,7 +6,7 @@ export const post: BlogPost = {
   description:
     "Size, shape, taste and price compared. What Mamra, Gurbandi and Kagzi mean, why the country of origin matters, and when California is the better buy.",
   published: "2026-06-08",
-  updated: "2026-12-30",
+  updated: "2026-12-31",
   topic: "Buying guides",
   picture: { src: "/products/almonds.jpg", alt: "Drawing of a bowl filled with brown almonds in their skins" },
   answer:
@@ -52,7 +52,7 @@ export const post: BlogPost = {
       head: ["Compared", "Kashmiri", "California"],
       rows: [
         ["Size", "Small: 0.62 g to 0.99 g a kernel in a study of 23 local types, 0.83 g on average", "Mostly larger: about 1.2 g at 23 to 25 per ounce, one of the common trade sizes. Smaller ones exist"],
-        ["Pieces in 100 g", "About 120 at 0.83 g", "About 85 at 1.2 g"],
+        ["Pieces in 100 g", "About 120 at 0.83 g", "About 83 at 1.2 g"],
         ["Shape", "Uneven. Mamra is curved, too", "Even, because kernels are sorted by size"],
         ["Taste", "Rich and nutty", "Mild"],
         ["Market price for 1 kg", "₹2,672 for Mamra, but from Afghanistan", "₹1,158"],
@@ -61,7 +61,7 @@ export const post: BlogPost = {
     },
     {
       type: "p",
-      text: "The price gap is not new. In the Delhi list of 2003, Mamra cost about twice as much as California almonds. The present price of ours is on [the product page](/product/kashmiri-mamra-almonds). Compare it per 100 g, not per pack.",
+      text: "The price gap is not new. In the Delhi list of 2003, Mamra cost about twice as much as California almonds. The present price of ours is on [the product page](/product/kashmiri-mamra-almonds). Compare it per 100 g, not per pack. How many pieces that is, also for walnuts and cashews, is in [this table](/blog/pieces-in-100-g-of-dry-fruits).",
     },
     {
       type: "p",

@@ -257,6 +257,9 @@ async function fileUpdate(slug: string, body: Record<string, unknown>) {
     );
     file.nextVariantId = variantStart + existing.variants.length;
   }
+  if (typeof body.allPacksInStock === "boolean") {
+    for (const variant of existing.variants) variant.inStock = body.allPacksInStock;
+  }
 
   existing.updatedAt = now();
   file.products[idx] = existing;
@@ -374,6 +377,7 @@ export async function createProduct(body: Record<string, unknown>) {
   return { product, source: "file" as const };
 }
 
+/** Changes only what `body` names. `variants` replaces all packs, `allPacksInStock` leaves their prices alone. */
 export async function updateProduct(slug: string, body: Record<string, unknown>) {
   if (isDatabaseConfigured && db) {
     const existing = await db.query.products.findFirst({ where: eq(products.slug, slug) });
@@ -411,6 +415,9 @@ export async function updateProduct(slug: string, body: Record<string, unknown>)
       // Together or not at all, so a failed save cannot leave the product without pack sizes.
       if (rows.length) await db.batch([removeOld, db.insert(productVariants).values(rows)]);
       else await removeOld;
+    }
+    if (typeof body.allPacksInStock === "boolean") {
+      await db.update(productVariants).set({ inStock: body.allPacksInStock }).where(eq(productVariants.productId, existing.id));
     }
 
     const complete = await db.query.products.findFirst({
