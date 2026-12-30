@@ -23,7 +23,7 @@ export default async function SitemapPage() {
     {
       title: "Shop",
       groups: [
-        { title: "Start here", links: [{ href: "/", label: "Home" }, { href: "/shop", label: "All products" }, { href: "/gifting", label: "Gifts and gift boxes" }] },
+        { title: "Start here", links: [{ href: "/", label: "Home" }, { href: "/shop", label: "All products" }, { href: "/gifting", label: "Gifts and gift boxes" }, { href: "/dry-fruit-calculator", label: "Dry fruit calculator: how much for your guests" }] },
         ...SHOP_GROUPS.map((group) => ({ title: group.label, links: [{ href: group.page, label: `All ${group.label.toLowerCase()}, compared` }, ...inGroup(group.category)] })).filter(({ links }) => links.length > 1),
         ...(rest.length > 0 ? [{ title: "Gift boxes and more", links: rest }] : []),
       ],

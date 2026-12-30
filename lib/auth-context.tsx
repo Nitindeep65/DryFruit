@@ -8,21 +8,74 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import {
-  type User,
-  onAuthStateChanged,
-  signOut,
-  GoogleAuthProvider,
-  signInWithPopup,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  updateProfile,
-  updateEmail,
-  type ConfirmationResult,
-} from "firebase/auth";
-import { FirebaseError } from "firebase/app";
-import { auth } from "@/lib/firebase";
+import { usePathname } from "next/navigation";
+import type { ConfirmationResult, RecaptchaVerifier, User } from "firebase/auth";
+import { hasFirebase } from "@/lib/firebase-ready";
 import { forgetOtherAddresses } from "@/lib/saved-address";
+import { whenQuiet } from "@/lib/when-quiet";
+
+// ─── Google's sign-in code, loaded when it is needed ──────────────────────────
+
+type Firebase = typeof import("@/lib/firebase");
+let firebase: Firebase | null = null;
+let arriving: Promise<Firebase> | null = null;
+
+const loadFirebase = () =>
+  (arriving ??= import("@/lib/firebase").then(
+    (loaded) => (firebase = loaded),
+    (error) => {
+      arriving = null; // the next try loads it again
+      throw error;
+    }
+  ));
+
+/** These pages wait until it is known who is signed in. */
+const MUST_KNOW = /^\/(account|checkout)(\/|$)/;
+
+/** "yes" while someone is signed in here, so that the next page looks at once. It says nothing about who, and without it the page still looks, only later. */
+const SIGNED_IN = "valleynuts-signed-in";
+const wasSignedIn = {
+  get() {
+    try { return localStorage.getItem(SIGNED_IN) === "yes"; } catch { return false; }
+  },
+  set(yes: boolean) {
+    try {
+      if (yes) localStorage.setItem(SIGNED_IN, "yes");
+      else localStorage.removeItem(SIGNED_IN);
+    } catch {} // storage switched off
+  },
+};
+
+/**
+ * True when Firebase keeps nobody in this browser. It asks the places where Firebase keeps a session, because
+ * loading Firebase only to hear "nobody" is what most visits would do. In doubt it says false.
+ */
+async function surelySignedOut() {
+  const isSession = (key: IDBValidKey) => String(key).startsWith("firebase:authUser");
+  try {
+    if (Object.keys(localStorage).some(isSession)) return false;
+    if (!(await indexedDB.databases()).some(({ name }) => name === "firebaseLocalStorageDb")) return true;
+    const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+      const opening = indexedDB.open("firebaseLocalStorageDb");
+      opening.onerror = opening.onblocked = reject;
+      opening.onsuccess = () => {
+        const database = opening.result;
+        try {
+          const asking = database.transaction("firebaseLocalStorage").objectStore("firebaseLocalStorage").getAllKeys();
+          asking.onsuccess = () => resolve(asking.result);
+          asking.onerror = reject;
+        } catch (error) {
+          reject(error);
+        } finally {
+          database.close(); // waits for the answer
+        }
+      };
+    });
+    return !keys.some(isSession);
+  } catch {
+    return false; // an old browser, or storage switched off
+  }
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -69,30 +122,74 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser]                         = useState<User | null>(null);
-  const [loading, setLoading]                   = useState(Boolean(auth));
+  const [loading, setLoading]                   = useState(hasFirebase);
+  const [ready, setReady]                       = useState(false);
   const [isAuthOpen, setIsAuthOpen]             = useState(false);
   const [authStep, setAuthStep]                 = useState<AuthStep>("method");
   const [authError, setAuthError]               = useState("");
   const [confirmation, setConfirmation]         = useState<ConfirmationResult | null>(null);
   const [recaptchaVerifier, setRecaptchaVerifier] = useState<RecaptchaVerifier | null>(null);
 
+  const mustKnow = MUST_KNOW.test(usePathname());
+
+  /** Loads the sign-in code, once. From then on the page follows who is signed in. */
+  const start = useCallback(async () => {
+    const loaded = await loadFirebase();
+    setReady(true);
+    return loaded;
+  }, []);
+
+  useEffect(() => {
+    if (!hasFirebase || !mustKnow) return;
+    // If it cannot be loaded, the page offers to sign in.
+    loadFirebase().then(() => setReady(true), () => setLoading(false));
+  }, [mustKnow]);
+
+  // Elsewhere only the menu shows it, so the page itself comes first.
+  useEffect(() => {
+    if (!hasFirebase) return;
+    const look = () => void start().catch(() => {});
+    const before = wasSignedIn.get();
+    if (before) look();
+    // On every visit, because a session can also begin or end where we do not see it.
+    const callOff = before ? undefined : whenQuiet(async () => {
+      if (await surelySignedOut()) forgetOtherAddresses();
+      else look();
+    });
+    // Signing in in another tab signs in here too.
+    const onStorage = ({ key, newValue }: StorageEvent) => { if (key === SIGNED_IN && newValue === "yes") look(); };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      callOff?.();
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [start]);
+
   // Track Firebase auth state
   useEffect(() => {
-    if (!auth) return; // Firebase is not configured, so nobody can be signed in
-
-    const unsub = onAuthStateChanged(auth, (u) => {
+    if (!ready || !firebase) return;
+    const { auth, onAuthStateChanged } = firebase;
+    return onAuthStateChanged(auth, (u) => {
       forgetOtherAddresses(u?.uid); // Firebase can also end a session by itself, without logout()
+      wasSignedIn.set(u !== null);
       setUser(u);
       setLoading(false);
     });
-    return unsub;
-  }, []);
+  }, [ready]);
 
   const openAuth = useCallback(() => {
+    // Now, so that the window of Google opens at once when its button is pressed. Browsers block a late one.
+    if (hasFirebase) {
+      start().then(async ({ auth }) => {
+        // Pressed before it was known that someone is signed in: then there is nothing to ask.
+        await auth.authStateReady();
+        if (auth.currentUser) setIsAuthOpen(false);
+      }).catch(() => {});
+    }
     setAuthStep("method");
     setAuthError("");
     setIsAuthOpen(true);
-  }, []);
+  }, [start]);
 
   const closeAuth = useCallback(() => {
     setIsAuthOpen(false);
@@ -109,7 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // ── Google sign-in ──────────────────────────────────────────────────────────
   const signInWithGoogle = useCallback(async () => {
-    if (!auth) {
+    if (!hasFirebase) {
       setAuthError("Authentication is not configured");
       return;
     }
@@ -117,6 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthError("");
     setAuthStep("loading");
     try {
+      const { auth, GoogleAuthProvider, signInWithPopup } = firebase ?? (await start());
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       await signInWithPopup(auth, provider);
@@ -126,11 +224,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthError(friendlyError(err));
       setAuthStep("method");
     }
-  }, [closeAuth]);
+  }, [closeAuth, start]);
 
   // ── Phone OTP ───────────────────────────────────────────────────────────────
   const sendOtp = useCallback(async (phone: string) => {
-    if (!auth) {
+    if (!hasFirebase) {
       setAuthError("Authentication is not configured");
       return;
     }
@@ -138,6 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthError("");
     setAuthStep("loading");
     try {
+      const { auth, RecaptchaVerifier, signInWithPhoneNumber } = firebase ?? (await start());
       // Create / reuse invisible reCAPTCHA
       let verifier = recaptchaVerifier;
       if (!verifier) {
@@ -163,7 +262,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRecaptchaVerifier(null);
       }
     }
-  }, [recaptchaVerifier]);
+  }, [recaptchaVerifier, start]);
 
   const verifyOtp = useCallback(async (otp: string) => {
     if (!confirmation) return;
@@ -180,29 +279,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [confirmation, closeAuth]);
 
   const logout = useCallback(async () => {
-    if (!auth) return;
+    if (!firebase) return; // nobody can be signed in before it is there
+    const { auth, signOut } = firebase;
     forgetOtherAddresses(); // people share computers. First, in case signing out fails or the tab is closed
     await signOut(auth);
   }, []);
 
   const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
-    const token = await auth?.currentUser?.getIdToken();
+    const token = await firebase?.auth.currentUser?.getIdToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, []);
 
   const updateUserProfile = useCallback(async ({
     firstName, lastName, email,
   }: { firstName: string; lastName: string; email: string }) => {
-    const current = auth?.currentUser;
-    if (!current) return;
-    await updateProfile(current, {
+    const current = firebase?.auth.currentUser;
+    if (!firebase || !current) return;
+    await firebase.updateProfile(current, {
       displayName: `${firstName} ${lastName}`.trim(),
     });
     if (email) {
-      try { await updateEmail(current, email); } catch {}
+      try { await firebase.updateEmail(current, email); } catch {}
     }
     // Someone else may have signed in while this was saving.
-    if (auth?.currentUser === current) setUser({ ...current });
+    if (firebase.auth.currentUser === current) setUser({ ...current });
   }, []);
 
   return (
@@ -224,7 +324,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function friendlyError(error: unknown): string {
-  const code = error instanceof FirebaseError ? error.code : "";
+  // Without Firebase it was its code that could not be loaded.
+  const code = !firebase ? "auth/network-request-failed" : error instanceof firebase.FirebaseError ? error.code : "";
   const map: Record<string, string> = {
     "auth/popup-closed-by-user":       "Sign-in popup was closed. Please try again.",
     "auth/popup-blocked":              "Popup was blocked by your browser. Please allow popups.",

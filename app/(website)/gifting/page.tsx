@@ -31,6 +31,7 @@ const waysToGive = (giftWrapFee: number) => [
   {
     title: "Wedding favours",
     text: "The same box for every guest. Tell us the number of guests, the day, and what you would like them to find inside.",
+    link: { href: "/dry-fruit-calculator", label: "Work out the amount" },
   },
   {
     title: "For the office",

@@ -13,6 +13,7 @@ const about = [
   { label: "Our story", href: "/why-us" },
   { label: "Blog", href: "/blog" },
   { label: "Nutrition guide", href: "/nutrition" },
+  { label: "Dry fruit calculator", href: "/dry-fruit-calculator" },
   { label: "Site map", href: "/sitemap" },
 ];
 const ruleLinks = [

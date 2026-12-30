@@ -208,6 +208,8 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   check("the comparison names no sold-out pack as the cheapest", /₹50 \(sold out\)/.test(compared) && !/₹10 in the/.test(compared) && /₹300 in the/.test(compared));
   check("an unknown group has no page", (await call("/shop/no-such-group")).status === 404);
   check("the site map lists products, groups and articles", [`/product/${partner}`, "/shop/nuts", "/blog/what-gi-tag-means-for-walnuts", "/track"].every((url) => siteMap.includes(`href="${url}"`)));
+  const calculator = await textOf("/dry-fruit-calculator?people=50&for=wedding");
+  check("the calculator has its amounts in the page and is in both site maps", ["2.2 kg", "11 kg", "How much dry fruit do you need?"].every((words) => calculator.includes(words)) && siteMap.includes('href="/dry-fruit-calculator"') && sitemapXml.includes("/dry-fruit-calculator<") && /<link rel="canonical" href="[^"?]+\/dry-fruit-calculator"/.test(calculator));
   // The menu, the footer and the site map are all on this page.
   const onSale = new Set((await call("/api/products")).json.products.map(({ category }) => category));
   const linked = [["nuts", "/shop/nuts"], ["dried-fruits", "/shop/dried-fruits"], ["mixes", "/shop/honey-and-more"]].map(([category, page]) => [onSale.has(category), siteMap.includes(`href="${page}"`), siteMap.includes(`href="/shop?category=${category}"`)]);

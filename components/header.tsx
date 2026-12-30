@@ -28,6 +28,7 @@ const moreLinks = [
 
 const helpLinks = [
   { href: "/track", label: "Track an order" },
+  { href: "/dry-fruit-calculator", label: "How much do you need?" },
   { href: "/nutrition", label: "Nutrition guide" },
   { href: "/support", label: "Help and contact" },
 ];
@@ -83,7 +84,7 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
 
       <header className="sticky top-0 z-40 border-b border-border bg-background print:hidden">
         <Container className="flex h-16 items-center gap-2 lg:h-[4.5rem]">
-          <Link href="/" aria-label="ValleyNuts home" className="shrink-0 rounded-lg"><Logo /></Link>
+          <Link href="/" prefetch={pathname === "/" ? false : null} aria-label="ValleyNuts home" className="shrink-0 rounded-lg"><Logo /></Link>
 
           <nav aria-label="Shop" className="ml-5 hidden min-w-0 flex-1 items-center xl:ml-10 lg:flex">
             <ShopMenu groups={groups} className={navLink} />
@@ -217,7 +218,7 @@ export function PhoneBar() {
   const at = (href: string) => (pathname === href ? "page" as const : undefined);
   return (
     <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden [@media(max-height:30rem)]:hidden">
-      <Link href="/" className={style} aria-current={at("/")}><HomeIcon /> Home</Link>
+      <Link href="/" prefetch={pathname === "/" ? false : null} className={style} aria-current={at("/")}><HomeIcon /> Home</Link>
       <Link href="/shop" className={style} aria-current={at("/shop")}><Search className="size-5" /> Shop</Link>
       <Link href="/gifting" className={style} aria-current={at("/gifting")}><Gift className="size-5" /> Gifts</Link>
       <button type="button" data-count="cart" className={style} onClick={() => setIsOpen(true)}>

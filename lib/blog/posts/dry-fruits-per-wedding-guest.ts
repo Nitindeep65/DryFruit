@@ -48,7 +48,7 @@ export const post: BlogPost = {
     },
     {
       type: "p",
-      text: "Do the sum for each function on its own. If 80 people come to the mehndi and 300 to the reception, work out two amounts for the bowls and add them. To test the portion, weigh 20 g on a kitchen scale and put it in your palm.",
+      text: "Do the sum for each function on its own. If 80 people come to the mehndi and 300 to the reception, work out two amounts for the bowls and add them. For any other number of guests, the [dry fruit calculator](/dry-fruit-calculator) does the sum. To test the portion, weigh 20 g on a kitchen scale and put it in your palm.",
     },
     { type: "h2", text: "A mix that is easy to eat" },
     {

@@ -14,7 +14,7 @@ const LOOK: Record<string, string> = { nuts: "object-[50%_55%]", "dried-fruits":
 /** Big picture first, then the others beside it. Only groups that hold something, so nobody opens an empty shelf. */
 export function Groups({ products }: { products: Product[] }) {
   const tiles = [
-    ...groupsWith(products).map(({ category, label, picture }) => ({ label, picture, look: LOOK[category], href: `/shop?category=${category}`, note: namesOfKinds(products.filter((product) => product.category === category)) })),
+    ...groupsWith(products).map(({ category, label, picture, page }) => ({ label, picture, look: LOOK[category], href: page, note: namesOfKinds(products.filter((product) => product.category === category)) })),
     { label: "Gifts", note: "Boxes for family and work", href: "/gifting", picture: "/products/gift-box.jpg", look: "object-[50%_55%]" },
   ];
   /** The last two share a row when there are four, otherwise each has its own. */

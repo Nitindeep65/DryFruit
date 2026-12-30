@@ -38,7 +38,7 @@ const DEVICES = [
 ];
 
 const PATHS = [
-  "/", "/shop", "/gifting", "/nutrition", "/why-us", "/track", "/support",
+  "/", "/shop", "/gifting", "/nutrition", "/dry-fruit-calculator", "/why-us", "/track", "/support",
   "/terms", "/reviews", "/blog", "/blog/kashmiri-vs-california-almonds", "/checkout",
 ];
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { foodsForBowls } from "@/lib/bowl-foods";
 import type { Product } from "@/lib/data";
 import type { Festival } from "@/lib/festivals";
 import { findKind } from "@/lib/same-product";
@@ -10,7 +11,8 @@ import { FestivalHero } from "@/components/festival/festival-hero";
 import { PersonalizedRecommendations } from "@/components/personalized-recommendations";
 import { ProductCard } from "@/components/product-card";
 import { JsonLd } from "@/components/site/json-ld";
-import { Container, Section, SectionHeading } from "@/components/site/section";
+import { HowMuch } from "@/components/how-much";
+import { bigTitle, Container, Section, SectionHeading, TextLink } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { BoxBuilder } from "./box-builder";
 import { Evening } from "./evening";
@@ -71,6 +73,7 @@ export function HomePage({ products, festival, rules }: { products: Product[]; f
 
       <Moments products={products} big />
       <Handful products={products} />
+      <HowMuchPart products={products} />
       <BoxBuilder products={products} />
       <Journey products={products} sheets={<><FarSheet className={journey.sheet} /><MiddleSheet className={journey.sheet} /><NearSheet className={journey.sheet} /></>} />
 
@@ -79,6 +82,27 @@ export function HomePage({ products, festival, rules }: { products: Product[]; f
       <Questions products={products} />
       <Evening scene={festival?.scene?.name === "evening" ? "table" : "evening"} />
     </>
+  );
+}
+
+/** On the same table as the handfuls above it, with a line between them. */
+function HowMuchPart({ products }: { products: Product[] }) {
+  if (foodsForBowls(products).length === 0) return null;
+  return (
+    <section aria-labelledby="how-much" className="bg-[#351F12] pb-12 text-cream sm:pb-16 lg:pb-24">
+      <Container>
+        <div className="border-t border-cream/20 pt-12 sm:pt-16 lg:pt-20">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-2 sm:mb-8 lg:mb-10">
+            <div className="max-w-2xl">
+              <h2 id="how-much" className={bigTitle}>How much do you need?</h2>
+              <p className="mt-3 text-base leading-relaxed text-cream/85 sm:text-lg">Say how many you are. We work out the amount and the packs that cost least.</p>
+            </div>
+            <TextLink href="/dry-fruit-calculator" className="text-gold">Amounts for weddings and gifts</TextLink>
+          </div>
+          <HowMuch products={products} />
+        </div>
+      </Container>
+    </section>
   );
 }
 

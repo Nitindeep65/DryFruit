@@ -6,7 +6,7 @@ export const post: BlogPost = {
   description:
     "Kahwa for four in 15 minutes: green tea, saffron, cardamom, cinnamon and sliced almonds. Exact amounts, the one mistake that makes it bitter, and swaps.",
   published: "2026-12-30",
-  updated: "2026-12-30",
+  updated: "2026-12-31",
   topic: "Storing and cooking",
   picture: { src: "/moments/kahwa.jpg", alt: "Drawing of a glass of golden kahwa with almonds, beside a copper samovar, cinnamon and green cardamom" },
   answer:
@@ -54,7 +54,7 @@ export const post: BlogPost = {
     { type: "h2", text: "Kahwa for guests" },
     { type: "p", text: "For 20 small cups take 3 litres of water, 5 level teaspoons of tea, 20 cardamom pods, 5 sticks of cinnamon and about 40 almonds. Simmer the spices an hour ahead, and add the tea just before you serve. A thermos keeps it hot, but only after straining." },
     { type: "p", text: "We sell the [almonds](/product/kashmiri-mamra-almonds) but neither the tea nor saffron. Real saffron is costly, so buy one gram from a seller who names the grower and the grade, rather than ten grams of something cheap." },
-    { type: "p", text: "Honey is not for children under one year. For a table with nuts for everyone, see [how much dry fruit to buy per guest](/blog/dry-fruits-per-wedding-guest)." },
+    { type: "p", text: "Honey is not for children under one year. For a table with nuts for everyone, see [how much dry fruit you need](/dry-fruit-calculator)." },
     { type: "products", slugs: ["kashmiri-mamra-almonds", "kashmiri-walnuts", "kashmiri-wild-mountain-honey"] },
   ],
   questions: [
