@@ -5,8 +5,8 @@ export const post: BlogPost = {
   title: "Mazafati, Kimia, Medjool or Ajwa: which dates for Ramadan?",
   description:
     "Mazafati for iftar every day, Medjool for stuffing, Ajwa or Medjool as a gift. Softness, size, storage and prices compared, with a table for the month.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+  published: "2027-01-05",
+  updated: "2027-01-05",
   topic: "Buying guides",
   picture: { src: "/products/dates.jpg", alt: "Drawing of a green bowl filled with shiny dark brown dates, a few more lying beside it" },
   answer:
@@ -14,7 +14,7 @@ export const post: BlogPost = {
   body: [
     {
       type: "p",
-      text: "Ramadan 2027 is expected to begin on 8 or 9 February, depending on the sighting of the moon. We sell only one of these dates, [Mazafati from Bam in Iran](/product/kashmiri-mazafati-dates), so read this knowing that. Where another khajur is the better buy, we say so.",
+      text: "Ramadan 2027 is expected to begin on 8 or 9 February, depending on the sighting of the moon. We sell only one of these dates, [Medjool from Rajasthan](/product/medjool-dates), and it is the dearest per kilo. So read this knowing that. Where another khajur is the better buy, we say so.",
     },
     { type: "h2", text: "Is Kimia the same as Mazafati?" },
     {
@@ -27,7 +27,7 @@ export const post: BlogPost = {
       caption: "Mazafati, Medjool and Ajwa compared. Trade prices are what most sellers on IndiaMART asked on 30 December 2026, often for boxes of 5 kg. Small packs in shops cost more.",
       head: ["Compared", "Mazafati (Kimia)", "Medjool", "Ajwa"],
       rows: [
-        ["Grows in", "Around Bam in Kerman, Iran", "First in Morocco, later also in the USA, Israel and other countries", "Madinah province, Saudi Arabia"],
+        ["Grows in", "Around Bam in Kerman, Iran", "First in Morocco, later also in the USA, Israel, India and other countries", "Madinah province, Saudi Arabia"],
         ["Feel", "Very soft and moist, thin skin", "Soft but firm, thick and meaty", "Drier and chewy"],
         ["Taste", "Sweet, like caramel", "Sweet, not concentrated", "Sweet, with a hint of caramel"],
         ["Look", "Dark brown to nearly black", "Dark brown, wrinkled, the largest of the three", "Black-brown, about 3 cm long"],
@@ -43,9 +43,9 @@ export const post: BlogPost = {
     {
       type: "list",
       items: [
-        "**Iftar at home every day: Mazafati.** It needs hardly any chewing, and at this price three a day for a month stays affordable.",
-        "**A gift: Medjool or Ajwa.** Medjool looks generous in a box because each date is large. Ajwa comes from Madinah, which can make it a personal gift. Ask the seller where it was grown before you pay an Ajwa price.",
-        "**A big gathering on a budget: a 5 kg trade box of Kimia.** Our packs end at 1 kg and cost more per kilo than such a box. Ask for the packing date and how it was stored. For the rest of the table, see [how much dry fruit per guest](/blog/dry-fruits-per-wedding-guest).",
+        "**Iftar at home every day: Mazafati.** It needs hardly any chewing, and at this price three a day for a month stays affordable. We do not sell it. A kirana shop or a dates wholesaler has it before Ramadan.",
+        "**A gift: Medjool or Ajwa.** Medjool looks generous in a box because each date is large. Ajwa comes from Madinah, which can make it a personal gift. Ask the seller where it was grown before you pay an Ajwa price. [Medjool can also be Indian](/blog/medjool-dates-grown-in-india).",
+        "**A big gathering on a budget: a 5 kg trade box of Kimia.** Our Medjool costs several times as much per kilo as such a box. Ask for the packing date and how it was stored. For bowls of nuts beside it, 20 g [for each guest](/blog/dry-fruits-per-wedding-guest) is enough.",
         "**Stuffing with nuts: Medjool.** It is about 5 cm long, so half a walnut or a whole almond fits well. Mazafati works too, but its skin tears easily. Slit it while it is cold from the fridge.",
       ],
     },
@@ -102,7 +102,7 @@ export const post: BlogPost = {
       title: "What the hadith says about dates at iftar",
       text: "In the collection of Abu Dawud (2356), Anas ibn Malik reports that the Messenger of Allah, peace be upon him, used to break his fast before praying with some fresh dates. If there were none, he had a few dry dates, and if there were none of those, some mouthfuls of water. This text does not name a variety. For questions about the practice, please ask your imam or a scholar.",
     },
-    { type: "products", slugs: ["kashmiri-mazafati-dates", "kashmiri-walnuts", "kashmiri-mamra-almonds"] },
+    { type: "products", slugs: ["medjool-dates", "kashmiri-walnuts", "kashmiri-mamra-almonds"] },
   ],
   questions: [
     {
@@ -115,23 +115,23 @@ export const post: BlogPost = {
     },
   ],
   sources: [
-    { title: "Date Palm Cultivation, chapter I: where Medjool comes from, its size, feel and taste", publisher: "FAO", url: "https://www.fao.org/4/y4360e/y4360e05.htm", read: "2026-12-30" },
-    { title: "Date Palm Cultivation, chapter IX: Medjool sizes, water in dates, storage temperatures, sugar crystals, spoilage", publisher: "FAO", url: "https://www.fao.org/4/y4360e/y4360e0d.htm", read: "2026-12-30" },
-    { title: "Paneer supplemented with date extracts, table 1: water and weight of Mazafati sold in Pakistan", publisher: "Asian-Australasian Journal of Animal Sciences, via PubMed Central", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6718899/", read: "2026-12-30" },
-    { title: "Trunk and root injections in Mazafati date palm: fruit weight at Bam, 2026", publisher: "Food Science & Nutrition, via PubMed Central", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13240586/", read: "2026-12-30" },
-    { title: "Prediction of date fruit quality during cold storage, table 1: water in Medjool and Ajwa, 2022", publisher: "Foods, via PubMed Central", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9180397/", read: "2026-12-30" },
-    { title: "Active packaging for Mazafati dates: 28 days in cold storage (summary)", publisher: "Food Chemistry, via Europe PMC", url: "https://europepmc.org/article/MED/43110628", read: "2026-12-30" },
-    { title: "Ajwa dates: grown in Al-Madinah province", publisher: "Saudipedia", url: "https://saudipedia.com/en/ajwa-dates", read: "2026-12-30" },
-    { title: "Ajwa dates: length, feel and taste", publisher: "Specialty Produce", url: "https://www.specialtyproduce.com/produce/Ajwa_Dates_15207.php", read: "2026-12-30" },
-    { title: "Mazafati date, \"also called Bam or Kimia date\": names, feel, fridge storage", publisher: "A seller's page on GlobalLinker", url: "https://www.globallinker.com/products/dates-8580716", read: "2026-12-30" },
-    { title: "Kimia and Mazafati dates, prices asked", publisher: "IndiaMART", url: "https://m.indiamart.com/impcat/kimia-dates.html", read: "2026-12-30" },
-    { title: "Medjool dates, prices asked", publisher: "IndiaMART", url: "https://m.indiamart.com/impcat/medjool-dates.html", read: "2026-12-30" },
-    { title: "Ajwa dates, prices asked", publisher: "IndiaMART", url: "https://m.indiamart.com/impcat/ajwa-dates.html", read: "2026-12-30" },
-    { title: "Food Safety and Standards (Labelling and Display) Regulations, 2020: country of origin on imported food", publisher: "FSSAI", url: "https://www.fssai.gov.in/docs/food-law/regulations/Comp_Labelling_Display_Version_IX_04_12_2026.pdf", read: "2026-12-30" },
-    { title: "When is Ramadan 2027? Expected on 8 February", publisher: "Gulf News", url: "https://gulfnews.com/uae/ramadan/when-is-ramadan-2027-the-expected-date-moon-sighting-and-eid-explained-1.500630523", read: "2026-12-30" },
-    { title: "Ramadan 2027 calendar for India: expected on 9 February", publisher: "Wego", url: "https://blog.wego.com/india-ramadan-timetable/", read: "2026-12-30" },
-    { title: "Sunan of Abu Dawood, 2356", publisher: "Alim.org", url: "https://www.alim.org/hadith/sunan-of-abu-dawood/14/2356/", read: "2026-12-30" },
+    { title: "Date Palm Cultivation, chapter I: where Medjool comes from, its size, feel and taste", publisher: "FAO", url: "https://www.fao.org/4/y4360e/y4360e05.htm", read: "2026-12-31" },
+    { title: "Date Palm Cultivation, chapter IX: Medjool sizes, water in dates, storage temperatures, sugar crystals, spoilage", publisher: "FAO", url: "https://www.fao.org/4/y4360e/y4360e0d.htm", read: "2026-12-31" },
+    { title: "Paneer supplemented with date extracts, table 1: water and weight of Mazafati sold in Pakistan", publisher: "Asian-Australasian Journal of Animal Sciences, via PubMed Central", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6718899/", read: "2026-12-31" },
+    { title: "Trunk and root injections in Mazafati date palm: fruit weight at Bam, 2026", publisher: "Food Science & Nutrition, via PubMed Central", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13240586/", read: "2026-12-31" },
+    { title: "Prediction of date fruit quality during cold storage, table 1: water in Medjool and Ajwa, 2022", publisher: "Foods, via PubMed Central", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9180397/", read: "2026-12-31" },
+    { title: "Active packaging for Mazafati dates: 28 days in cold storage (summary)", publisher: "Food Chemistry, via Europe PMC", url: "https://europepmc.org/article/MED/43110628", read: "2026-12-31" },
+    { title: "Ajwa dates: grown in Al-Madinah province", publisher: "Saudipedia", url: "https://saudipedia.com/en/ajwa-dates", read: "2026-12-31" },
+    { title: "Ajwa dates: length, feel and taste", publisher: "Specialty Produce", url: "https://www.specialtyproduce.com/produce/Ajwa_Dates_15207.php", read: "2026-12-31" },
+    { title: "Mazafati date, \"also called Bam or Kimia date\": names, feel, fridge storage", publisher: "A seller's page on GlobalLinker", url: "https://www.globallinker.com/products/dates-8580716", read: "2026-12-31" },
+    { title: "Kimia and Mazafati dates, prices asked", publisher: "IndiaMART", url: "https://m.indiamart.com/impcat/kimia-dates.html", read: "2026-12-31" },
+    { title: "Medjool dates, prices asked", publisher: "IndiaMART", url: "https://m.indiamart.com/impcat/medjool-dates.html", read: "2026-12-31" },
+    { title: "Ajwa dates, prices asked", publisher: "IndiaMART", url: "https://m.indiamart.com/impcat/ajwa-dates.html", read: "2026-12-31" },
+    { title: "Food Safety and Standards (Labelling and Display) Regulations, 2020: country of origin on imported food", publisher: "FSSAI", url: "https://www.fssai.gov.in/docs/food-law/regulations/Comp_Labelling_Display_Version_IX_04_12_2026.pdf", read: "2026-12-31" },
+    { title: "When is Ramadan 2027? Expected on 8 February", publisher: "Gulf News", url: "https://gulfnews.com/uae/ramadan/when-is-ramadan-2027-the-expected-date-moon-sighting-and-eid-explained-1.500630523", read: "2026-12-31" },
+    { title: "Ramadan 2027 calendar for India: expected on 9 February", publisher: "Wego", url: "https://blog.wego.com/india-ramadan-timetable/", read: "2026-12-31" },
+    { title: "Sunan of Abu Dawood, 2356", publisher: "Alim.org", url: "https://www.alim.org/hadith/sunan-of-abu-dawood/14/2356/", read: "2026-12-31" },
   ],
-  related: ["dry-fruits-per-wedding-guest", "how-to-detect-adulterated-dry-fruits", "why-ladakhi-apricots-are-brown"],
-  status: "draft",
+  related: ["medjool-dates-grown-in-india", "sheer-khurma-dry-fruits-for-eid", "how-to-detect-adulterated-dry-fruits"],
+  status: "published",
 };

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, userAgent } from "next/server";
 import { isAdmin } from "@/lib/admin-auth";
-import { posts } from "@/lib/blog";
+import { findPost } from "@/lib/blog";
 import { todayInIndia } from "@/lib/festivals";
 import { addCounts, type Count } from "@/lib/persistence/counters";
 import { listProducts } from "@/lib/persistence/products";
@@ -35,7 +35,7 @@ async function pageName(path: unknown) {
   if (Object.hasOwn(PAGES, path)) return path;
   const [, group, slug] = path.match(/^\/(product|blog)\/([a-z0-9-]{1,100})$/) ?? [];
   if (group === "product" && (await productSlugs()).has(slug)) return path;
-  if (group === "blog" && posts.some((post) => post.slug === slug)) return path;
+  if (group === "blog" && findPost(slug)) return path;
   return OTHER_PAGE;
 }
 

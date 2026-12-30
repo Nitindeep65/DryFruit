@@ -1,11 +1,11 @@
-import { posts } from "@/lib/blog";
+import { getPosts } from "@/lib/blog";
 import { cn } from "@/lib/utils";
 import { PostCard } from "@/components/blog/post-card";
 import { Section, SectionHeading } from "@/components/site/section";
 
 /** The newest article large, the next three beside it. */
 export function BlogTeaser() {
-  const [first, ...others] = posts.slice(0, 4);
+  const [first, ...others] = getPosts().slice(0, 4);
   if (!first) return null;
   return (
     <Section>

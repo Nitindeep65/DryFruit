@@ -21,7 +21,8 @@ import { CHECKED_TEXTS } from "./checked-texts";
 import { Hint, Part, TextField, fieldStyle } from "./form-parts";
 import { PackFields } from "./pack-fields";
 import { PictureFields } from "./picture-fields";
-import { CATEGORIES, draftOf, findErrors, inNumbers, newSku, packsToSave, type Draft, type PackDraft } from "./product";
+import { CATEGORIES, draftOf, emptyPack, findErrors, inNumbers, newSku, packsToSave, type Draft, type PackDraft } from "./product";
+import { READY_TEXTS } from "./ready-texts";
 
 /** `meant` has the unusual prices that the owner has confirmed, by stock code. */
 type Props = { product: DBProduct | "new" | null; meant: Record<string, number>; onClose: () => void; onSaved: () => Promise<void> };
@@ -85,6 +86,15 @@ function Form({ product, meant, confirm, onChange, onCancel, onDone, onStale }: 
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const set = (part: Partial<Draft>) => { setDraft((now) => ({ ...now, ...part })); onChange(); };
+
+  /** Which ready text a new product began with. */
+  const [ready, setReady] = useState("");
+  const begin = (chosen: string) => {
+    const { sizes, ...texts } = READY_TEXTS.find(({ name }) => name === chosen)!;
+    setReady(chosen);
+    const pricesWritten = draft.packs.some(({ price, before }) => price || before);
+    set({ ...texts, packs: pricesWritten ? draft.packs : sizes.map(emptyPack) });
+  };
 
   /** After the first try to save, an error stays until its field is right. */
   const errors = showErrors ? findErrors(draft) : {};
@@ -173,6 +183,15 @@ function Form({ product, meant, confirm, onChange, onCancel, onDone, onStale }: 
           <DialogTitle className="pr-8 font-heading text-2xl font-normal text-walnut">{product ? product.name : "Add a product"}</DialogTitle>
           {product && <a href={`/product/${product.slug}`} target="_blank" className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-terracotta underline-offset-4 hover:underline">See it in the shop <ExternalLink className="size-4" /></a>}
         </DialogHeader>
+
+        {!product && (
+          <Part title="Begin with a ready text" text="Fills in the name, the group, the texts and two pack sizes. You add the prices, the place where it grows and a photo.">
+            <SelectField
+              id="product-ready" title="Ready texts" aria-label="Begin with a ready text" placeholder="Choose a food" options={READY_TEXTS.map(({ name }) => ({ value: name, label: name }))}
+              value={ready} onValueChange={begin}
+            />
+          </Part>
+        )}
 
         <Part title="Packs and prices" text="Prices include all taxes.">
           <PackFields name={draft.name} packs={draft.packs} errors={errors} isMeant={isMeant} onMeant={({ key, price }) => { setConfirmed((now) => ({ ...now, [key]: Number(price) })); onChange(); }} onChange={(packs) => set({ packs })} />

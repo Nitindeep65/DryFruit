@@ -5,8 +5,8 @@ export const post: BlogPost = {
   title: "Walnuts in the shell or kernels: which costs less?",
   description:
     "More than half of a walnut is often shell. One simple sum shows if akhrot in the shell or giri is cheaper, with a table and a test with ten nuts at home.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+  published: "2027-02-05",
+  updated: "2027-02-05",
   topic: "Buying guides",
   picture: { src: "/products/walnuts.jpg", alt: "Drawing of a bowl filled with light brown walnut kernels" },
   answer:
@@ -63,7 +63,7 @@ export const post: BlogPost = {
         ["Keeping in a cupboard", "In the shell. Kernels take on damp and smells more easily"],
       ],
     },
-    { type: "p", text: "In the fridge the shell makes no difference: both keep for about a year. More in [how to store dry fruits in summer](/blog/store-dry-fruits-in-summer). And if you wonder why Kashmiri walnuts look less even than imported ones, read [how they compare with Chile and California](/blog/kashmiri-chile-california-walnuts)." },
+    { type: "p", text: "In the fridge the shell makes no difference: with or without it, walnuts keep for about [a year in the cold](/blog/store-dry-fruits-in-summer). And do not judge by the look: many Kashmiri trees grew from seed, so their nuts are less even than [those from Chile and California](/blog/kashmiri-chile-california-walnuts)." },
     { type: "products", slugs: ["kashmiri-walnuts", "kashmiri-mamra-almonds"] },
   ],
   questions: [
@@ -71,11 +71,11 @@ export const post: BlogPost = {
     { question: "How many walnuts make 100 g of kernels?", answer: "About 25. The US food database counts seven nuts for 28 g." },
   ],
   sources: [
-    { title: "Walnut supply tables: factor from in-shell to shelled weight, 0.43 to 0.44 from 2010/11 to 2018/19", publisher: "US Department of Agriculture", url: "https://www.ams.usda.gov/sites/default/files/media/Exhibit8USDAdonhinmanwalnuttables1-6.pdf", read: "2026-12-30" },
-    { title: "Exploiting genetic diversity of walnut from Jammu region of India for export related traits: 790 trees, kernel 18.54% to 61.40% (summary)", publisher: "FAO AGRIS", url: "https://agris.fao.org/search/en/records/647480ae2d3f560f80b16de6", read: "2026-12-30" },
-    { title: "Nuts, walnuts, english: 7 nuts in the shell give 28 g", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/170187/nutrients", read: "2026-12-30" },
-    { title: "Nuts: Safe Methods for Home Gardeners to Harvest, Store, and Enjoy: storage with and without shell", publisher: "University of California", url: "https://ucfoodsafety.ucdavis.edu/files/48870.pdf", read: "2026-12-30" },
+    { title: "Walnut supply tables: factor from in-shell to shelled weight, 0.43 to 0.44 from 2010/11 to 2018/19", publisher: "US Department of Agriculture", url: "https://www.ams.usda.gov/sites/default/files/media/Exhibit8USDAdonhinmanwalnuttables1-6.pdf", read: "2026-12-31" },
+    { title: "Exploiting genetic diversity of walnut from Jammu region of India for export related traits: 790 trees, kernel 18.54% to 61.40% (summary)", publisher: "FAO AGRIS", url: "https://agris.fao.org/search/en/records/647480ae2d3f560f80b16de6", read: "2026-12-31" },
+    { title: "Nuts, walnuts, english: 7 nuts in the shell give 28 g", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/170187/nutrients", read: "2026-12-31" },
+    { title: "Nuts: Safe Methods for Home Gardeners to Harvest, Store, and Enjoy: storage with and without shell", publisher: "University of California", url: "https://ucfoodsafety.ucdavis.edu/files/48870.pdf", read: "2026-12-31" },
   ],
   related: ["kashmiri-chile-california-walnuts", "how-to-detect-adulterated-dry-fruits", "pieces-in-100-g-of-dry-fruits"],
-  status: "draft",
+  status: "published",
 };

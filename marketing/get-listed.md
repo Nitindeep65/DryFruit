@@ -8,11 +8,13 @@ The site does its part by itself now. These steps need your accounts, so only yo
 - [ ] **Read the live product texts.** Keep a claim about tests, certificates, origin or ingredients only where you have the paper for that product. Google reads these texts, and Merchant Center can close an account for claims that are not true.
 - [ ] **Real photos of the real packs.** Google Shopping refuses pictures that do not show the product.
 
-## 1. Google Search Console (20 minutes)
+## 1. Google Search Console (15 minutes)
+
+The same steps are in the admin under Settings → "Be found on Google".
 
 1. Open search.google.com/search-console and add the property `https://www.valleynuts.shop` as "URL prefix".
-2. Choose "HTML tag". Copy only the code inside `content="…"`.
-3. At Vercel → Settings → Environment Variables add `GOOGLE_SITE_VERIFICATION` with that code, deploy, press "Verify".
+2. Choose "HTML tag" and press "Copy".
+3. Paste the line in the admin under Settings → "Be found on Google", save it, go back to Google and press "Verify". The code stays in the shop, because Google looks for it again.
 4. Sitemaps → add `sitemap.xml`. Then add `feeds/blog.xml`.
 5. URL inspection → paste each of these and press "Request indexing": the home page, `/shop`, `/shop/nuts`, `/shop/dried-fruits`, and each product.
 

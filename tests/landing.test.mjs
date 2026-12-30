@@ -48,7 +48,8 @@ test("other dates will do for a picture, but not where an amount is told", () =>
   assert.equal(findSameProduct(live, "kashmiri-mazafati-dates"), undefined);
   assert.equal(findSameProduct(live, "kashmiri-mamra-almonds")?.slug, "kashmiri-almonds");
   assert.ok(!isSameKind("kashmiri-walnuts", "kashmiri-almonds"));
-  assert.ok(!isSameKind("figs", "raisins"), "two unknown foods are not the same");
+  assert.ok(!isSameKind("chilgoza", "chironji"), "two unknown foods are not the same");
+  assert.equal(namesOfKinds([product("raisins-kishmish"), product("dried-figs-anjeer")]), "Raisins, figs");
   assert.equal(namesOfKinds([...live, product("mazafati-dates")]), "Cashews, dates, almonds, walnuts");
 });
 

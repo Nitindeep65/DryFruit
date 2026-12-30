@@ -5,8 +5,8 @@ export const post: BlogPost = {
   title: "Gujiya for Holi: khoya and dry fruits for 25, 50 or 100",
   description:
     "How much maida, khoya, almonds and cashews you need for 25, 50 or 100 gujiya, how fine to chop the nuts, and how many days gujiya keep. For Holi 2027.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+  published: "2027-02-12",
+  updated: "2027-02-12",
   topic: "Festivals",
   picture: { src: "/moments/mithai.jpg", alt: "Drawing of white sweets topped with almonds on a golden plate, a bowl of cashews behind it" },
   answer:
@@ -29,7 +29,7 @@ export const post: BlogPost = {
       ],
     },
     { type: "p", text: "The second recipe makes 12 larger gujiya from 245 g of flour and 200 to 220 g of khoya, with 10 almonds, 10 cashews and 10 pistachios. That is about a third more flour and two fifths more khoya for each piece. So decide on the size first: make one, look at it, then portion the rest." },
-    { type: "p", text: "The nuts weigh little. For 100 gujiya you need about 60 g of almonds and 75 to 100 g of cashews, so [the smallest pack of each](/shop/nuts) is enough, with some left for the thandai." },
+    { type: "p", text: "The nuts weigh little. For 100 gujiya you need about 60 g of almonds and 75 to 100 g of cashews, so [the smallest pack of each](/shop/nuts) is more than enough. What is left goes into the thandai." },
     { type: "h2", text: "Chopping and roasting the nuts" },
     {
       type: "list",
@@ -52,10 +52,10 @@ export const post: BlogPost = {
     { question: "Why do my gujiya open in the oil?", answer: "Usually there is too much filling, air inside, or a dry edge. Fill them half full, wet the edge, press it twice, and fry on a low to medium flame." },
   ],
   sources: [
-    { title: "Gujiya Recipe, makes 16 to 17: amounts in grams, storage", publisher: "Swasthi's Recipes", url: "https://www.indianhealthyrecipes.com/gujiya/", read: "2026-12-30" },
+    { title: "Gujiya Recipe, makes 16 to 17: amounts in grams, storage", publisher: "Swasthi's Recipes", url: "https://www.indianhealthyrecipes.com/gujiya/", read: "2026-12-31" },
     { title: "Gujiya Recipe (Fried & Baked), makes 12: amounts in grams, baking", publisher: "Dassana's Veg Recipes", url: "https://www.vegrecipesofindia.com/gujiya-recipe-fried-baked-gujiya/", read: "2026-12-30" },
-    { title: "List of gazetted holidays 2027: Holi on 23 March", publisher: "Department of Personnel and Training, copy at Staffnews", url: "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html", read: "2026-12-30" },
+    { title: "List of gazetted holidays 2027: Holi on 23 March", publisher: "Department of Personnel and Training, copy at Staffnews", url: "https://www.staffnews.in/2026/07/list-of-holidays-for-the-year-2027-gazetted.html", read: "2026-12-31" },
   ],
   related: ["cashew-sizes-w180-w240-w320", "sheer-khurma-dry-fruits-for-eid", "store-dry-fruits-in-summer"],
-  status: "draft",
+  status: "published",
 };

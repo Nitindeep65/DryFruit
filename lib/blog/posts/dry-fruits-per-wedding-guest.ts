@@ -5,8 +5,8 @@ export const post: BlogPost = {
   title: "How much dry fruit do you need per wedding guest?",
   description:
     "20 g a guest for the bowls, 20 g for the kitchen, 100 g for a small pack or 250 g for a family box. With a table for 50, 100, 200 and 500 guests.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+  published: "2027-01-15",
+  updated: "2027-01-15",
   topic: "Gifting",
   picture: { src: "/products/gift-box.jpg", alt: "Drawing of an open gift box with almonds, walnuts, cashews, dates, cherries and apricots in separate parts" },
   answer:
@@ -61,12 +61,12 @@ export const post: BlogPost = {
         "400 g almonds (badam)",
         "300 g whole cashews (kaju)",
         "200 g walnut halves (akhrot)",
-        "100 g [dried cherries](/product/kashmiri-dried-shahi-cherries), for a deep red between the pale nuts",
+        "100 g dried cherries, for a deep red between the pale nuts, or 100 g more almonds",
       ],
     },
     {
       type: "p",
-      text: "What does a guest get? By common trade sizes, 23 to 25 almonds weigh one ounce (28 g), and 220 to 240 cashews of size W240 weigh one pound (454 g). So 20 g of this mix is about 7 almonds, 3 cashews, a walnut half or two and a few cherries. [Our cashews](/product/premium-cashew-nuts) are W240.",
+      text: "What does a guest get? By common trade sizes, 23 to 25 almonds weigh one ounce (28 g), and 220 to 240 cashews of size W240 weigh one pound (454 g). So 20 g of this mix is about 7 almonds, 3 cashews, a walnut half or two and a few cherries. [Our cashews](/product/premium-cashew-nuts) are the smaller W320, so you get 4 of them.",
     },
     {
       type: "p",
@@ -128,7 +128,7 @@ export const post: BlogPost = {
       type: "p",
       text: "Ask us the same questions. For the almonds there is one more, because the name on the bag does not tell you the country: [Kashmiri or California almonds](/blog/kashmiri-vs-california-almonds).",
     },
-    { type: "products", slugs: ["premium-cashew-nuts", "kashmiri-mamra-almonds", "kashmiri-dried-shahi-cherries"] },
+    { type: "products", slugs: ["premium-cashew-nuts", "kashmiri-mamra-almonds", "kashmiri-walnuts"] },
   ],
   questions: [
     {
@@ -145,12 +145,12 @@ export const post: BlogPost = {
     },
   ],
   sources: [
-    { title: "Nuts: Safe Methods for Home Gardeners to Harvest, Store, and Enjoy: how warmth shortens the life of nuts", publisher: "University of California", url: "https://ucfoodsafety.ucdavis.edu/files/48870.pdf", read: "2026-12-30" },
-    { title: "7 CFR § 51.2113, size requirements: almond kernels per ounce", publisher: "US regulations, via Cornell Law School", url: "https://www.law.cornell.edu/cfr/text/7/51.2113", read: "2026-12-30" },
-    { title: "Product specifications: cashew sizes, W240 is 220 to 240 per pound", publisher: "Kerala State Cashew Workers Apex Industrial Co-operative Society (CAPEX)", url: "https://cashewcapex.com/product-specifications", read: "2026-12-30" },
-    { title: "Labelling and Display Regulations, 2020, text of January 2022: tree nuts as an allergen, dates on assorted packs, licence number", publisher: "FSSAI", url: "https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Labelling_Display_04_01_2022.pdf", read: "2026-12-30" },
+    { title: "Nuts: Safe Methods for Home Gardeners to Harvest, Store, and Enjoy: how warmth shortens the life of nuts", publisher: "University of California", url: "https://ucfoodsafety.ucdavis.edu/files/48870.pdf", read: "2026-12-31" },
+    { title: "7 CFR § 51.2113, size requirements: almond kernels per ounce", publisher: "US regulations, via Cornell Law School", url: "https://www.law.cornell.edu/cfr/text/7/51.2113", read: "2026-12-31" },
+    { title: "Product specifications: cashew sizes, W240 is 220 to 240 per pound", publisher: "Kerala State Cashew Workers Apex Industrial Co-operative Society (CAPEX)", url: "https://cashewcapex.com/product-specifications", read: "2026-12-31" },
+    { title: "Labelling and Display Regulations, 2020, text of January 2022: tree nuts as an allergen, dates on assorted packs, licence number", publisher: "FSSAI", url: "https://www.fssai.gov.in/upload/uploadfiles/files/Compendium_Labelling_Display_04_01_2022.pdf", read: "2026-12-31" },
     { title: "Choking hazards: whole or chopped nuts", publisher: "CDC, USA", url: "https://www.cdc.gov/infant-toddler-nutrition/foods-and-drinks/choking-hazards.html", read: "2026-12-30" },
   ],
-  related: ["kashmiri-vs-california-almonds", "which-dates-for-ramadan"],
-  status: "draft",
+  related: ["pieces-in-100-g-of-dry-fruits", "cashew-sizes-w180-w240-w320", "kashmiri-vs-california-almonds"],
+  status: "published",
 };

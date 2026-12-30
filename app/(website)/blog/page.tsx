@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { headingId, posts, topics } from "@/lib/blog";
+import { getPosts, headingId, topics } from "@/lib/blog";
 import { SHOP } from "@/lib/shop-facts";
 import { listData } from "@/lib/structured-data";
 import { PostCard } from "@/components/blog/post-card";
@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default function BlogPage() {
+  const posts = getPosts();
   const groups = topics.map((topic) => ({ topic, articles: posts.filter((post) => post.topic === topic) })).filter(({ articles }) => articles.length > 0);
   return (
     <>

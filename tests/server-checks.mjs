@@ -61,6 +61,11 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
     return { status: response.status, headers: response.headers, text, json };
   }
   const post = (url, body, options) => call(url, { method: "POST", body, ...options });
+  /** The limits count by the minute of the clock. A burst over the change of the minute would be counted as two. */
+  const inOneMinute = async () => {
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 6000) await setTimeout(left + 50);
+  };
 
   // ── Strangers cannot use admin routes ─────────────────────────────────────
   const inOneHour = Math.floor(Date.now() / 1000) + 3600;
@@ -119,6 +124,13 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   await change({ rules });
   check("a wrong setting is refused, with the reason", badRules.every(({ status, json }) => status === 400 && json.error.length > 10), badRules.map(({ text }) => text));
   check("and so is one that says nothing", (await change({})).status === 400 && (await change({ meantPrices: { a: "cheap" } })).status === 400);
+
+  const code = `test_${"Ab9-".repeat(9)}`;
+  const line = `<meta name="google-site-verification" content="${code}" />`;
+  const saved = [await change({ googleCode: line }), await change({ googleCode: `${line.slice(0, 40)}"><script>alert(1)</script>` }), await change({ googleCode: "" })];
+  check("the line from Google is taken, and nothing else", `${saved.map(({ status }) => status)}` === "200,400,400" && (await call("/api/admin/settings", admin)).json.googleCode === code, saved.map(({ text }) => text));
+  await call("/"); // may still be the page from before
+  check("and stands on the front page, where Google looks for it", (await call("/")).text.includes(`<meta name="google-site-verification" content="${code}"/>`) && !(await call("/shop")).text.includes("google-site-verification"));
 
   const form = new FormData();
   form.append("file", new File(["<script>1</script>"], "evil.html", { type: "image/png" }));
@@ -211,8 +223,19 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const entry = feed.split("<item>").find((item) => item.includes(`<g:id>${pictured}-2<`));
   check("the Google list has the right price and safe text", entry?.includes("<g:price>550.00 INR</g:price>") && entry.includes("Nuts &amp; &lt;Seeds&gt;, 500 g") && entry.includes("?pack=500g"), entry);
   check("and leaves out products without an uploaded photo", !feed.includes(`<g:id>${partner}<`));
-  const drafts = ["how-to-make-kashmiri-kahwa", "soaked-or-raw-almonds", "which-dates-for-ramadan"];
-  check("a draft article is nowhere on the site", (await call(`/blog/${drafts[0]}`)).status === 404 && ![siteMap, sitemapXml, articleFeed, blogPage, nutsPage].some((text) => drafts.some((name) => text.includes(name))));
+  // Articles go online by themselves on their day, in Indian time, so what is right depends on today.
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+  const postsDir = path.join(import.meta.dirname, "../lib/blog/posts");
+  const articles = readdirSync(postsDir).filter((name) => name !== "index.ts").map((name) => {
+    const [, status] = /^  status: "(\w+)"/m.exec(readFileSync(path.join(postsDir, name), "utf8"));
+    const [, day] = /^  published: "([\d-]+)"/m.exec(readFileSync(path.join(postsDir, name), "utf8"));
+    return { name: name.replace(".ts", ""), online: status === "published" && day <= today };
+  });
+  const lists = { siteMap, sitemapXml, articleFeed, blogPage };
+  const wrong = articles.flatMap(({ name, online }) => Object.entries(lists).filter(([, text]) => new RegExp(`/blog/${name}[<"\\\\]`).test(text) !== online).map(([list]) => `${name} ${list}`));
+  check("each list has the articles that are online, and no draft or one that waits for its day", wrong.length === 0 && articles.some(({ online }) => online) && articles.some(({ online }) => !online), wrong);
+  const pages = await Promise.all(articles.map(async ({ name, online }) => [name, (await call(`/blog/${name}`)).status, online]));
+  check("nor has such an article a page", pages.every(([, status, online]) => status === (online ? 200 : 404)), pages);
   const hiddenPages = await Promise.all(["/checkout", "/account"].map(textOf));
   check("checkout and account ask search engines to leave them out", hiddenPages.every((text) => /<meta name="robots" content="noindex/.test(text)));
   const moved = await call("/product/kashmiri-almonds");
@@ -292,6 +315,7 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   await refuses("a wrong PIN code", 400, { shippingAddress: { ...customer.shippingAddress, pincode: "1" } });
   await refuses("a wrong email", 400, { guestEmail: "x" });
   await refuses("an unknown way to pay", 400, { paymentMethod: "free" });
+  await inOneMinute();
   const flooded = await Promise.all(Array.from({ length: 35 }, () => placeOrder({ items: [] }, "198.51.100.30")));
   check("one computer cannot flood the shop with orders", flooded.filter(({ status }) => status === 429).length === 5, flooded.map(({ status }) => status));
   const guessing = await Promise.all(Array.from({ length: 25 }, (_, i) => placeOrder({ items: [item(250)], couponCode: `GUESS${i}`, expectedTotal: 0 }, "198.51.100.31")));
@@ -716,6 +740,7 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   await refuses("an online order that costs nothing", 400, { couponCode: "ALLFREE", expectedTotal: 0 });
   await changeCode("ALLFREE", null);
   check("a deleted code is gone", (await changeCode("WINTER15", null)).json.coupons.length === coupons.length && (await tryCode("ALLFREE")).json.success === false);
+  await inOneMinute();
   const guessedCodes = await Promise.all(Array.from({ length: 30 }, (_, i) => tryCode(`GUESS${i}`, 1099, "198.51.100.21")));
   check("codes cannot be found by trying many", guessedCodes.filter(({ status }) => status === 429).length === 10);
 
@@ -826,6 +851,7 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   check("phones and computers are told apart", more("devices").phone === 1 && more("devices").computer === 1, more("devices"));
   check("a step counts once for each visit", after.traffic.steps.product === before.traffic.steps.product + 2, after.traffic.steps);
   check("too long a message is refused", (await count({ pages: ["x".repeat(5000)] })).status === 413);
+  await inOneMinute();
   const flood = [];
   for (let i = 0; i < 3; i++) flood.push(...(await Promise.all(Array.from({ length: 80 }, () => count({}, { ip: "198.51.100.2" })))));
   check("one computer cannot flood the figures", flood.some(({ status }) => status === 429));

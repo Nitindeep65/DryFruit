@@ -48,7 +48,7 @@ export const post: BlogPost = {
       type: "list",
       items: [
         "**For a recipe.** 50 g of almonds in a halwa? Count 42 and put the scale away.",
-        "**For guests.** 20 g each is about 10 almonds and 4 cashews. For 50 guests that makes 1 kg.",
+        "**For guests.** 20 g each is about 10 almonds and 4 cashews. For 50 [wedding guests](/blog/dry-fruits-per-wedding-guest) that makes 1 kg.",
         "**To check a pack.** Weigh 100 g and count. If a cashew pack says W240 and you find 70, you got a [smaller size](/blog/cashew-sizes-w180-w240-w320).",
       ],
     },

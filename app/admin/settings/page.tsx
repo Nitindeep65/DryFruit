@@ -4,6 +4,7 @@ import { isDatabaseConfigured } from "@/lib/db";
 import { SHOP } from "@/lib/shop-facts";
 import { PageTitle, Panel } from "../parts";
 import { AlertsPanel } from "./alerts-panel";
+import { ArticlesPanel } from "./articles-panel";
 import { ShopSettings } from "./shop-settings";
 
 /** The rules of the shop, which the owner changes here, and what is connected and how to sign in, which is set at the host. */
@@ -32,6 +33,7 @@ export default async function SettingsPage() {
       <PageTitle title="Settings" text="What you save here is in the shop at once: on every page, in the cart and at the checkout." />
       <AlertsPanel />
       <ShopSettings />
+      <ArticlesPanel />
 
       <Panel title="What is connected" text="Checked each time you open this page. The keys are set at the host of the website, so that nobody can change them from here.">
         <ul className="divide-y divide-border">

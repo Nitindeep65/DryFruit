@@ -1,6 +1,6 @@
 # Blog plan
 
-Written 30 December 2026. One or two checked articles a week is the most. Festival dates depend on the moon and can move by a day.
+Written 30 December 2026, days set 31 December. One or two checked articles a week is the most. Festival dates depend on the moon and can move by a day.
 
 Honest expectation: a new page needs weeks to months to be found. In a study by Ahrefs, 1.74% of new pages reached Google's first ten results within a year. The blog is for the months after this one; next month's orders come from `30-day-plan.md`.
 
@@ -8,27 +8,27 @@ Honest expectation: a new page needs weeks to months to be found. In a study by 
 
 | # | Question | Main product | Online by | State |
 | --- | --- | --- | --- | --- |
-| 1 | Do Kashmiri walnuts have a GI tag? (`what-gi-tag-means-for-walnuts`, rewrite) | walnuts | now | on the site copy, live with the next deploy |
-| 2 | Mazafati, Kimia, Medjool or Ajwa: which dates for Ramadan? | dates | 15 Jan | draft, waits for the owner |
-| 3 | How much dry fruit per wedding guest? | gifting | 10 Jan | draft, waits for the owner |
-| 4 | Why are Ladakhi apricots brown and not orange? | apricots | January | draft, waits for the owner |
-| 5 | Kashmiri, Chilean or Californian walnuts? | walnuts | early Feb | draft, waits for the owner |
-| 6 | Kashmiri or California almonds? (`kashmiri-vs-california-almonds`, rewrite) | almonds | now | on the site copy, live with the next deploy |
-| 7 | How to spot adulterated dry fruits (`how-to-detect-adulterated-dry-fruits`, rewrite) | walnuts, dates | now | on the site copy, live with the next deploy |
-| 8 | W180, W240, W320: which cashew size? (`cashew-sizes-w180-w240-w320`) | cashews | now | sources checked 31 December, live with the next deploy |
-| 9 | Dry fruits for Eid and sheer khurma: list and amounts (`sheer-khurma-dry-fruits-for-eid`) | dates, cashews | 20 Feb | draft, waits for the owner |
-| 10 | What to do with dried cherries | cherries | 10 Feb | open |
-| 11 | Nuts for the exam tiffin (`nuts-for-exam-tiffin`) | almonds, walnuts | 10 Feb | draft, waits for the owner |
-| 12 | Dry fruits for Holi gujiya: amounts for 25 and 50 (`gujiya-dry-fruits-for-holi`) | cashews, almonds | 1 Mar | draft, waits for the owner |
-| 13 | How to store nuts in Indian heat (`store-dry-fruits-in-summer`) | walnuts | March | draft, waits for the owner |
-| 14 | Soaked or raw almonds: what changes? (`soaked-or-raw-almonds`) | almonds | later | draft, waits for the owner |
+| 1 | Do Kashmiri walnuts have a GI tag? (`what-gi-tag-means-for-walnuts`, rewrite) | walnuts | now | live |
+| 2 | Mazafati, Kimia, Medjool or Ajwa: which dates for Ramadan? | dates | 5 Jan | ready, goes online by itself |
+| 3 | How much dry fruit per wedding guest? | gifting | 15 Jan | ready, goes online by itself |
+| 4 | Why are Ladakhi apricots brown and not orange? | apricots | when we sell apricots | draft |
+| 5 | Kashmiri, Chilean or Californian walnuts? | walnuts | 19 Feb | ready, goes online by itself |
+| 6 | Kashmiri or California almonds? (`kashmiri-vs-california-almonds`, rewrite) | almonds | now | live |
+| 7 | How to spot adulterated dry fruits (`how-to-detect-adulterated-dry-fruits`, rewrite) | walnuts, dates | now | live |
+| 8 | W180, W240, W320: which cashew size? (`cashew-sizes-w180-w240-w320`) | cashews | now | live |
+| 9 | Dry fruits for Eid and sheer khurma: list and amounts (`sheer-khurma-dry-fruits-for-eid`) | dates, cashews | 29 Jan | ready, goes online by itself |
+| 10 | What to do with dried cherries | cherries | when we sell cherries | open |
+| 11 | Nuts for the exam tiffin (`nuts-for-exam-tiffin`) | almonds, walnuts | 12 Jan | ready, goes online by itself |
+| 12 | Dry fruits for Holi gujiya: amounts for 25 and 50 (`gujiya-dry-fruits-for-holi`) | cashews, almonds | 12 Feb | ready, goes online by itself |
+| 13 | How to store nuts in Indian heat (`store-dry-fruits-in-summer`) | walnuts | 26 Feb | ready, goes online by itself |
+| 14 | Soaked or raw almonds: what changes? (`soaked-or-raw-almonds`) | almonds | 22 Jan | ready, goes online by itself |
 | 15 | How many nuts a day? (ICMR-NIN sources say 30 g and 35 g: settle first) | mixed | later | open |
-| 16 | How to make kahwa, with what we sell (`how-to-make-kashmiri-kahwa`) | almonds, honey | later | draft, waits for the owner |
-| 17 | Are Medjool dates grown in India? (`medjool-dates-grown-in-india`) | dates | 20 Jan | draft, waits for the owner |
-| 18 | How many almonds, cashews or walnuts are in 100 g? (`pieces-in-100-g-of-dry-fruits`) | all nuts | now | sources checked 31 December, live with the next deploy |
-| 19 | Walnuts in the shell or kernels: which costs less? (`walnuts-in-shell-or-kernels`) | walnuts | February | draft, waits for the owner |
+| 16 | How to make kahwa, with what we sell (`how-to-make-kashmiri-kahwa`) | almonds, honey | when we sell honey | draft |
+| 17 | Are Medjool dates grown in India? (`medjool-dates-grown-in-india`) | dates | 8 Jan | ready, goes online by itself |
+| 18 | How many almonds, cashews or walnuts are in 100 g? (`pieces-in-100-g-of-dry-fruits`) | all nuts | now | live |
+| 19 | Walnuts in the shell or kernels: which costs less? (`walnuts-in-shell-or-kernels`) | walnuts | 5 Feb | ready, goes online by itself |
 
-**In which order to publish.** One or two a week, each before people look for it: after 18 and 8 come 17, 11, 2, 9, 12, 13. A link to a draft is shown as plain text, so read each article for sentences that need the other one. When 3 and 19 go online, link to them from 18. Articles 2, 3 and 4 name dates, cherries and apricots that the live shop did not sell on 30 December: put those on sale first or change the sentence "we sell".
+**How it runs.** One or two a week, each before people look for it. The sources of all ten were opened again on 31 December, except four pages that refuse programs: two recipes by Dassana, one page by Tridge and one by the CDC. They were read on 30 December. An article appears in the first hour or two of its day. To stop one, set its `status` back to `"draft"`. Before a festival article goes online, look once more at the date of the festival. After 26 February new ones are needed: choose them from the words that Search Console shows.
 
 Not planned: anjeer and saffron, because the shop does not sell them.
 

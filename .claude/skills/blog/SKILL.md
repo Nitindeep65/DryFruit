@@ -17,6 +17,8 @@ With "next" or nothing given, take the first open article in `marketing/blog-pla
 3. **Check** each fact yourself against its source, and each sentence against `.claude/rules/claims.md`.
 4. **Look** at the page at 390px and 1440px. Run `npx tsc --noEmit`, `npx eslint lib/blog components/blog` and `npm test`.
 5. **Show the owner** the draft with what needs their eye. Articles stay `status: "draft"` until they say yes to that article. Drafts are not on the live site.
+   With their yes, set `status: "published"` and `published` and `updated` to the day it should go online. It waits for that day and then appears by itself. One or two a week. Any sentence with a link to a later article must read well as plain text.
+   With their yes, set `status: "published"` and `published` and `updated` to the day it should go online. It waits for that day and then appears by itself. One or two a week. Any sentence with a link to a later article must read well as plain text.
 6. After it is live: tick it off in the plan with the date, and link to it from one or two older articles.
 
 ## What Google, Bing and AI answers reward
