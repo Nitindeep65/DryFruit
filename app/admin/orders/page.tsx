@@ -1,27 +1,29 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
-import { 
-  Search, Filter, Package, Truck, CheckCircle, Clock, XCircle,
-  MoreHorizontal, Eye, Download, Calendar, IndianRupee, ArrowUpRight,
-  RefreshCw, ChevronDown, Printer, Mail, Phone, MapPin
+import {
+  Search, Filter, Package, Truck, CheckCircle, Clock, XCircle, MoreHorizontal, Eye,
+  Download, Calendar, RefreshCw, Printer, Mail, Phone, MapPin, CreditCard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { SelectField } from "@/components/ui/select-field";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
+import { downloadCsv } from "@/lib/csv";
+import { todayInIndia } from "@/lib/festivals";
 import { toast } from "sonner";
+import { SHOP } from "@/lib/shop-facts";
 
 type OrderRow = {
   id: number;
@@ -65,7 +67,7 @@ function mapApiOrder(o: Record<string, unknown>): OrderRow {
     total: Math.round(Number(o.total) / 100),
     status: String(o.orderStatus),
     date: o.createdAt ? new Date(String(o.createdAt)).toLocaleDateString("en-IN") : "—",
-    payment: paymentStatus === "completed" ? `Paid - ${paymentMethod}` : paymentStatus === "refunded" ? "Refunded" : paymentMethod === "COD" ? "COD" : "Pending",
+    payment: paymentStatus === "completed" ? `${o.orderStatus === "cancelled" ? "Paid, check refund" : "Paid"} - ${paymentMethod}` : paymentStatus === "refunded" ? "Refunded" : paymentMethod === "COD" ? "COD" : "Pending",
   };
 }
 
@@ -77,6 +79,8 @@ const statusConfig = {
   cancelled: { label: "Cancelled", color: "bg-red-100 text-red-600 border-red-200", icon: XCircle, dot: "bg-red-400" },
 };
 
+const statusOptions = Object.entries(statusConfig).map(([value, { label }]) => ({ value, label }));
+
 const statusFlow = ["pending", "processing", "shipped", "delivered"];
 
 export default function OrdersPage() {
@@ -85,6 +89,7 @@ export default function OrdersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedOrder, setSelectedOrder] = useState<OrderRow | null>(null);
+  const [confirm, question] = useConfirm();
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -105,8 +110,10 @@ export default function OrdersPage() {
   }, [statusFilter, searchQuery]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    // Wait for a pause in typing before asking the server.
+    const timer = setTimeout(fetchOrders, searchQuery ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [fetchOrders, searchQuery]);
 
   const filteredOrders = orders.filter((order) => {
     const matchesSearch = order.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -116,6 +123,19 @@ export default function OrdersPage() {
     const matchesStatus = statusFilter === "all" || order.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  const checkPayments = async () => {
+    setLoading(true);
+    try {
+      const data = await (await fetch("/api/admin/sync-razorpay-orders", { method: "POST" })).json();
+      if (!data.success) toast.error(data.error || "Could not check the payments");
+      else if (data.problemOrders.length) toast.warning(data.message, { duration: Infinity, closeButton: true });
+      else toast.success(data.message);
+    } catch {
+      toast.error("Could not check the payments");
+    }
+    await fetchOrders();
+  };
 
   const updateOrderStatus = async (orderId: number, orderNumber: string, newStatus: string) => {
     try {
@@ -136,8 +156,13 @@ export default function OrdersPage() {
     }
   };
 
-  const deleteOrder = async (orderId: number) => {
-    if (!confirm("Delete this order permanently?")) return;
+  const deleteOrder = async ({ id: orderId, orderNumber, customer, total }: OrderRow) => {
+    const sure = await confirm({
+      title: "Delete this order permanently?",
+      text: `Order ${orderNumber} of ${customer}, ₹${total.toLocaleString("en-IN")}, is removed for good. No money is given back by this.`,
+      action: "Delete the order",
+    });
+    if (!sure) return;
     try {
       const res = await fetch(`/api/admin/orders?orderId=${orderId}`, { method: "DELETE" });
       const data = await res.json();
@@ -159,9 +184,15 @@ export default function OrdersPage() {
     revenue: orders.filter(o => o.status !== "cancelled").reduce((sum, o) => sum + o.total, 0),
   };
 
-  const handleExport = () => {
-    toast.success("Orders exported to CSV");
-  };
+  const handleExport = () =>
+    downloadCsv(`valleynuts-orders-${todayInIndia()}`, [
+      ["Order", "Date", "Customer", "Email", "Phone", "Address", "Products", "Subtotal", "Delivery", "Discount", "Total", "Payment", "Status"],
+      ...filteredOrders.map((o) => [
+        o.orderNumber, o.date, o.customer, o.email, o.phone, o.address,
+        o.products.map(({ name, qty }) => `${qty} x ${name}`).join("; "),
+        o.subtotal, o.shippingCost, o.discountAmount, o.total, o.payment, o.status,
+      ]),
+    ]);
 
   const handlePrintInvoice = (order: OrderRow) => {
     setSelectedOrder(order);
@@ -172,6 +203,7 @@ export default function OrdersPage() {
 
   return (
     <>
+      {question}
       <div className="space-y-5 print:hidden">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -179,8 +211,11 @@ export default function OrdersPage() {
           <h1 className="text-2xl font-bold text-walnut">Orders</h1>
           <p className="text-sm text-muted-foreground">Track and manage customer orders · {orders.length} total</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={handleExport}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={checkPayments} disabled={loading}>
+            <CreditCard className="h-3.5 w-3.5" /> Check payments
+          </Button>
+          <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={handleExport} disabled={filteredOrders.length === 0}>
             <Download className="h-3.5 w-3.5" /> Export
           </Button>
           <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={fetchOrders} disabled={loading}>
@@ -217,17 +252,12 @@ export default function OrdersPage() {
               <Input placeholder="Search by order ID, customer, email, city..." value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 h-9 text-sm" />
             </div>
-            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? "all")}>
-              <SelectTrigger className="w-[160px] h-9 text-sm">
-                <Filter className="h-3.5 w-3.5 mr-1.5" /><SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                {Object.entries(statusConfig).map(([key, val]) => (
-                  <SelectItem key={key} value={key}>{val.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelectField
+              aria-label="Status" title="Status" before={<Filter className="h-3.5 w-3.5 shrink-0" />}
+              options={[{ value: "all", label: "All Status" }, ...statusOptions]}
+              value={statusFilter} onValueChange={setStatusFilter}
+              compact className="sm:w-[160px]"
+            />
           </div>
         </CardContent>
       </Card>
@@ -412,16 +442,11 @@ export default function OrdersPage() {
                                   <div className="flex items-center gap-2">
                                     <span className="text-xs font-bold text-walnut uppercase tracking-wider">Update Status:</span>
                                   </div>
-                                  <Select value={order.status} onValueChange={(v) => v && updateOrderStatus(order.id, order.orderNumber, v)}>
-                                    <SelectTrigger className="w-full sm:w-44 h-9 bg-white border-earth/25 text-xs rounded-lg font-medium text-walnut">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {Object.entries(statusConfig).map(([key, val]) => (
-                                        <SelectItem key={key} value={key} className="text-xs font-medium">{val.label}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
+                                  <SelectField
+                                    aria-label="Update status" title="Update status" options={statusOptions}
+                                    value={order.status} onValueChange={(status) => updateOrderStatus(order.id, order.orderNumber, status)}
+                                    compact className="sm:w-44"
+                                  />
                                   <Button size="sm" variant="outline" onClick={() => handlePrintInvoice(order)} className="h-9 gap-1.5 sm:ml-auto border-earth/20 rounded-lg text-xs font-medium text-walnut hover:bg-muted bg-white">
                                     <Printer className="h-3.5 w-3.5" /> Print Invoice
                                   </Button>
@@ -447,7 +472,7 @@ export default function OrdersPage() {
                                   Cancel Order
                                 </DropdownMenuItem>
                               )}
-                              <DropdownMenuItem onClick={() => deleteOrder(order.id)} className="text-red-600 text-sm">
+                              <DropdownMenuItem onClick={() => deleteOrder(order)} className="text-red-600 text-sm">
                                 Delete Order
                               </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -476,7 +501,7 @@ export default function OrdersPage() {
         {/* Header */}
         <div className="flex justify-between items-start border-b-2 border-[#EAD8C8] pb-6 mb-8">
           <div className="flex items-center">
-            <img src="/logo.png" alt="ValleyNuts Logo" className="h-12 w-12 object-cover rounded-xl mr-4" />
+            <Image src="/logo.png" alt="ValleyNuts Logo" width={48} height={48} loading="eager" className="h-12 w-12 object-cover rounded-xl mr-4" />
             <div>
               <h1 className="text-2xl font-black text-[#3C2218] tracking-tight">Valley<span className="text-[#C14A29]">Nuts</span></h1>
               <p className="text-[10px] text-[#C14A29] font-bold tracking-widest uppercase mt-0.5">Premium Dry Fruits & Nuts</p>
@@ -486,7 +511,7 @@ export default function OrdersPage() {
             <strong className="text-[#3C2218]">ValleyNuts</strong><br />
             123 Business Park, Mumbai<br />
             Maharashtra 400001<br />
-            Email: hello@valleynuts.shop<br />
+            Email: {SHOP.email}<br />
             Phone: +91 98765 00000
           </div>
         </div>
@@ -592,7 +617,7 @@ export default function OrdersPage() {
 
         {/* Footer */}
         <div className="border-t border-[#EAD8C8] pt-6 mt-12 text-center text-[10px] text-[#A3968C] font-semibold">
-          <p>Thank you for shopping with ValleyNuts! For support or inquiries, email hello@valleynuts.shop</p>
+          <p>Thank you for shopping with ValleyNuts! For support or inquiries, email {SHOP.email}</p>
           <p className="mt-1.5 text-[8px] text-[#C4B9B0] uppercase tracking-widest">FSSAI Licensed · Sourced from Jammu & Kashmir · Made with ❤️ in India</p>
         </div>
       </div>

@@ -4,10 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
-  Package, ShoppingCart, Users, IndianRupee,
-  ArrowUpRight, ArrowDownRight, Calendar, Download,
-  ChevronRight, Sparkles, Zap, Clock, CheckCircle2,
-  AlertCircle, Plus, Star, Activity, RefreshCw,
+  Package, ShoppingCart, Users, IndianRupee, ChevronRight, Sparkles, Zap, Clock,
+  AlertCircle, Plus, Activity, RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +16,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell,
 } from "recharts";
 import { toast } from "sonner";
+import { useMounted } from "@/lib/use-mounted";
 
 const statusConfig: Record<string, { color: string; label: string }> = {
   delivered: { color: "bg-sage/15 text-sage border-sage/20", label: "Delivered" },
@@ -51,30 +50,36 @@ type AnalyticsData = {
   lowStockProducts: { id: number; name: string; slug: string; inStock: boolean }[];
 };
 
+async function fetchDashboard(): Promise<AnalyticsData | null> {
+  try {
+    const res = await fetch("/api/admin/analytics?days=30");
+    const json = await res.json();
+    if (!json.success || !json.data) throw new Error(json.error);
+    return json.data;
+  } catch {
+    toast.error("Failed to load dashboard data");
+    return null;
+  }
+}
+
 export default function AdminDashboard() {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useMounted();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<AnalyticsData | null>(null);
 
-  const loadDashboard = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/admin/analytics?days=30");
-      const json = await res.json();
-      if (json.success && json.data) {
-        setData(json.data);
-      }
-    } catch {
-      toast.error("Failed to load dashboard data");
-    } finally {
-      setLoading(false);
-    }
+  const show = (fresh: AnalyticsData | null) => {
+    if (fresh) setData(fresh);
+    setLoading(false);
   };
 
   useEffect(() => {
-    setMounted(true);
-    loadDashboard();
+    fetchDashboard().then(show);
   }, []);
+
+  const refresh = () => {
+    setLoading(true);
+    fetchDashboard().then(show);
+  };
 
   const overview = data?.overview;
   const chartData = (data?.revenueByDay || []).map((d) => ({
@@ -83,9 +88,7 @@ export default function AdminDashboard() {
     orders: d.orders,
   }));
 
-  const categoryData = data?.categoryBreakdown?.length
-    ? data.categoryBreakdown
-    : [{ name: "Nuts", value: 100, color: "#C17F59" }];
+  const categoryData = data?.categoryBreakdown ?? [];
 
   const stats = overview
     ? [
@@ -142,7 +145,7 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-2 rounded-lg h-9" onClick={loadDashboard} disabled={loading}>
+          <Button variant="outline" size="sm" className="gap-2 rounded-lg h-9" onClick={refresh} disabled={loading}>
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </Button>

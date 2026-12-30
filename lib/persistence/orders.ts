@@ -1,7 +1,8 @@
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { orders, orderItems } from "@/lib/schema";
-import { readJsonFile, writeJsonFile } from "@/lib/file-store";
-import { eq, desc } from "drizzle-orm";
+import { changeFile, readJsonFile, writeJsonFile } from "@/lib/file-store";
+import { and, eq, desc, isNull, or, sql } from "drizzle-orm";
+import { createHmac, randomUUID } from "crypto";
 
 export type StoredOrderItem = {
   id: number;
@@ -124,9 +125,9 @@ function defaultOrders(): OrdersFile {
 async function loadFile(): Promise<OrdersFile> {
   const data = await readJsonFile<OrdersFile | null>(FILE, null as unknown as OrdersFile);
   if (!data?.orders?.length) {
-    const seeded = defaultOrders();
-    await writeJsonFile(FILE, seeded);
-    return seeded;
+    // Made-up examples are for local development only. A live shop starts empty.
+    if (process.env.NODE_ENV === "production") return data ?? { ...defaultOrders(), orders: [] };
+    return defaultOrders();
   }
   return data;
 }
@@ -187,13 +188,15 @@ export async function updateOrderStatus(orderId: number, status: string) {
     return true;
   }
 
-  const file = await loadFile();
-  const order = file.orders.find((o) => o.id === orderId);
-  if (!order) return false;
-  order.orderStatus = status;
-  order.updatedAt = now();
-  await saveFile(file);
-  return true;
+  return changeFile(FILE, async () => {
+    const file = await loadFile();
+    const order = file.orders.find((o) => o.id === orderId);
+    if (!order) return false;
+    order.orderStatus = status;
+    order.updatedAt = now();
+    await saveFile(file);
+    return true;
+  });
 }
 
 export async function deleteOrder(orderId: number) {
@@ -201,196 +204,274 @@ export async function deleteOrder(orderId: number) {
     await db.delete(orders).where(eq(orders.id, orderId));
     return true;
   }
-  const file = await loadFile();
-  const before = file.orders.length;
-  file.orders = file.orders.filter((o) => o.id !== orderId);
-  if (file.orders.length === before) return false;
-  await saveFile(file);
-  return true;
+  return changeFile(FILE, async () => {
+    const file = await loadFile();
+    const before = file.orders.length;
+    file.orders = file.orders.filter((o) => o.id !== orderId);
+    if (file.orders.length === before) return false;
+    await saveFile(file);
+    return true;
+  });
 }
 
-// Create a new order (DB if configured, otherwise file-backed)
+/**
+ * The order number that belongs to an order key. The key is random, so one number does
+ * not reveal the next. The secret keeps people with a number from searching for a key that
+ * fits. Anyone with the number can see that order's status on the tracking page. Letters
+ * and digits that look alike (0/O, 1/I/L) are left out.
+ */
+function orderNumberFor(key: string) {
+  const alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+  const hash = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET ?? "").update(`order number for ${key}`).digest();
+  return `VN-${Array.from({ length: 10 }, (_, i) => alphabet[hash.readUInt16BE(i * 2) % alphabet.length]).join("")}`;
+}
+
+/** Only the browser that placed the order knows its key. */
+export async function getOrderByKey(key: string) {
+  return getOrderByNumber(orderNumberFor(key));
+}
+
+/**
+ * Creates an order. Amounts are in paise and must come from the server. A second call
+ * with the same key returns the first order (`isNew` is false), so a repeated request
+ * does not order twice.
+ */
 export async function createOrder(payload: {
+  key?: string;
   guestName?: string | null;
   guestEmail?: string | null;
   guestPhone?: string | null;
   shippingAddress: StoredOrder['shippingAddress'];
   subtotal: number;
   shippingCost: number;
+  discountAmount?: number;
   total: number;
   paymentMethod?: string | null;
   items: StoredOrderItem[];
 }) {
-  console.log(`[Orders] Creating order for ${payload.guestEmail} with total ${payload.total}`);
-  
+  const orderNumber = orderNumberFor(payload.key ?? randomUUID());
+
   if (isDatabaseConfigured && db) {
+    // Together or not at all, so there is never an order without its items. A database
+    // error is returned to the caller. Saving to a file instead would lose the order on
+    // serverless hosting after the customer has paid.
+    let row: typeof orders.$inferSelect;
     try {
-      const [row] = await db.insert(orders).values({
-        orderNumber: `VN-${Date.now()}`,
-        guestName: payload.guestName ?? null,
-        guestEmail: payload.guestEmail ?? null,
-        guestPhone: payload.guestPhone ?? null,
-        shippingAddress: payload.shippingAddress,
-        subtotal: payload.subtotal,
-        shippingCost: payload.shippingCost,
-        discountAmount: 0,
-        total: payload.total,
-        paymentStatus: 'pending',
-        orderStatus: 'pending',
-        paymentMethod: payload.paymentMethod ?? null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }).returning();
-
-      const order = row as unknown as StoredOrder & { id: number };
-      console.log(`[Orders] Created DB order ${order.id} with number ${order.orderNumber}`);
-
-      // insert items
-      for (const it of payload.items) {
-        await db.insert(orderItems).values({
-          orderId: order.id,
-          productId: null,
-          variantId: null,
-          productName: it.productName,
-          productSlug: it.productSlug,
-          variantDetails: it.variantDetails ?? null,
-          quantity: it.quantity,
-          price: it.price,
-          total: it.total,
+      [[row]] = await db.batch([
+        db.insert(orders).values({
+          orderNumber,
+          guestName: payload.guestName ?? null,
+          guestEmail: payload.guestEmail ?? null,
+          guestPhone: payload.guestPhone ?? null,
+          shippingAddress: payload.shippingAddress,
+          subtotal: payload.subtotal,
+          shippingCost: payload.shippingCost,
+          discountAmount: payload.discountAmount ?? 0,
+          total: payload.total,
+          paymentStatus: 'pending',
+          orderStatus: 'pending',
+          paymentMethod: payload.paymentMethod ?? null,
           createdAt: new Date(),
-        });
-      }
-
-      return { order: { ...order, items: payload.items }, source: 'database' as const };
-    } catch (err) {
-      console.warn('[Orders] DB insert failed, falling back to file persistence:', err);
-      // fall through to file-backed creation
+          updatedAt: new Date(),
+        }).returning(),
+        db.insert(orderItems).values(
+          payload.items.map((it) => ({
+            orderId: sql`(select id from orders where order_number = ${orderNumber})`,
+            productId: null,
+            variantId: null,
+            productName: it.productName,
+            productSlug: it.productSlug,
+            variantDetails: it.variantDetails ?? null,
+            quantity: it.quantity,
+            price: it.price,
+            total: it.total,
+            createdAt: new Date(),
+          }))
+        ),
+      ]);
+    } catch (error) {
+      // Order numbers are unique, so a repeated request ends up here.
+      const first = await getOrderByNumber(orderNumber);
+      if (!first) throw error;
+      return { order: first, isNew: false };
     }
+
+    const order = row as unknown as StoredOrder;
+    return { order: { ...order, items: payload.items }, isNew: true };
   }
 
-  const file = await loadFile();
-  const id = file.nextId++;
-  const orderNumber = `VN-${String(id).padStart(4, '0')}`;
-  const nowTs = now();
-  const newOrder: StoredOrder = {
-    id,
-    orderNumber,
-    guestName: payload.guestName ?? null,
-    guestEmail: payload.guestEmail ?? null,
-    guestPhone: payload.guestPhone ?? null,
-    shippingAddress: payload.shippingAddress,
-    subtotal: payload.subtotal,
-    shippingCost: payload.shippingCost,
-    discountAmount: 0,
-    total: payload.total,
-    paymentStatus: 'pending',
-    orderStatus: 'pending',
-    paymentMethod: payload.paymentMethod ?? null,
-    createdAt: nowTs,
-    updatedAt: nowTs,
-    items: payload.items,
-  };
-  file.orders.unshift(newOrder);
-  await saveFile(file);
-  console.log(`[Orders] Created file order ${id} with number ${orderNumber}`);
-  return { order: newOrder, source: 'file' as const };
+  return changeFile(FILE, async () => {
+    const file = await loadFile();
+    const first = file.orders.find((o) => o.orderNumber === orderNumber);
+    if (first) return { order: first, isNew: false };
+    const nowTs = now();
+    const newOrder: StoredOrder = {
+      id: file.nextId++,
+      orderNumber,
+      guestName: payload.guestName ?? null,
+      guestEmail: payload.guestEmail ?? null,
+      guestPhone: payload.guestPhone ?? null,
+      shippingAddress: payload.shippingAddress,
+      subtotal: payload.subtotal,
+      shippingCost: payload.shippingCost,
+      discountAmount: payload.discountAmount ?? 0,
+      total: payload.total,
+      paymentStatus: 'pending',
+      orderStatus: 'pending',
+      paymentMethod: payload.paymentMethod ?? null,
+      createdAt: nowTs,
+      updatedAt: nowTs,
+      items: payload.items,
+    };
+    file.orders.unshift(newOrder);
+    await saveFile(file);
+    return { order: newOrder, isNew: true };
+  });
 }
 
-export async function getOrdersByEmail(email: string) {
-  console.log('[Orders Persistence] Fetching orders for email:', email);
-  
+/** Orders placed with an email or phone number that the customer has proved is theirs. */
+export async function getOrdersForCustomer(contact: { email: string | null; phone: string | null }) {
+  const email = contact.email?.toLowerCase() ?? null;
+  const { phone } = contact;
+  if (!email && !phone) return { orders: [], source: 'none' as const };
+
   if (isDatabaseConfigured && db) {
     const rows = await db.query.orders.findMany({
-      where: (orders) => eq(orders.guestEmail, email),
+      where: or(
+        email ? eq(sql`lower(${orders.guestEmail})`, email) : undefined,
+        phone ? eq(orders.guestPhone, phone) : undefined
+      ),
       orderBy: desc(orders.createdAt),
       with: { items: true },
     });
-    console.log('[Orders Persistence] DB found orders:', rows.length);
     return { orders: rows, source: 'database' as const };
   }
 
   const file = await loadFile();
-  console.log('[Orders Persistence] File has total orders:', file.orders.length);
-  
   const list = file.orders
-    .filter((o) => {
-      const matches = o.guestEmail?.toLowerCase() === email.toLowerCase();
-      if (matches) {
-        console.log('[Orders Persistence] Matched order:', o.orderNumber, 'email:', o.guestEmail);
-      }
-      return matches;
-    })
+    .filter((o) => (email && o.guestEmail?.toLowerCase() === email) || (phone && o.guestPhone === phone))
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  
-  console.log('[Orders Persistence] File found matching orders:', list.length);
   return { orders: list, source: 'file' as const };
+}
+
+export async function getOrderById(orderId: number) {
+  if (isDatabaseConfigured && db) {
+    const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    return order ?? null;
+  }
+  const file = await loadFile();
+  return file.orders.find((o) => o.id === orderId) ?? null;
+}
+
+export async function getOrderByNumber(orderNumber: string) {
+  const wanted = orderNumber.trim().toUpperCase();
+  if (isDatabaseConfigured && db) {
+    const order = await db.query.orders.findFirst({
+      where: eq(sql`upper(${orders.orderNumber})`, wanted),
+      with: { items: true },
+    });
+    return order ?? null;
+  }
+  const file = await loadFile();
+  return file.orders.find((o) => o.orderNumber.toUpperCase() === wanted) ?? null;
 }
 
 export async function getOrderByRazorpayId(razorpayOrderId: string) {
   if (isDatabaseConfigured && db) {
-    try {
-      // Use simple select instead of query builder with relations
-      const rows = await db.select().from(orders).where(eq(orders.razorpayOrderId, razorpayOrderId)).limit(1);
-      const order = rows[0] || null;
-      
-      if (order) {
-        // Fetch items separately
-        const items = await db.select().from(orderItems).where(eq(orderItems.orderId, order.id));
-        return { order: { ...order, items }, source: 'database' as const };
-      }
-      
-      return { order: null, source: 'database' as const };
-    } catch (error) {
-      console.error('[Orders Persistence] DB query error:', error);
-      // Fall through to file-based lookup
-    }
+    const [order] = await db.select().from(orders).where(eq(orders.razorpayOrderId, razorpayOrderId)).limit(1);
+    return { order: order ?? null, source: 'database' as const };
   }
   const file = await loadFile();
   const order = file.orders.find((o) => o.razorpayOrderId === razorpayOrderId) ?? null;
   return { order, source: 'file' as const };
 }
 
+/** Cancels an order that nobody has paid or started to pack. Returns the order as it is afterwards. */
+export async function cancelUnpaidOrder(orderId: number) {
+  if (isDatabaseConfigured && db) {
+    await db.update(orders)
+      .set({ orderStatus: 'cancelled', updatedAt: new Date() })
+      .where(and(eq(orders.id, orderId), eq(orders.orderStatus, 'pending'), eq(orders.paymentStatus, 'pending')));
+    return getOrderById(orderId);
+  }
+  return changeFile(FILE, async () => {
+    const file = await loadFile();
+    const order = file.orders.find((o) => o.id === orderId) ?? null;
+    if (order?.orderStatus === 'pending' && order.paymentStatus === 'pending') {
+      order.orderStatus = 'cancelled';
+      order.updatedAt = now();
+      await saveFile(file);
+    }
+    return order;
+  });
+}
+
+/** The money went back to the customer. This only writes it down: it does not move money. */
+export async function markOrderRefunded(orderId: number) {
+  if (isDatabaseConfigured && db) {
+    await db.update(orders).set({ paymentStatus: 'refunded', updatedAt: new Date() }).where(eq(orders.id, orderId));
+    return;
+  }
+  await changeFile(FILE, async () => {
+    const file = await loadFile();
+    const order = file.orders.find((o) => o.id === orderId);
+    if (!order) return;
+    order.paymentStatus = 'refunded';
+    order.updatedAt = now();
+    await saveFile(file);
+  });
+}
+
 export async function markOrderPaid(orderId: number, updates: { razorpayOrderId?: string; razorpayPaymentId?: string }) {
-  console.log(`[Orders] Marking order ${orderId} as paid with Razorpay order ${updates.razorpayOrderId}`);
   
   if (isDatabaseConfigured && db) {
     await db.update(orders).set({
       paymentStatus: 'completed',
-      orderStatus: 'processing',
+      // Only a new order moves on. One that is already shipped, or cancelled, stays so.
+      orderStatus: sql`CASE WHEN ${orders.orderStatus} = 'pending' THEN 'processing' ELSE ${orders.orderStatus} END`,
       razorpayOrderId: updates.razorpayOrderId,
       razorpayPaymentId: updates.razorpayPaymentId,
       updatedAt: new Date(),
     }).where(eq(orders.id, orderId));
-    console.log(`[Orders] Successfully marked DB order ${orderId} as paid`);
     return true;
   }
 
-  const file = await loadFile();
-  const order = file.orders.find((o) => o.id === orderId);
-  if (!order) {
-    console.warn(`[Orders] Order ${orderId} not found in file`);
-    return false;
-  }
-  order.paymentStatus = 'completed';
-  order.orderStatus = 'processing';
-  order.razorpayOrderId = updates.razorpayOrderId;
-  order.razorpayPaymentId = updates.razorpayPaymentId;
-  order.updatedAt = now();
-  await saveFile(file);
-  console.log(`[Orders] Successfully marked file order ${orderId} as paid`);
-  return true;
+  return changeFile(FILE, async () => {
+    const file = await loadFile();
+    const order = file.orders.find((o) => o.id === orderId);
+    if (!order) {
+      return false;
+    }
+    order.paymentStatus = 'completed';
+    if (order.orderStatus === 'pending') order.orderStatus = 'processing';
+    order.razorpayOrderId = updates.razorpayOrderId;
+    order.razorpayPaymentId = updates.razorpayPaymentId;
+    order.updatedAt = now();
+    await saveFile(file);
+    return true;
+  });
 }
 
-export async function setOrderRazorpayId(orderId: number, razorpayOrderId: string) {
+/**
+ * Links an order to its Razorpay order and returns the id that is linked. The first
+ * link stays: a second Razorpay order for the same goods could be paid as well.
+ */
+export async function linkRazorpayOrder(orderId: number, razorpayOrderId: string): Promise<string | null> {
   if (isDatabaseConfigured && db) {
-    await db.update(orders).set({ razorpayOrderId, updatedAt: new Date() }).where(eq(orders.id, orderId));
-    return true;
+    await db.update(orders)
+      .set({ razorpayOrderId, updatedAt: new Date() })
+      .where(and(eq(orders.id, orderId), isNull(orders.razorpayOrderId)));
+    return (await getOrderById(orderId))?.razorpayOrderId ?? null;
   }
-  const file = await loadFile();
-  const order = file.orders.find((o) => o.id === orderId);
-  if (!order) return false;
-  order.razorpayOrderId = razorpayOrderId;
-  order.updatedAt = now();
-  await saveFile(file);
-  return true;
+  return changeFile(FILE, async () => {
+    const file = await loadFile();
+    const order = file.orders.find((o) => o.id === orderId);
+    if (!order) return null;
+    if (!order.razorpayOrderId) {
+      order.razorpayOrderId = razorpayOrderId;
+      order.updatedAt = now();
+      await saveFile(file);
+    }
+    return order.razorpayOrderId;
+  });
 }

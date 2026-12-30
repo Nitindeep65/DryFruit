@@ -1,20 +1,27 @@
-import { Header } from "@/components/header";
-import { Footer } from "@/components/footer";
-import { Analytics } from "@vercel/analytics/next";
+import { CheckoutFooter, Footer } from "@/components/footer";
+import { Header, PhoneBar } from "@/components/header";
+import { ExceptOn } from "@/components/site/except-on";
+import { CalmMotion } from "@/components/site/motion";
+import { currentFestival } from "@/lib/persistence/festivals";
 import { WebsiteOverlays } from "@/components/website-overlays";
 
-export default function WebsiteLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** Pages are kept, so once an hour they look if a festival has begun or ended. The admin's switch works at once. */
+export const revalidate = 3600;
+
+export default async function WebsiteLayout({ children }: { children: React.ReactNode }) {
+  const festival = await currentFestival();
   return (
-    <div className="min-h-full flex flex-col">
-      <Header />
-      <main className="flex-1">{children}</main>
-      <Footer />
-      <WebsiteOverlays />
-      <Analytics />
-    </div>
+    <CalmMotion>
+      <div className="storefront flex min-h-dvh flex-col print:min-h-0">
+        <a href="#content" className="sr-only rounded-lg bg-walnut px-4 py-3 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50">
+          Skip to the page
+        </a>
+        <Header greeting={festival && { text: festival.strip, ground: festival.colours.words === "light" ? festival.colours.ground : null }} />
+        <main id="content" className="flex-1">{children}</main>
+        <ExceptOn path="/checkout" instead={<CheckoutFooter />}><Footer /></ExceptOn>
+        <PhoneBar />
+        <WebsiteOverlays />
+      </div>
+    </CalmMotion>
   );
 }

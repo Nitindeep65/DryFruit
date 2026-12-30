@@ -1,4 +1,5 @@
 import { readJsonFile, writeJsonFile } from "@/lib/file-store";
+import { SHOP } from "@/lib/shop-facts";
 
 export type StoreSettings = {
   storeName: string;
@@ -32,7 +33,7 @@ const FILE = "settings.json";
 export function defaultSettings(): StoreSettings {
   return {
     storeName: "ValleyNuts",
-    storeEmail: "hello@valleynuts.shop",
+    storeEmail: SHOP.email,
     storePhone: "+91 98765 00000",
     storeAddress: "123 Business Park, Mumbai, Maharashtra 400001",
     currency: "INR",
@@ -64,7 +65,15 @@ export async function getSettings(): Promise<StoreSettings> {
 
 export async function saveSettings(partial: Partial<StoreSettings>): Promise<StoreSettings> {
   const current = await getSettings();
-  const next = { ...current, ...partial, updatedAt: new Date().toISOString() };
+  // Keep known settings of the right type only, so nothing else can be stored.
+  const defaults = defaultSettings();
+  const known = Object.fromEntries(
+    Object.entries(partial).filter(
+      ([key, value]) =>
+        Object.hasOwn(defaults, key) && typeof value === typeof defaults[key as keyof StoreSettings]
+    )
+  );
+  const next = { ...current, ...known, updatedAt: new Date().toISOString() };
   await writeJsonFile(FILE, next);
   return next;
 }

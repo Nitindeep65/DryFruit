@@ -1,11 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  FileText, Globe, Sparkles, Save, Layout, Edit3, Eye,
-  Image as ImageIcon, Tag, MessageSquare, Star, Megaphone,
-  CheckCircle2, AlertCircle, RefreshCw, Quote, Plus, Trash2,
-  GripVertical, ToggleLeft, ToggleRight, User, MapPin, X
+import {
+  FileText, Globe, Sparkles, Save, Layout, Edit3, Eye, Star, Megaphone, CheckCircle2,
+  Quote, Plus, Trash2, MapPin, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Separator } from "@/components/ui/separator";
+import { NumberField } from "@/components/ui/number-field";
 import { toast } from "sonner";
 
 const initialContent = {
@@ -85,12 +83,15 @@ const emptyTestimonial: Omit<Testimonial, "id"> = {
   product: "", visible: true, featured: false,
 };
 
+/** A button with only an icon. Its name (`aria-label`) shows above it on hover and focus. */
+const iconButton =
+  "relative h-7 w-7 rounded-lg flex items-center justify-center after:pointer-events-none after:absolute after:right-0 after:bottom-full after:mb-1 after:rounded-md after:bg-walnut after:px-2 after:py-1 after:text-xs after:whitespace-nowrap after:text-cream after:opacity-0 after:content-[attr(aria-label)] hover:after:opacity-100 focus-visible:after:opacity-100";
+
 export default function ContentPage() {
   const [content, setContent] = useState(initialContent);
   const [hasChanges, setHasChanges] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [testimonials, setTestimonials] = useState<Testimonial[]>(initialTestimonials);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
@@ -104,8 +105,6 @@ export default function ContentPage() {
         }
       } catch {
         toast.error("Failed to load content");
-      } finally {
-        setLoading(false);
       }
     })();
   }, []);
@@ -114,7 +113,7 @@ export default function ContentPage() {
   const [testimonialForm, setTestimonialForm] = useState<Omit<Testimonial, "id">>(emptyTestimonial);
   const [testimonialFilter, setTestimonialFilter] = useState<"all" | "visible" | "hidden" | "featured">("all");
 
-  const update = (section: keyof typeof content, field: string, value: any) => {
+  const update = (section: keyof typeof content, field: string, value: unknown) => {
     setContent({ ...content, [section]: { ...content[section], [field]: value } });
     setHasChanges(true);
   };
@@ -530,7 +529,7 @@ export default function ContentPage() {
                           <Star key={s} className={`h-3.5 w-3.5 ${s <= testimonialForm.rating ? "text-amber-400 fill-amber-400" : "text-muted-foreground/20"}`} />
                         ))}
                       </div>
-                      <p className="text-sm text-muted-foreground italic leading-relaxed mb-3">"{testimonialForm.text}"</p>
+                      <p className="text-sm text-muted-foreground italic leading-relaxed mb-3">&quot;{testimonialForm.text}&quot;</p>
                       <div className="flex items-center gap-2.5">
                         <div className="h-8 w-8 rounded-full bg-gradient-to-br from-terracotta to-earth flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
                           {testimonialForm.avatar || "?"}
@@ -626,33 +625,33 @@ export default function ContentPage() {
                             ))}
                           </div>
                         </div>
-                        <p className="text-sm text-muted-foreground italic leading-relaxed">"{t.text}"</p>
+                        <p className="text-sm text-muted-foreground italic leading-relaxed">&quot;{t.text}&quot;</p>
                       </div>
 
                       {/* Actions */}
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <button
                           onClick={() => toggleTestimonialFeatured(t.id)}
-                          title={t.featured ? "Unfeature" : "Feature"}
-                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors ${t.featured ? "bg-gold/20 text-amber-600 hover:bg-gold/30" : "hover:bg-muted text-muted-foreground hover:text-amber-500"}`}>
+                          aria-label={t.featured ? "Unfeature" : "Feature"}
+                          className={`${iconButton} transition-colors ${t.featured ? "bg-gold/20 text-amber-600 hover:bg-gold/30" : "hover:bg-muted text-muted-foreground hover:text-amber-500"}`}>
                           <Star className={`h-3.5 w-3.5 ${t.featured ? "fill-amber-500" : ""}`} />
                         </button>
                         <button
                           onClick={() => toggleTestimonialVisibility(t.id)}
-                          title={t.visible ? "Hide" : "Show"}
-                          className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors ${t.visible ? "hover:bg-muted text-sage hover:text-muted-foreground" : "hover:bg-muted text-muted-foreground hover:text-sage"}`}>
+                          aria-label={t.visible ? "Hide" : "Show"}
+                          className={`${iconButton} transition-colors ${t.visible ? "hover:bg-muted text-sage hover:text-muted-foreground" : "hover:bg-muted text-muted-foreground hover:text-sage"}`}>
                           {t.visible ? <Eye className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5 opacity-40" />}
                         </button>
                         <button
                           onClick={() => openEditTestimonial(t)}
-                          title="Edit"
-                          className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-muted text-muted-foreground hover:text-walnut transition-colors">
+                          aria-label="Edit"
+                          className={`${iconButton} hover:bg-muted text-muted-foreground hover:text-walnut transition-colors`}>
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => deleteTestimonial(t.id)}
-                          title="Delete"
-                          className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-red-50 text-muted-foreground hover:text-red-600 transition-colors">
+                          aria-label="Delete"
+                          className={`${iconButton} hover:bg-red-50 text-muted-foreground hover:text-red-600 transition-colors`}>
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
@@ -694,15 +693,15 @@ export default function ContentPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Minimum Rating to Show</Label>
-                  <Input type="number" min={1} max={5} value={content.reviews.minRating}
-                    onChange={(e) => update("reviews", "minRating", parseInt(e.target.value))} className="h-9" />
+                  <Label htmlFor="minRating" className="text-xs font-semibold">Minimum Rating to Show</Label>
+                  <NumberField id="minRating" min={1} max={5} value={content.reviews.minRating}
+                    onValueChange={(text) => update("reviews", "minRating", parseInt(text))} className="h-9 pointer-coarse:h-11" />
                   <p className="text-xs text-muted-foreground">Only show reviews with this rating or higher</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Max Reviews to Display</Label>
-                  <Input type="number" min={1} max={20} value={content.reviews.maxDisplay}
-                    onChange={(e) => update("reviews", "maxDisplay", parseInt(e.target.value))} className="h-9" />
+                  <Label htmlFor="maxDisplay" className="text-xs font-semibold">Max Reviews to Display</Label>
+                  <NumberField id="maxDisplay" min={1} max={20} value={content.reviews.maxDisplay}
+                    onValueChange={(text) => update("reviews", "maxDisplay", parseInt(text))} className="h-9 pointer-coarse:h-11" />
                 </div>
               </div>
               <Button size="sm" className="bg-terracotta hover:bg-terracotta/90 h-9 gap-1.5" onClick={() => handleSave("Reviews")}>

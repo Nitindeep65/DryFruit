@@ -4,48 +4,7 @@ import { eq, gte, desc, sql as drizzleSql } from "drizzle-orm";
 import * as orderPersistence from "./orders";
 import * as productPersistence from "./products";
 import * as customerPersistence from "./customers";
-
-function sampleData() {
-  return {
-    overview: {
-      totalOrders: 1234,
-      totalRevenue: 456789.5,
-      totalCustomers: 892,
-      totalProducts: 24,
-      avgOrderValue: 370.15,
-      pendingOrders: 12,
-    },
-    ordersByStatus: [
-      { status: "delivered", count: 892 },
-      { status: "processing", count: 156 },
-      { status: "pending", count: 98 },
-      { status: "shipped", count: 88 },
-    ],
-    recentOrders: [
-      { id: 1, orderNumber: "VN-0001", total: 1299, status: "delivered", customerName: "Priya S.", createdAt: new Date().toISOString() },
-      { id: 2, orderNumber: "VN-0002", total: 2599, status: "processing", customerName: "Rahul M.", createdAt: new Date().toISOString() },
-      { id: 3, orderNumber: "VN-0003", total: 899, status: "pending", customerName: "Guest", createdAt: new Date().toISOString() },
-    ],
-    topProducts: [
-      { name: "Kashmiri Walnuts", totalSold: 456, revenue: 181544 },
-      { name: "Premium Almonds", totalSold: 389, revenue: 233489 },
-    ],
-    revenueByDay: [
-      { date: "2026-05-20", revenue: 15420, orders: 12 },
-      { date: "2026-05-21", revenue: 23150, orders: 18 },
-      { date: "2026-05-22", revenue: 18900, orders: 15 },
-    ],
-    lowStockProducts: [],
-    categoryBreakdown: [
-      { name: "Nuts", value: 35, color: "#C17F59" },
-      { name: "Dried Fruits", value: 25, color: "#D4A574" },
-      { name: "Seeds", value: 15, color: "#6B8E6B" },
-      { name: "Mixes", value: 15, color: "#8B7355" },
-      { name: "Gifts", value: 10, color: "#E07A5F" },
-    ],
-    activityFeed: [],
-  };
-}
+import { safeError } from "@/lib/safe-error";
 
 const CATEGORY_COLORS: Record<string, string> = {
   nuts: "#C17F59",
@@ -55,6 +14,21 @@ const CATEGORY_COLORS: Record<string, string> = {
   "nut-butters": "#8B7355",
   "gift-boxes": "#E07A5F",
 };
+
+/** The cities with the most orders. `total` is in paise, the result in rupees. */
+function salesByCity(list: { shippingAddress: unknown; total: number }[]) {
+  const cities = new Map<string, { city: string; orders: number; revenue: number }>();
+  for (const order of list) {
+    const name = (order.shippingAddress as { city?: unknown } | null)?.city;
+    if (typeof name !== "string" || !name.trim()) continue;
+    const key = name.trim().toLowerCase();
+    const entry = cities.get(key) ?? { city: name.trim(), orders: 0, revenue: 0 };
+    entry.orders += 1;
+    entry.revenue += order.total / 100;
+    cities.set(key, entry);
+  }
+  return [...cities.values()].sort((a, b) => b.orders - a.orders).slice(0, 8);
+}
 
 export async function getAnalytics(days = 30) {
   if (isDatabaseConfigured && db) {
@@ -70,7 +44,9 @@ export async function getAnalytics(days = 30) {
 
       // Get unique customer emails across registered users and guest checkouts
       const dbUsers = await db.select({ email: users.email }).from(users);
-      const dbOrders = await db.select({ guestEmail: orders.guestEmail }).from(orders);
+      const dbOrders = await db
+        .select({ guestEmail: orders.guestEmail, shippingAddress: orders.shippingAddress, total: orders.total })
+        .from(orders);
       const uniqueEmails = new Set<string>();
       dbUsers.forEach(u => uniqueEmails.add(u.email.toLowerCase()));
       dbOrders.forEach(o => {
@@ -98,7 +74,7 @@ export async function getAnalytics(days = 30) {
       }).from(orderItems).groupBy(orderItems.productName).orderBy(drizzleSql`SUM(${orderItems.quantity}) DESC`).limit(5);
 
       const revenueByDayRaw = await db.select({
-        date: drizzleSql`DATE(${orders.createdAt})`,
+        date: drizzleSql<string>`DATE(${orders.createdAt})`,
         revenue: drizzleSql`SUM(${orders.total})`.mapWith(Number),
         orders: drizzleSql`COUNT(*)`.mapWith(Number),
       }).from(orders).where(gte(orders.createdAt, startDate)).groupBy(drizzleSql`DATE(${orders.createdAt})`);
@@ -114,7 +90,7 @@ export async function getAnalytics(days = 30) {
 
       for (const row of revenueByDayRaw) {
         if (row.date) {
-          const formattedDate = new Date(row.date as any).toISOString().slice(0, 10);
+          const formattedDate = new Date(row.date).toISOString().slice(0, 10);
           if (dateMap[formattedDate]) {
             dateMap[formattedDate].revenue = row.revenue / 100;
             dateMap[formattedDate].orders = row.orders;
@@ -170,10 +146,13 @@ export async function getAnalytics(days = 30) {
         revenueByDay,
         lowStockProducts,
         categoryBreakdown,
+        cityData: salesByCity(dbOrders),
         source: "database" as const,
       };
     } catch (e) {
-      console.error("Analytics DB error:", e);
+      // Do not fall through: the file store holds sample orders, not real ones.
+      console.error("Analytics DB error:", safeError(e));
+      throw e;
     }
   }
 
@@ -240,30 +219,29 @@ export async function getAnalytics(days = 30) {
     topProducts: Object.values(productSales)
       .sort((a, b) => b.totalSold - a.totalSold)
       .slice(0, 5),
-    revenueByDay: buildWeeklyRevenue(orderList),
+    revenueByDay: salesByDay(orderList, days),
     lowStockProducts,
     categoryBreakdown,
+    cityData: salesByCity(orderList),
     source: "file" as const,
   };
 }
 
-function buildWeeklyRevenue(orderList: Awaited<ReturnType<typeof orderPersistence.listOrders>>["orders"]) {
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const map: Record<string, { revenue: number; orders: number }> = {};
-  for (const d of days) map[d] = { revenue: 0, orders: 0 };
-
-  for (const o of orderList) {
-    if (o.orderStatus === "cancelled") continue;
-    const day = days[new Date(o.createdAt || Date.now()).getDay()];
-    map[day].revenue += o.total / 100;
-    map[day].orders += 1;
+function salesByDay(orderList: Awaited<ReturnType<typeof orderPersistence.listOrders>>["orders"], days: number) {
+  const byDate = new Map<string, { date: string; revenue: number; orders: number }>();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const date = d.toISOString().slice(0, 10);
+    byDate.set(date, { date, revenue: 0, orders: 0 });
   }
 
-  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => ({
-    day,
-    revenue: map[day].revenue,
-    orders: map[day].orders,
-  }));
+  for (const o of orderList) {
+    if (o.orderStatus === "cancelled" || !o.createdAt) continue;
+    const entry = byDate.get(new Date(o.createdAt).toISOString().slice(0, 10));
+    if (!entry) continue;
+    entry.revenue += o.total / 100;
+    entry.orders += 1;
+  }
+  return [...byDate.values()];
 }
-
-export { sampleData };

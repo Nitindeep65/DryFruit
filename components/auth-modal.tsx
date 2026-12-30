@@ -1,549 +1,170 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence, useAnimation } from "framer-motion";
-import {
-  X, Phone, ChevronRight, ArrowLeft, Shield, Sparkles,
-  CheckCircle2, Loader2, AlertCircle, Smartphone, Lock, Mail,
-} from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { CircleCheck, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth-context";
-import { Separator } from "@/components/ui/separator";
+import { SHOP } from "@/lib/shop-facts";
+import { cn } from "@/lib/utils";
 
-// Google "G" SVG icon (no lucide equivalent)
-function GoogleIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none">
-      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
-      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-    </svg>
-  );
-}
+/** Off since before the redesign. True shows "Continue with your mobile number"; Firebase then needs phone sign-in. */
+const PHONE_SIGN_IN: boolean = false;
+
+/** What the sign-in service says when the shop has no keys for it. */
+const NOT_SET_UP = "Authentication is not configured";
+
+const fieldStyle = "h-12 border-walnut/50 bg-card px-3.5 text-base text-walnut md:text-base focus-visible:border-walnut";
 
 export function AuthModal() {
-  const {
-    isAuthOpen, authStep, closeAuth,
-    signInWithGoogle, sendOtp, verifyOtp,
-    authError, clearAuthError,
-  } = useAuth();
+  const { isAuthOpen, authStep, openAuth, closeAuth, signInWithGoogle, sendOtp, verifyOtp, authError, clearAuthError } = useAuth();
 
-  const [phone, setPhone]         = useState("");
-  const [otp, setOtp]             = useState("");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
   const [showPhone, setShowPhone] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [focusedInput, setFocusedInput] = useState<string | null>(null);
-  const shakeControls = useAnimation();
-  const otpInputRef = useRef<HTMLInputElement>(null);
+  /** What the shopper pressed last. While it runs, its screen stays, with a busy button. */
+  const [pressed, setPressed] = useState<"google" | "send" | "resend" | "verify">("google");
 
-  // Reset local state when modal opens/closes
-  useEffect(() => {
-    if (!isAuthOpen) { setPhone(""); setOtp(""); setShowPhone(false); }
-  }, [isAuthOpen]);
+  // Start empty the next time the window opens.
+  const [wasOpen, setWasOpen] = useState(isAuthOpen);
+  if (wasOpen !== isAuthOpen) {
+    setWasOpen(isAuthOpen);
+    if (!isAuthOpen) { setPhone(""); setCode(""); setShowPhone(false); }
+  }
 
-  const handleSendOtp = async () => {
-    const digits = phone.replace(/\D/g, "");
-    const formatted = phone.trim().startsWith("+") ? phone.trim() : `+91${digits}`;
-    await sendOtp(formatted);
+  const busy = authStep === "loading";
+  const screen =
+    authStep === "success" ? "success"
+    : authStep === "otp-entry" || (busy && (pressed === "verify" || pressed === "resend")) ? "code"
+    : authStep === "phone-entry" || showPhone ? "phone"
+    : "choose";
+
+  const send = (as: "send" | "resend") => {
+    setPressed(as);
+    setCode("");
+    return sendOtp(`+91${phone}`);
   };
 
-  const handleClose = () => { clearAuthError(); closeAuth(); };
-
-  // Determine which "local" step to show when authStep === "method"
-  const localStep: string =
-    authStep === "method" && showPhone ? "phone-entry" :
-    authStep;
-
-  // Shake animation on error
-  useEffect(() => {
-    if (authError) {
-      shakeControls.start({
-        x: [0, -10, 10, -10, 10, 0],
-        transition: { duration: 0.4 }
-      });
-    }
-  }, [authError, shakeControls]);
+  const text = {
+    choose: { title: "Sign in", why: "Your orders are kept in your account, so you can follow them and find them again." },
+    phone: { title: "Your mobile number", why: "We send a code with 6 digits to this number." },
+    code: { title: "Enter the code", why: `We sent 6 digits to +91 ${phone}.` },
+    success: { title: "You are signed in", why: "This window closes by itself." },
+  }[screen];
 
   return (
-    <AnimatePresence>
-      {isAuthOpen && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            key="backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={handleClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[300]"
-          />
+    <Dialog
+      open={isAuthOpen}
+      onOpenChange={(open) => !open && closeAuth()}
+      // A press beside the window must not throw away a number or a code.
+      disablePointerDismissal={screen !== "choose" || busy}
+    >
+      {/* Near the top on a phone, so the keyboard does not cover it. */}
+      <DialogContent
+        showCloseButton={false}
+        className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 gap-0 overflow-y-auto overscroll-contain bg-background p-5 sm:top-1/2 sm:max-w-md sm:-translate-y-1/2 sm:p-7"
+      >
+        <DialogTitle className="pr-12 pt-1 text-[1.75rem] leading-tight text-walnut">{text.title}</DialogTitle>
+        <DialogDescription className="mt-1 text-base leading-relaxed">{text.why}</DialogDescription>
 
-          {/* Modal */}
-          <motion.div
-            key="modal"
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 16 }}
-            transition={{ type: "spring", stiffness: 320, damping: 30 }}
-            className="fixed inset-0 z-[301] flex items-center justify-center px-4"
-          >
-            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
+        {authError && (
+          <p role="alert" className="mt-4 rounded-lg border border-destructive/40 bg-card p-3.5 text-sm leading-relaxed text-destructive">
+            {authError === NOT_SET_UP ? `Sign-in does not work at the moment. Please try again later, or write to ${SHOP.email}.` : authError}
+          </p>
+        )}
 
-              {/* ── Top brand strip with animated gradient ── */}
-              <div className="relative bg-walnut px-6 pt-7 pb-8 overflow-hidden">
-                {/* Animated background accent */}
-                <motion.div 
-                  className="absolute inset-0 bg-gradient-to-r from-terracotta/20 via-walnut to-amber-900/20"
-                  animate={{ 
-                    backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
-                  }}
-                  transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
-                  style={{ backgroundSize: "200% 200%" }}
-                />
-                
-                <button
-                  onClick={handleClose}
-                  className="absolute top-4 right-4 h-8 w-8 rounded-full bg-white/10 flex items-center justify-center text-white/60 hover:bg-white/20 hover:text-white transition-colors z-10"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+        {screen === "choose" && (
+          <div className="mt-6 space-y-3">
+            <Button variant="quiet" size="xl" disabled={busy} onClick={() => { setPressed("google"); signInWithGoogle(); }} className="w-full bg-card">
+              {busy ? <Loader2 className="size-5 animate-spin" /> : <GoogleIcon />}
+              {busy ? "Waiting for Google…" : "Continue with Google"}
+            </Button>
+            {PHONE_SIGN_IN && (
+              <Button variant="quiet" size="xl" disabled={busy} onClick={() => { clearAuthError(); setShowPhone(true); }} className="w-full bg-card">
+                Continue with your mobile number
+              </Button>
+            )}
+            <p className="pt-2 text-sm leading-relaxed text-muted-foreground">
+              By signing in you agree to our{" "}
+              <Link href="/terms" onClick={closeAuth} className="text-walnut underline underline-offset-4">terms</Link> and{" "}
+              <Link href="/terms#privacy" onClick={closeAuth} className="text-walnut underline underline-offset-4">privacy policy</Link>.
+            </p>
+          </div>
+        )}
 
-                <motion.div 
-                  className="flex items-center gap-3 mb-5 relative z-10"
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1 }}
-                >
-                  <motion.div 
-                    className="h-10 w-10 rounded-xl bg-terracotta flex items-center justify-center shadow-lg"
-                    whileHover={{ rotate: [0, -10, 10, 0], scale: 1.1 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <span className="text-xl">🥜</span>
-                  </motion.div>
-                  <span className="text-xl font-bold text-white tracking-tight">
-                    ValleyNuts<span className="text-terracotta">.</span>
-                  </span>
-                </motion.div>
-
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={localStep}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.2 }}
-                    className="relative z-10"
-                  >
-                    <h2 className="text-2xl font-bold text-white leading-tight">
-                      {localStep === "otp-entry" ? "Verify your number" :
-                       localStep === "phone-entry" ? "Enter your phone" :
-                       authStep === "success" ? "Welcome back!" :
-                       "Sign in to continue"}
-                    </h2>
-                    <p className="text-white/50 text-sm mt-1">
-                      {localStep === "otp-entry" ? (
-                        <span className="flex items-center gap-1">
-                          <Shield className="h-3 w-3" /> OTP sent to +91 {phone}
-                        </span>
-                      ) :
-                       localStep === "phone-entry" ? "We'll send a secure 6-digit code" :
-                       authStep === "success" ? "You're all set to explore premium dry fruits" :
-                       "Access your orders, wishlist & exclusive offers"}
-                    </p>
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-
-              {/* ── Form area ── */}
-              <div className="px-6 py-6 space-y-4">
-
-                {/* Loading */}
-                {authStep === "loading" && (
-                  <div className="flex flex-col items-center py-6 gap-3">
-                    <div className="h-12 w-12 rounded-full border-2 border-terracotta/20 border-t-terracotta animate-spin" />
-                    <p className="text-sm text-muted-foreground font-medium">Please wait…</p>
-                  </div>
-                )}
-
-                {/* Success */}
-                {authStep === "success" && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.8 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="flex flex-col items-center py-6 gap-3"
-                  >
-                    <div className="h-16 w-16 rounded-full bg-sage/10 border-2 border-sage/30 flex items-center justify-center">
-                      <CheckCircle2 className="h-8 w-8 text-sage" />
-                    </div>
-                    <p className="text-sm text-muted-foreground text-center">You&apos;re signed in successfully.</p>
-                  </motion.div>
-                )}
-
-                {/* Method choice */}
-                {localStep === "method" && (
-                  <motion.div 
-                    className="space-y-3"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.2 }}
-                  >
-                    <AnimatePresence>
-                      {authError && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -10, scale: 0.95 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -10 }}
-                        >
-                          <ErrorBanner message={authError} />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    {/* Google */}
-                    <motion.button
-                      onClick={signInWithGoogle}
-                      className="w-full flex items-center gap-4 border border-earth/15 rounded-2xl px-4 py-3.5 hover:bg-muted/40 hover:border-earth/30 hover:shadow-lg transition-all group text-left relative overflow-hidden"
-                      whileHover={{ scale: 1.01, y: -2 }}
-                      whileTap={{ scale: 0.99 }}
-                    >
-                      <motion.div 
-                        className="h-9 w-9 rounded-xl bg-white border border-earth/15 shadow-sm flex items-center justify-center shrink-0"
-                        whileHover={{ rotate: 360 }}
-                        transition={{ duration: 0.5 }}
-                      >
-                        <GoogleIcon className="h-5 w-5" />
-                      </motion.div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-walnut">Continue with Google</p>
-                        <p className="text-xs text-muted-foreground">Fast & secure sign-in</p>
-                      </div>
-                      <motion.div
-                        initial={{ x: 0 }}
-                        whileHover={{ x: 3 }}
-                      >
-                        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-walnut shrink-0 transition-colors" />
-                      </motion.div>
-                    </motion.button>
-
-                    <div className="flex items-center gap-3 py-1">
-                      <div className="flex-1 h-px bg-earth/10" />
-                      <span className="text-xs text-muted-foreground font-medium">or</span>
-                      <div className="flex-1 h-px bg-earth/10" />
-                    </div>
-
-                    {/* Phone - Temporarily disabled */}
-                    {/* <motion.button
-                      onClick={() => { clearAuthError(); setShowPhone(true); }}
-                      className="w-full flex items-center gap-4 border border-earth/15 rounded-2xl px-4 py-3.5 hover:bg-muted/40 hover:border-terracotta/30 hover:shadow-lg transition-all group text-left relative overflow-hidden"
-                      whileHover={{ scale: 1.01, y: -2 }}
-                      whileTap={{ scale: 0.99 }}
-                    >
-                      <motion.div 
-                        className="h-9 w-9 rounded-xl bg-terracotta/8 border border-terracotta/15 flex items-center justify-center shrink-0"
-                        animate={{ y: [0, -2, 0] }}
-                        transition={{ duration: 2, repeat: Infinity }}
-                      >
-                        <Smartphone className="h-5 w-5 text-terracotta" />
-                      </motion.div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-walnut">Continue with Phone</p>
-                        <p className="text-xs text-muted-foreground">OTP on your Indian number</p>
-                      </div>
-                      <motion.div
-                        initial={{ x: 0 }}
-                        whileHover={{ x: 3 }}
-                      >
-                        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-terracotta shrink-0 transition-colors" />
-                      </motion.div>
-                    </motion.button> */}
-
-                    {/* Enhanced Trust badges */}
-                    <div className="grid grid-cols-3 gap-2 pt-2">
-                      {[
-                        { icon: Lock, label: "Secure", color: "text-emerald-600" },
-                        { icon: Shield, label: "No Spam", color: "text-blue-600" },
-                        { icon: Sparkles, label: "Instant", color: "text-amber-600" },
-                      ].map(({ icon: Icon, label, color }) => (
-                        <motion.div 
-                          key={label}
-                          className="flex flex-col items-center gap-1 p-2 rounded-xl bg-muted/30"
-                          whileHover={{ scale: 1.05, backgroundColor: "rgba(180, 83, 9, 0.05)" }}
-                        >
-                          <Icon className={`h-4 w-4 ${color}`} />
-                          <span className="text-[10px] text-muted-foreground font-medium">{label}</span>
-                        </motion.div>
-                      ))}
-                    </div>
-
-                    <motion.p 
-                      className="text-[10px] text-muted-foreground text-center leading-relaxed"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 0.3 }}
-                    >
-                      By continuing you agree to our{" "}
-                      <span className="underline cursor-pointer hover:text-walnut transition-colors">Terms</span> &amp;{" "}
-                      <span className="underline cursor-pointer hover:text-walnut transition-colors">Privacy Policy</span>.
-                    </motion.p>
-                  </motion.div>
-                )}
-
-                {/* Phone entry */}
-                {localStep === "phone-entry" && (
-                  <motion.div 
-                    className="space-y-4"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <motion.button
-                      onClick={() => { setShowPhone(false); clearAuthError(); }}
-                      className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-walnut transition-colors font-medium"
-                      whileHover={{ x: -3 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" /> Back
-                    </motion.button>
-
-                    <AnimatePresence>
-                      {authError && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -10, scale: 0.95 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -10 }}
-                        >
-                          <ErrorBanner message={authError} />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    <motion.div 
-                      className="flex gap-2"
-                      animate={shakeControls}
-                    >
-                      <motion.div 
-                        className="flex items-center gap-2 px-3 h-11 border border-earth/20 rounded-xl bg-muted/30 text-sm font-semibold text-walnut shrink-0"
-                        whileHover={{ scale: 1.02 }}
-                      >
-                        <motion.span
-                          animate={{ rotate: [0, 10, 0] }}
-                          transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
-                        >
-                          🇮🇳
-                        </motion.span>
-                        <span className="text-muted-foreground">+91</span>
-                      </motion.div>
-                      <div className="relative flex-1">
-                        <Input
-                          type="tel"
-                          value={phone}
-                          onChange={e => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                          onFocus={() => setFocusedInput('phone')}
-                          onBlur={() => setFocusedInput(null)}
-                          placeholder="98765 43210"
-                          className="h-11 text-sm border-earth/20 focus:border-terracotta rounded-xl flex-1 font-medium tracking-wide transition-all"
-                          onKeyDown={e => e.key === "Enter" && phone.length === 10 && handleSendOtp()}
-                          autoFocus
-                        />
-                        <AnimatePresence>
-                          {focusedInput === 'phone' && (
-                            <motion.div
-                              className="absolute -bottom-1 left-0 right-0 h-0.5 bg-terracotta rounded-full"
-                              initial={{ scaleX: 0 }}
-                              animate={{ scaleX: 1 }}
-                              exit={{ scaleX: 0 }}
-                              transition={{ duration: 0.2 }}
-                            />
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    </motion.div>
-
-                    {/* Remember me checkbox */}
-                    <motion.div 
-                      className="flex items-center gap-2"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 0.2 }}
-                    >
-                      <motion.button
-                        onClick={() => setRememberMe(!rememberMe)}
-                        className={`h-4 w-4 rounded border-2 flex items-center justify-center transition-colors ${
-                          rememberMe ? "bg-terracotta border-terracotta" : "border-earth/30"
-                        }`}
-                        whileTap={{ scale: 0.9 }}
-                      >
-                        {rememberMe && <CheckCircle2 className="h-3 w-3 text-white" />}
-                      </motion.button>
-                      <span className="text-xs text-muted-foreground">Keep me signed in on this device</span>
-                    </motion.div>
-
-                    <motion.div
-                      whileHover={{ scale: phone.length === 10 ? 1.02 : 1 }}
-                      whileTap={{ scale: phone.length === 10 ? 0.98 : 1 }}
-                    >
-                      <Button
-                        onClick={handleSendOtp}
-                        disabled={phone.replace(/\D/g, "").length < 10}
-                        className="w-full bg-walnut hover:bg-walnut/90 h-11 rounded-xl text-sm font-semibold gap-2 relative overflow-hidden group"
-                      >
-                        <motion.span
-                          className="absolute inset-0 bg-white/10"
-                          initial={{ x: "-100%" }}
-                          whileHover={{ x: "100%" }}
-                          transition={{ duration: 0.5 }}
-                        />
-                        <Phone className="h-4 w-4 relative z-10" /> 
-                        <span className="relative z-10">Send OTP</span>
-                      </Button>
-                    </motion.div>
-
-                    <motion.p 
-                      className="text-[10px] text-muted-foreground text-center"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 0.3 }}
-                    >
-                      <Shield className="h-3 w-3 inline mr-1" />
-                      Your number is encrypted and secure
-                    </motion.p>
-                  </motion.div>
-                )}
-
-                {/* OTP entry */}
-                {localStep === "otp-entry" && (
-                  <motion.div 
-                    className="space-y-4"
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: -20 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <AnimatePresence>
-                      {authError && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -10, scale: 0.95 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: -10 }}
-                        >
-                          <ErrorBanner message={authError} />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    <motion.div 
-                      className="relative"
-                      animate={shakeControls}
-                    >
-                      <Input
-                        ref={otpInputRef}
-                        type="text"
-                        inputMode="numeric"
-                        value={otp}
-                        onChange={e => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                        onFocus={() => setFocusedInput('otp')}
-                        onBlur={() => setFocusedInput(null)}
-                        placeholder="0 0 0 0 0 0"
-                        className="h-14 text-center text-2xl tracking-[0.6em] border-earth/20 focus:border-terracotta rounded-xl font-mono font-bold transition-all"
-                        onKeyDown={e => e.key === "Enter" && otp.length === 6 && verifyOtp(otp)}
-                        autoFocus
-                      />
-                      <AnimatePresence>
-                        {otp.length === 6 && (
-                          <motion.div 
-                            className="absolute right-3 top-1/2 -translate-y-1/2"
-                            initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0, opacity: 0 }}
-                            transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                          >
-                            <CheckCircle2 className="h-5 w-5 text-sage" />
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                      <AnimatePresence>
-                        {focusedInput === 'otp' && (
-                          <motion.div
-                            className="absolute -bottom-1 left-0 right-0 h-0.5 bg-terracotta rounded-full"
-                            initial={{ scaleX: 0 }}
-                            animate={{ scaleX: 1 }}
-                            exit={{ scaleX: 0 }}
-                            transition={{ duration: 0.2 }}
-                          />
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-
-                    {/* Progress dots with animation */}
-                    <div className="flex justify-center gap-2">
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <motion.div 
-                          key={i} 
-                          className={`h-1.5 w-6 rounded-full ${
-                            i < otp.length ? "bg-terracotta" : "bg-earth/15"
-                          }`}
-                          initial={false}
-                          animate={{
-                            scale: i < otp.length ? [1, 1.2, 1] : 1,
-                            backgroundColor: i < otp.length ? "#c2410c" : "rgba(87, 83, 78, 0.15)"
-                          }}
-                          transition={{ duration: 0.2 }}
-                        />
-                      ))}
-                    </div>
-
-                    <motion.div
-                      whileHover={{ scale: otp.length === 6 ? 1.02 : 1 }}
-                      whileTap={{ scale: otp.length === 6 ? 0.98 : 1 }}
-                    >
-                      <Button
-                        onClick={() => verifyOtp(otp)}
-                        disabled={otp.length < 6}
-                        className="w-full bg-walnut hover:bg-walnut/90 h-11 rounded-xl text-sm font-semibold gap-2 relative overflow-hidden group"
-                      >
-                        <motion.span
-                          className="absolute inset-0 bg-white/10"
-                          initial={{ x: "-100%" }}
-                          whileHover={{ x: "100%" }}
-                          transition={{ duration: 0.5 }}
-                        />
-                        <CheckCircle2 className="h-4 w-4 relative z-10" />
-                        <span className="relative z-10">Verify & Sign In</span>
-                      </Button>
-                    </motion.div>
-
-                    <motion.button
-                      onClick={() => { setOtp(""); handleSendOtp(); }}
-                      className="w-full text-xs text-muted-foreground hover:text-terracotta transition-colors font-medium"
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.99 }}
-                    >
-                      Didn&apos;t receive it? <span className="underline">Resend OTP</span>
-                    </motion.button>
-                  </motion.div>
-                )}
-
-              </div>
-
-              {/* reCAPTCHA container (invisible) */}
-              <div id="recaptcha-container" className="hidden" />
+        {screen === "phone" && (
+          <form onSubmit={(event) => { event.preventDefault(); if (phone.length === 10) send("send"); }} className="mt-6">
+            <label htmlFor="sign-in-phone" className="mb-1.5 block text-sm font-semibold text-walnut">Mobile number</label>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-medium text-muted-foreground" aria-hidden="true">+91</span>
+              <Input
+                id="sign-in-phone"
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                value={phone}
+                // A pasted or filled-in number can start with 0 or +91.
+                onChange={(event) => setPhone(event.target.value.replace(/\D/g, "").replace(/^(91|0)(?=\d{10})/, "").slice(0, 10))}
+                placeholder="98765 43210"
+                aria-describedby="sign-in-phone-hint"
+                autoFocus
+                className={fieldStyle}
+              />
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+            <p id="sign-in-phone-hint" className="mt-1.5 text-sm text-muted-foreground">10 digits, an Indian number</p>
+            <Button type="submit" variant="cta" size="xl" disabled={busy || phone.length < 10} className="mt-5 w-full">
+              {busy ? <><Loader2 className="animate-spin" /> Sending…</> : "Send the code"}
+            </Button>
+            <TextButton disabled={busy} onClick={() => { openAuth(); setShowPhone(false); }}>Sign in another way</TextButton>
+          </form>
+        )}
+
+        {screen === "code" && (
+          <form onSubmit={(event) => { event.preventDefault(); if (code.length === 6) { setPressed("verify"); verifyOtp(code); } }} className="mt-6">
+            <label htmlFor="sign-in-code" className="mb-1.5 block text-sm font-semibold text-walnut">Code from the message</label>
+            <Input
+              id="sign-in-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+              autoFocus
+              className={cn(fieldStyle, "text-xl font-semibold tracking-[0.3em] tabular-nums md:text-xl")}
+            />
+            <Button type="submit" variant="cta" size="xl" disabled={busy || code.length < 6} className="mt-5 w-full">
+              {busy ? <><Loader2 className="animate-spin" /> {pressed === "resend" ? "Sending…" : "Checking…"}</> : "Sign in"}
+            </Button>
+            <div className="flex flex-wrap justify-between gap-x-4">
+              <TextButton disabled={busy} onClick={() => send("resend")}>Send a new code</TextButton>
+              <TextButton disabled={busy} onClick={() => { openAuth(); setShowPhone(true); setCode(""); }}>Change the number</TextButton>
+            </div>
+          </form>
+        )}
+
+        {screen === "success" && <CircleCheck className="mt-6 size-9 text-sage" strokeWidth={1.5} aria-hidden="true" />}
+
+        {/* Last, so the focus starts at the way to sign in. */}
+        <DialogClose render={<Button variant="ghost" size="icon-touch" className="absolute right-3 top-3 sm:right-5 sm:top-5" />} aria-label="Close"><X /></DialogClose>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-function ErrorBanner({ message }: { message: string }) {
+function TextButton(props: React.ComponentProps<"button">) {
+  return <button type="button" className="mt-2 h-11 text-sm font-semibold text-terracotta underline underline-offset-4 disabled:opacity-50" {...props} />;
+}
+
+// Google's own "G", which lucide does not have. Google asks for these colours.
+function GoogleIcon() {
   return (
-    <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-      <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
-      <p className="text-xs text-red-600">{message}</p>
-    </div>
+    <svg className="size-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05" />
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+    </svg>
   );
 }

@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getContent, saveContent } from '@/lib/persistence/content';
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const content = await getContent();
     return NextResponse.json({ success: true, content });
@@ -12,6 +16,9 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const content = await saveContent(body);

@@ -1,10 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { 
-  Store, Truck, CreditCard, Bell, Shield, Globe, User, Palette,
-  Save, Eye, EyeOff, Key, AlertCircle, CheckCircle2
-} from "lucide-react";
+import { Store, Truck, CreditCard, Bell, Shield, Save, Key, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -14,16 +11,30 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { NumberField } from "@/components/ui/number-field";
+import { SelectField } from "@/components/ui/select-field";
 import { toast } from "sonner";
+import { SHOP } from "@/lib/shop-facts";
+
+const currencies = [
+  { value: "INR", label: "INR (₹) - Indian Rupee" },
+  { value: "USD", label: "USD ($) - US Dollar" },
+  { value: "EUR", label: "EUR (€) - Euro" },
+];
+const timezones = [
+  { value: "Asia/Kolkata", label: "Asia/Kolkata (IST)" },
+  { value: "UTC", label: "UTC" },
+  { value: "America/New_York", label: "America/New_York (EST)" },
+];
+const languages = [
+  { value: "en", label: "English" },
+  { value: "hi", label: "Hindi" },
+];
 
 export default function SettingsPage() {
-  const [showPassword, setShowPassword] = useState(false);
   const [settings, setSettings] = useState({
     storeName: "ValleyNuts",
-    storeEmail: "hello@valleynuts.shop",
+    storeEmail: SHOP.email as string,
     storePhone: "+91 98765 00000",
     storeAddress: "123 Business Park, Mumbai, Maharashtra 400001",
     currency: "INR",
@@ -45,9 +56,6 @@ export default function SettingsPage() {
     allowGuestCheckout: true,
     requireEmailVerification: false,
     twoFactorAuth: false,
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
   });
 
   useEffect(() => {
@@ -56,8 +64,9 @@ export default function SettingsPage() {
         const res = await fetch("/api/admin/settings");
         const data = await res.json();
         if (data.success && data.settings) {
-          const { updatedAt: _, ...rest } = data.settings;
-          setSettings((s) => ({ ...s, ...rest }));
+          const saved = { ...data.settings };
+          delete saved.updatedAt;
+          setSettings((s) => ({ ...s, ...saved }));
         }
       } catch {
         toast.error("Failed to load settings");
@@ -67,11 +76,10 @@ export default function SettingsPage() {
 
   const handleSave = async (section: string) => {
     try {
-      const { currentPassword, newPassword, confirmPassword, ...toSave } = settings;
       const res = await fetch("/api/admin/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toSave),
+        body: JSON.stringify(settings),
       });
       const data = await res.json();
       if (data.success) {
@@ -82,23 +90,6 @@ export default function SettingsPage() {
     } catch {
       toast.error("Failed to save settings");
     }
-  };
-
-  const handlePasswordChange = () => {
-    if (!settings.currentPassword || !settings.newPassword) {
-      toast.error("Please fill in all password fields");
-      return;
-    }
-    if (settings.newPassword !== settings.confirmPassword) {
-      toast.error("New passwords do not match");
-      return;
-    }
-    if (settings.newPassword.length < 8) {
-      toast.error("Password must be at least 8 characters");
-      return;
-    }
-    toast.success("Password changed successfully");
-    setSettings({ ...settings, currentPassword: "", newPassword: "", confirmPassword: "" });
   };
 
   return (
@@ -140,47 +131,39 @@ export default function SettingsPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Store Name</Label>
-                  <Input value={settings.storeName} onChange={(e) => setSettings({...settings, storeName: e.target.value})} className="h-9" />
+                  <Input value={settings.storeName} onChange={(e) => setSettings({...settings, storeName: e.target.value})} className="h-9 pointer-coarse:h-11" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Store Email</Label>
-                  <Input type="email" value={settings.storeEmail} onChange={(e) => setSettings({...settings, storeEmail: e.target.value})} className="h-9" />
+                  <Input type="email" value={settings.storeEmail} onChange={(e) => setSettings({...settings, storeEmail: e.target.value})} className="h-9 pointer-coarse:h-11" />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs font-semibold">Phone Number</Label>
-                  <Input value={settings.storePhone} onChange={(e) => setSettings({...settings, storePhone: e.target.value})} className="h-9" />
+                  <Input value={settings.storePhone} onChange={(e) => setSettings({...settings, storePhone: e.target.value})} className="h-9 pointer-coarse:h-11" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Currency</Label>
-                  <Select value={settings.currency} onValueChange={(v) => v && setSettings({...settings, currency: v})}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="INR">INR (₹) - Indian Rupee</SelectItem>
-                      <SelectItem value="USD">USD ($) - US Dollar</SelectItem>
-                      <SelectItem value="EUR">EUR (€) - Euro</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="currency" className="text-xs font-semibold">Currency</Label>
+                  <SelectField
+                    id="currency" title="Currency" options={currencies}
+                    value={settings.currency} onValueChange={(currency) => setSettings({...settings, currency})}
+                    compact
+                  />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Timezone</Label>
-                  <Select value={settings.timezone} onValueChange={(v) => v && setSettings({...settings, timezone: v})}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Asia/Kolkata">Asia/Kolkata (IST)</SelectItem>
-                      <SelectItem value="UTC">UTC</SelectItem>
-                      <SelectItem value="America/New_York">America/New_York (EST)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="timezone" className="text-xs font-semibold">Timezone</Label>
+                  <SelectField
+                    id="timezone" title="Timezone" options={timezones}
+                    value={settings.timezone} onValueChange={(timezone) => setSettings({...settings, timezone})}
+                    compact
+                  />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Language</Label>
-                  <Select value={settings.language} onValueChange={(v) => v && setSettings({...settings, language: v})}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="en">English</SelectItem>
-                      <SelectItem value="hi">Hindi</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="language" className="text-xs font-semibold">Language</Label>
+                  <SelectField
+                    id="language" title="Language" options={languages}
+                    value={settings.language} onValueChange={(language) => setSettings({...settings, language})}
+                    compact
+                  />
                 </div>
               </div>
               <div className="space-y-1.5">
@@ -220,21 +203,21 @@ export default function SettingsPage() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Free Shipping Threshold (₹)</Label>
-                  <Input type="number" value={settings.freeShippingThreshold}
-                    onChange={(e) => setSettings({...settings, freeShippingThreshold: parseInt(e.target.value)})} className="h-9" />
+                  <Label htmlFor="freeShippingThreshold" className="text-xs font-semibold">Free Shipping Threshold (₹)</Label>
+                  <NumberField id="freeShippingThreshold" value={settings.freeShippingThreshold}
+                    onValueChange={(text) => setSettings({...settings, freeShippingThreshold: parseInt(text)})} className="h-9 pointer-coarse:h-11" />
                   <p className="text-xs text-muted-foreground">Orders above this get free shipping</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Standard Shipping (₹)</Label>
-                  <Input type="number" value={settings.standardShipping}
-                    onChange={(e) => setSettings({...settings, standardShipping: parseInt(e.target.value)})} className="h-9" />
+                  <Label htmlFor="standardShipping" className="text-xs font-semibold">Standard Shipping (₹)</Label>
+                  <NumberField id="standardShipping" value={settings.standardShipping}
+                    onValueChange={(text) => setSettings({...settings, standardShipping: parseInt(text)})} className="h-9 pointer-coarse:h-11" />
                   <p className="text-xs text-muted-foreground">5-7 business days</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Express Shipping (₹)</Label>
-                  <Input type="number" value={settings.expressShipping}
-                    onChange={(e) => setSettings({...settings, expressShipping: parseInt(e.target.value)})} className="h-9" />
+                  <Label htmlFor="expressShipping" className="text-xs font-semibold">Express Shipping (₹)</Label>
+                  <NumberField id="expressShipping" value={settings.expressShipping}
+                    onValueChange={(text) => setSettings({...settings, expressShipping: parseInt(text)})} className="h-9 pointer-coarse:h-11" />
                   <p className="text-xs text-muted-foreground">1-2 business days</p>
                 </div>
               </div>
@@ -339,9 +322,9 @@ export default function SettingsPage() {
               </div>
               <Separator />
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Low Stock Alert Threshold (units)</Label>
-                <Input type="number" value={settings.lowStockAlert}
-                  onChange={(e) => setSettings({...settings, lowStockAlert: parseInt(e.target.value)})} className="h-9 w-40" />
+                <Label htmlFor="lowStockAlert" className="text-xs font-semibold">Low Stock Alert Threshold (units)</Label>
+                <NumberField id="lowStockAlert" value={settings.lowStockAlert}
+                  onValueChange={(text) => setSettings({...settings, lowStockAlert: parseInt(text)})} className="h-9 w-40 pointer-coarse:h-11" />
                 <p className="text-xs text-muted-foreground">Get alerted when product stock falls below this number</p>
               </div>
               <Button size="sm" className="bg-terracotta hover:bg-terracotta/90 h-9 gap-1.5" onClick={() => handleSave("Notification")}>
@@ -356,39 +339,15 @@ export default function SettingsPage() {
           <Card className="border-0 shadow-sm bg-white">
             <CardHeader className="pb-3">
               <CardTitle className="text-walnut text-base flex items-center gap-2">
-                <Key className="h-4 w-4 text-terracotta" /> Change Password
+                <Key className="h-4 w-4 text-terracotta" /> Admin Password
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3 max-w-md">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Current Password</Label>
-                  <div className="relative">
-                    <Input type={showPassword ? "text" : "password"} value={settings.currentPassword}
-                      onChange={(e) => setSettings({...settings, currentPassword: e.target.value})}
-                      placeholder="Enter current password" className="h-9 pr-10" />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-walnut">
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">New Password</Label>
-                  <Input type="password" value={settings.newPassword}
-                    onChange={(e) => setSettings({...settings, newPassword: e.target.value})}
-                    placeholder="Min. 8 characters" className="h-9" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Confirm New Password</Label>
-                  <Input type="password" value={settings.confirmPassword}
-                    onChange={(e) => setSettings({...settings, confirmPassword: e.target.value})}
-                    placeholder="Repeat new password" className="h-9" />
-                </div>
-                <Button size="sm" className="bg-terracotta hover:bg-terracotta/90 h-9 gap-1.5" onClick={handlePasswordChange}>
-                  <Key className="h-3.5 w-3.5" /> Update Password
-                </Button>
-              </div>
+            <CardContent>
+              <p className="text-sm text-muted-foreground max-w-xl">
+                The admin email and password are kept on the server, in <code>ADMIN_EMAIL</code> and <code>ADMIN_PASSWORD</code>.
+                To change them, update those values in your hosting settings (or <code>.env.local</code> on your computer) and
+                redeploy. Every signed-in admin is then signed out.
+              </p>
             </CardContent>
           </Card>
 
@@ -419,8 +378,8 @@ export default function SettingsPage() {
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium text-amber-800">Demo Environment</p>
-                    <p className="text-xs text-amber-700 mt-0.5">This is a demo admin panel. Security features are simulated and not enforced in production.</p>
+                    <p className="text-sm font-medium text-amber-800">Not active yet</p>
+                    <p className="text-xs text-amber-700 mt-0.5">These two switches are saved but the site does not act on them yet.</p>
                   </div>
                 </div>
               </div>

@@ -1,12 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Razorpay from 'razorpay';
 import * as orderPersistence from '@/lib/persistence/orders';
-
-function normalizeEnv(value?: string) {
-  if (!value) return '';
-  // Hosting dashboards sometimes store secrets with accidental wrapping quotes.
-  return value.trim().replace(/^['"]|['"]$/g, '');
-}
+import { inTime, normalizeEnv, razorpayClient } from '@/lib/razorpay';
+import { safeError } from "@/lib/safe-error";
 
 function keyMode(keyId: string) {
   if (keyId.startsWith('rzp_live_')) return 'live';
@@ -31,21 +26,17 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           error: 'Razorpay is not configured on server',
-          diagnostics: { serverMode, serverSuffix },
         },
         { status: 500 }
       );
     }
 
-    const razorpay = new Razorpay({
-      key_id: keyId,
-      key_secret: keySecret,
-    });
+    const razorpay = razorpayClient({ keyId, keySecret });
 
     console.info(`[Razorpay] create-order key mode=${serverMode}, key suffix=${serverSuffix}`);
 
-    const body = await request.json();
-    const { amount, currency = 'INR', receipt, internalOrderId, clientKeyId } = body;
+    const body = await request.json().catch(() => ({}));
+    const { orderNumber, internalOrderId, clientKeyId } = body;
 
     const normalizedClientKeyId = normalizeEnv(typeof clientKeyId === 'string' ? clientKeyId : '');
     if (normalizedClientKeyId && normalizedClientKeyId !== keyId) {
@@ -56,73 +47,72 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           error: 'Payment configuration mismatch. Please redeploy after updating Razorpay environment variables.',
-          diagnostics: { clientMode, clientSuffix, serverMode, serverSuffix },
         },
         { status: 500 }
       );
     }
 
-    // amount must be in paise and at least ₹1 (100 paise)
-    if (!amount || typeof amount !== 'number' || amount < 100) {
-      return NextResponse.json(
-        { success: false, error: 'Amount must be a number ≥ 100 paise (₹1)' },
-        { status: 400 }
-      );
+    // The amount comes from our own saved order, never from the browser. The order
+    // number must match too, so an order cannot be reached by guessing its id.
+    const saved = Number.isInteger(internalOrderId) && internalOrderId > 0 && internalOrderId <= 2147483647
+      ? await orderPersistence.getOrderById(internalOrderId)
+      : null;
+    if (!saved || saved.orderNumber !== orderNumber) {
+      return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
+    }
+    if (saved.paymentStatus !== 'pending' || saved.orderStatus === 'cancelled') {
+      return NextResponse.json({ success: false, error: 'This order can no longer be paid for' }, { status: 409 });
+    }
+    // Razorpay does not accept less than ₹1.
+    if (saved.total < 100) {
+      return NextResponse.json({ success: false, error: 'Order total is too low to pay online' }, { status: 400 });
+    }
+    // Paying again after a failed attempt uses the same Razorpay order.
+    if (saved.razorpayOrderId) {
+      return NextResponse.json({
+        success: true,
+        order_id: saved.razorpayOrderId,
+        amount: saved.total,
+        currency: 'INR',
+      });
     }
 
-    const order = await razorpay.orders.create({
-      amount,
-      currency,
-      receipt: receipt || `rcpt_${Date.now()}`,
-    });
+    const order = await inTime(razorpay.orders.create({
+      amount: saved.total,
+      currency: 'INR',
+      receipt: saved.orderNumber,
+    }));
 
-    // If we were given an internal order id, store the Razorpay order id on it for later verification
-    if (internalOrderId) {
-      try {
-        await orderPersistence.setOrderRazorpayId(Number(internalOrderId), order.id);
-      } catch (e) {
-        console.warn('[Orders] could not persist razorpayOrderId to internal order', e);
-      }
-    }
+    // Without this link the payment could not be matched to the order, so a
+    // failure here must stop the payment.
+    const linked = await orderPersistence.linkRazorpayOrder(saved.id, order.id);
+    if (!linked) throw new Error(`Could not link Razorpay order to order ${saved.id}`);
 
     return NextResponse.json({
       success:   true,
-      order_id:  order.id,
+      // Not always this one: a second click at the same moment can have been first.
+      order_id:  linked,
       amount:    order.amount,
       currency:  order.currency,
     });
   } catch (error: unknown) {
-    console.error('[Razorpay] create-order error:', error);
+    console.error('[Razorpay] create-order error:', safeError(error));
 
     const maybeRzpError = error as {
       statusCode?: number;
       error?: { description?: string; code?: string };
-      message?: string;
     };
 
     const status = typeof maybeRzpError.statusCode === 'number' ? maybeRzpError.statusCode : 500;
-    const message =
-      maybeRzpError.error?.description ||
-      maybeRzpError.message ||
-      'Failed to create order';
+    // Only Razorpay's own description is written for customers. Other errors can
+    // contain database details.
+    const message = maybeRzpError.error?.description || 'Failed to create order';
 
     if (status === 401) {
       const safeKeyId = normalizeEnv(process.env.RAZORPAY_KEY_ID);
       const safeMode = keyMode(safeKeyId);
       const safeSuffix = keySuffix(safeKeyId);
       console.error(`[Razorpay] 401 auth failed with server key mode=${safeMode}, suffix=${safeSuffix}`);
-      return NextResponse.json(
-        {
-          success: false,
-          error: message,
-          diagnostics: {
-            serverMode: safeMode,
-            serverSuffix: safeSuffix,
-            deployRef: process.env.VERCEL_GIT_COMMIT_SHA || process.env.COMMIT_REF || 'unknown',
-          },
-        },
-        { status }
-      );
     }
 
     return NextResponse.json({ success: false, error: message }, { status });

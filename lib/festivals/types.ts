@@ -1,0 +1,60 @@
+/** The decoration of a festival. Each has its own component in components/festival/looks. */
+export type FestivalLook =
+  | "snow" | "string-lights" | "fireworks" | "bonfire" | "kites" | "pennants" | "lanterns"
+  | "moon" | "crescent" | "colours" | "blossom" | "rakhi" | "peacock" | "marigolds" | "petals";
+
+export interface FestivalDates {
+  /** First and last day it shows, in India, both included: "2027-01-12". */
+  from: string;
+  until: string;
+  /** The festival itself, when it is one day. */
+  day?: string;
+}
+
+export interface FestivalLink {
+  label: string;
+  href: string;
+}
+
+export interface Festival {
+  /** Never changes, because the on/off switch in the admin area is saved under it. */
+  id: string;
+  /** For the admin area. */
+  name: string;
+  look: FestivalLook;
+  /** What to call the day in a sentence, when `name` lists more than one festival. */
+  dayName?: string;
+  /** One entry a year. The moon decides many dates, so nobody can work them out ahead. */
+  dates: FestivalDates[];
+  /** The day follows the moon and can move by one. */
+  moon?: true;
+  /** The line at the very top of every page. Keep it under 60 letters. */
+  strip: string;
+  /** Under 40 letters, or it fills a phone. */
+  title: string;
+  text: string;
+  button: FestivalLink;
+  second?: FestivalLink;
+  /** A wide scene in public/festivals. Without one the first three products of the shelf stand in arches. */
+  scene?: { name: string; alt: string };
+  colours: {
+    /** Background of the banner. With a scene: the colour of its left edge. */
+    ground: string;
+    /** "light" words on a dark ground, or "dark" words on a light one. */
+    words: "light" | "dark";
+    /** Lines and small ornaments. */
+    accent: string;
+  };
+  /** These products come first in the list under the banner. */
+  shelf: { title: string; slugs: string[] };
+}
+
+/** What the owner chose in the admin area. */
+export interface FestivalSwitches {
+  /** Hides every festival at once. */
+  allOff: boolean;
+  /** "on" shows it now, whatever the date. "off" hides it. Not listed means by date. */
+  choices: Record<string, "on" | "off">;
+}
+
+export const NO_SWITCHES: FestivalSwitches = { allOff: false, choices: {} };

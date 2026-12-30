@@ -5,10 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import {
-  Sparkles, Star, ArrowRight, Shield, Truck, Award, Leaf,
-  MapPin, CheckCircle, Zap, Gift
-} from "lucide-react";
+import { Sparkles, Star, ArrowRight, Shield, Truck, Award, Leaf, MapPin, CheckCircle, Zap } from "lucide-react";
+
+import type { DBProduct } from "@/lib/product-conversion";
 
 interface HeroContent {
   id: number;
@@ -22,6 +21,7 @@ interface HeroContent {
   imageUrl: string | null;
   badgeText: string | null;
   isActive: boolean;
+  showcase?: { productSlug: string; emoji: string; badge: string; color: string }[] | null;
 }
 
 const defaultHero: HeroContent = {
@@ -75,7 +75,7 @@ const defaultShowcase = [
 export function HeroSection() {
   const [hero, setHero] = useState<HeroContent>(defaultHero);
   const [wordIndex, setWordIndex] = useState(0);
-  const [showcaseProducts, setShowcaseProducts] = useState<any[]>(defaultShowcase);
+  const [showcaseProducts, setShowcaseProducts] = useState(defaultShowcase);
   const [activeProduct, setActiveProduct] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -110,16 +110,15 @@ export function HeroSection() {
         const productsData = await productsRes.json();
 
         if (cmsData.success) {
-          const heroData =
-            cmsData.data.hero?.find((h: any) => h.key === "main" && h.isActive) ||
-            cmsData.data.hero?.[0];
+          const heroes: HeroContent[] = cmsData.data.hero ?? [];
+          const heroData = heroes.find((h) => h.key === "main" && h.isActive) || heroes[0];
           if (heroData) {
             setHero(heroData);
 
             if (heroData.showcase && Array.isArray(heroData.showcase) && heroData.showcase.length > 0) {
-              const dbProducts = productsData.success ? (productsData.products || []) : [];
-              const resolved = heroData.showcase.map((item: any) => {
-                const dbProduct = dbProducts.find((p: any) => p.slug === item.productSlug);
+              const dbProducts: DBProduct[] = productsData.success ? (productsData.products || []) : [];
+              const resolved = heroData.showcase.map((item) => {
+                const dbProduct = dbProducts.find((p) => p.slug === item.productSlug);
                 if (dbProduct) {
                   const variant = dbProduct.variants?.[0];
                   const weightStr = variant ? `${variant.weight}${variant.weightUnit || 'g'}` : "250g";
@@ -136,7 +135,7 @@ export function HeroSection() {
                   };
                 }
                 return defaultShowcase.find((ds) => ds.slug === item.productSlug) || null;
-              }).filter(Boolean);
+              }).filter((card) => card !== null);
 
               if (resolved.length > 0) {
                 setShowcaseProducts(resolved);

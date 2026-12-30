@@ -66,6 +66,8 @@ function defaultCustomers(): CustomersFile {
 async function loadFile(): Promise<CustomersFile> {
   const data = await readJsonFile<CustomersFile | null>(FILE, null as unknown as CustomersFile);
   if (!data?.customers?.length) {
+    // Made-up examples are for local development only. A live shop starts empty.
+    if (process.env.NODE_ENV === "production") return data ?? { ...defaultCustomers(), customers: [] };
     const seeded = defaultCustomers();
     await writeJsonFile(FILE, seeded);
     return seeded;
@@ -180,10 +182,10 @@ export async function listCustomers() {
         name: representativeOrder.guestName || email.split("@")[0],
         email: email,
         phone: representativeOrder.guestPhone || null,
-        addressLine1: (representativeOrder.shippingAddress as any)?.line1 || null,
-        city: (representativeOrder.shippingAddress as any)?.city || null,
-        state: (representativeOrder.shippingAddress as any)?.state || null,
-        pincode: (representativeOrder.shippingAddress as any)?.pincode || null,
+        addressLine1: representativeOrder.shippingAddress?.line1 || null,
+        city: representativeOrder.shippingAddress?.city || null,
+        state: representativeOrder.shippingAddress?.state || null,
+        pincode: representativeOrder.shippingAddress?.pincode || null,
         totalOrders: agg.totalOrders,
         totalSpent: agg.totalSpent,
         joinedDate: agg.firstOrderDate?.toISOString().slice(0, 10) || now().slice(0, 10),

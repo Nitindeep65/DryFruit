@@ -1,28 +1,23 @@
 import { NextResponse } from 'next/server';
-import Razorpay from 'razorpay';
 import * as orderPersistence from '@/lib/persistence/orders';
-
-function normalizeEnv(value?: string) {
-  if (!value) return '';
-  return value.trim().replace(/^['"]|['"]$/g, '');
-}
+import { findOrderPayment, razorpayClient, razorpayKeys, type OrderPayment } from '@/lib/razorpay';
+import { requireAdmin } from "@/lib/admin-auth";
+import { safeError } from "@/lib/safe-error";
 
 export async function POST() {
-  try {
-    const keyId = normalizeEnv(process.env.RAZORPAY_KEY_ID);
-    const keySecret = normalizeEnv(process.env.RAZORPAY_KEY_SECRET);
+  const denied = await requireAdmin();
+  if (denied) return denied;
 
-    if (!keyId || !keySecret) {
+  try {
+    const keys = razorpayKeys();
+    if (!keys) {
       return NextResponse.json({ 
         success: false, 
         error: 'Razorpay credentials not configured' 
       }, { status: 500 });
     }
 
-    const razorpay = new Razorpay({
-      key_id: keyId,
-      key_secret: keySecret,
-    });
+    const razorpay = razorpayClient(keys);
 
     // Fetch all orders from Razorpay (last 100)
     const razorpayOrders = await razorpay.orders.all({ count: 100 });
@@ -30,6 +25,9 @@ export async function POST() {
     console.log('[Sync Razorpay] Found orders:', razorpayOrders.items.length);
 
     const syncedOrders = [];
+    const confirmedOrders: string[] = [];
+    // Money arrived for a cancelled order, or the amount is wrong.
+    const problemOrders: string[] = [];
     const skippedOrders = [];
 
     for (const rzpOrder of razorpayOrders.items) {
@@ -38,6 +36,24 @@ export async function POST() {
         const existing = await orderPersistence.getOrderByRazorpayId(rzpOrder.id);
         
         if (existing.order) {
+          const { id, orderNumber, paymentStatus, orderStatus, razorpayPaymentId } = existing.order;
+          let status: OrderPayment | null = null;
+          if (paymentStatus === 'pending' && rzpOrder.status !== 'created') {
+            // The customer may have paid without their browser telling the shop.
+            status = await findOrderPayment(razorpay, existing.order);
+          } else if (paymentStatus === 'completed' && orderStatus === 'cancelled') {
+            const payment = razorpayPaymentId ? await razorpay.payments.fetch(razorpayPaymentId) : null;
+            if (payment?.status === 'refunded') await orderPersistence.markOrderRefunded(id);
+            else status = 'problem';
+          }
+          if (status === 'paid') confirmedOrders.push(orderNumber);
+          else if (status === 'problem') problemOrders.push(orderNumber);
+          else skippedOrders.push(rzpOrder.id);
+          continue;
+        }
+
+        // Nobody paid, for example after clicking Pay twice at once.
+        if (rzpOrder.status !== 'paid') {
           skippedOrders.push(rzpOrder.id);
           continue;
         }
@@ -72,14 +88,9 @@ export async function POST() {
         });
 
         // Link Razorpay order ID
-        await orderPersistence.setOrderRazorpayId(order.id, rzpOrder.id);
+        await orderPersistence.linkRazorpayOrder(order.id, rzpOrder.id);
 
-        // Mark as paid if payment was captured
-        if (rzpOrder.status === 'paid') {
-          await orderPersistence.markOrderPaid(order.id, {
-            razorpayOrderId: rzpOrder.id,
-          });
-        }
+        await orderPersistence.markOrderPaid(order.id, { razorpayOrderId: rzpOrder.id });
 
         syncedOrders.push({
           razorpayOrderId: rzpOrder.id,
@@ -87,20 +98,25 @@ export async function POST() {
           orderNumber: order.orderNumber,
         });
       } catch (error) {
-        console.error('[Sync Razorpay] Error syncing order:', rzpOrder.id, error);
+        console.error('[Sync Razorpay] Error syncing order:', rzpOrder.id, safeError(error));
         skippedOrders.push(rzpOrder.id);
       }
     }
 
     return NextResponse.json({ 
       success: true, 
-      message: `Synced ${syncedOrders.length} orders from Razorpay`,
+      message: [
+        `${confirmedOrders.length + syncedOrders.length} payments found that the shop did not know about.`,
+        problemOrders.length && `Please check in Razorpay whether these need a refund: ${problemOrders.join(', ')}.`,
+      ].filter(Boolean).join(' '),
       syncedOrders,
+      confirmedOrders,
+      problemOrders,
       skippedOrders,
       totalRazorpayOrders: razorpayOrders.items.length,
     });
   } catch (error) {
-    console.error('[Sync Razorpay] Error:', error);
+    console.error('[Sync Razorpay] Error:', safeError(error));
     return NextResponse.json({ 
       success: false, 
       error: error instanceof Error ? error.message : 'Failed to sync orders' 

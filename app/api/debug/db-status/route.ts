@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { db, isDatabaseConfigured } from '@/lib/db';
+import { products } from '@/lib/schema';
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   const dbUrl = process.env.DATABASE_URL;
 
   // Mask credentials for safe logging
@@ -34,8 +39,7 @@ export async function GET() {
 
   try {
     // Simple connectivity check — count products
-    const result = await db.execute('SELECT COUNT(*) AS count FROM products' as any);
-    const productCount = (result as any)?.[0]?.count ?? 'unknown';
+    const productCount = await db.$count(products);
 
     return NextResponse.json({
       success: true,

@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAnalytics, sampleData } from '@/lib/persistence/analytics';
+import { getAnalytics } from '@/lib/persistence/analytics';
 import * as orderPersistence from '@/lib/persistence/orders';
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function GET(request: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(request.url);
     const days = parseInt(searchParams.get('days') || '30');
@@ -12,7 +16,7 @@ export async function GET(request: NextRequest) {
     const { orders } = await orderPersistence.listOrders({ limit: 500 });
     const cityMap: Record<string, { orders: number; revenue: number }> = {};
     for (const o of orders) {
-      const city = (o.shippingAddress as any)?.city || 'Unknown';
+      const city = o.shippingAddress?.city || 'Unknown';
       if (!cityMap[city]) cityMap[city] = { orders: 0, revenue: 0 };
       cityMap[city].orders += 1;
       cityMap[city].revenue += Math.round(o.total / 100);
@@ -44,6 +48,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, data: { ...data, cityData, monthlyData } });
   } catch (error) {
     console.error('Error fetching analytics:', error);
-    return NextResponse.json({ success: true, data: sampleData() });
+    return NextResponse.json({ success: false, error: 'Failed to load analytics' }, { status: 500 });
   }
 }

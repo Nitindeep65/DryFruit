@@ -9,7 +9,8 @@ import {
   ctaContent,
 } from "@/lib/schema";
 import { readJsonFile, writeJsonFile } from "@/lib/file-store";
-import { eq, asc, desc } from "drizzle-orm";
+import { SWITCHES_ROW } from "@/lib/persistence/festivals";
+import { eq, ne, asc, desc } from "drizzle-orm";
 
 export type CmsData = {
   hero: Record<string, unknown>[];
@@ -150,7 +151,7 @@ export async function getCmsContent(section?: string | null, admin = false) {
 
     if (!section || section === "hero" || section === "all") {
       result.hero = admin
-        ? await db.select().from(heroContent).orderBy(desc(heroContent.updatedAt))
+        ? await db.select().from(heroContent).where(ne(heroContent.key, SWITCHES_ROW)).orderBy(desc(heroContent.updatedAt))
         : await db.select().from(heroContent).where(eq(heroContent.isActive, true));
       result.stats = admin
         ? await db.select().from(stats).orderBy(asc(stats.sortOrder))

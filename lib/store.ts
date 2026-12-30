@@ -1,11 +1,11 @@
 "use client";
 
+import { useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { Product, ProductVariant, Goal, products as seedProducts } from "./data";
-import { convertDBProduct, DBProduct } from "./product-conversion";
-
-// ─── Database Product Type (from API) ─────────────────────────────────────────
+import { Product, ProductVariant } from "./data";
+import { convertDBProduct } from "./product-conversion";
+import { unitPrice } from "./pricing";
 
 // ─── Product Store ────────────────────────────────────────────────────────────
 
@@ -18,7 +18,6 @@ interface ProductStore {
   updateProduct: (id: string, updates: Partial<Product>) => Promise<boolean>;
   deleteProduct: (id: string) => Promise<boolean>;
   deleteProducts: (ids: string[]) => Promise<boolean>;
-  resetToSeed: () => void;
 }
 
 export const useProductStore = create<ProductStore>((set, get) => ({
@@ -162,8 +161,13 @@ export const useProductStore = create<ProductStore>((set, get) => ({
     return true;
   },
 
-  resetToSeed: () => {},
 }));
+
+/** Products for shoppers. One without a pack size has no price, so only the admin area shows it. */
+export function useShopProducts() {
+  const products = useProductStore((state) => state.products);
+  return useMemo(() => products.filter((product) => product.variants.length > 0), [products]);
+}
 
 export interface CartItem {
   product: Product;
@@ -174,10 +178,13 @@ export interface CartItem {
 
 interface CartStore {
   items: CartItem[];
-  addItem: (product: Product, variant: ProductVariant, quantity?: number, subscriptionInterval?: "monthly" | null) => void;
+  /** Opens the cart, unless `open` is false because the page itself shows what happened. */
+  addItem: (product: Product, variant: ProductVariant, quantity?: number, subscriptionInterval?: "monthly" | null, open?: boolean) => void;
   removeItem: (productId: string, variantId: string, subscriptionInterval?: "monthly" | null) => void;
   updateQuantity: (productId: string, variantId: string, quantity: number, subscriptionInterval?: "monthly" | null) => void;
   clearCart: () => void;
+  /** Brings saved cart lines up to date with the shop. Drops lines that can no longer be bought. */
+  syncWithProducts: (products: Product[]) => void;
   getTotalItems: () => number;
   getTotalPrice: () => number;
   isOpen: boolean;
@@ -190,7 +197,7 @@ export const useCart = create<CartStore>()(
       items: [],
       isOpen: false,
 
-      addItem: (product, variant, quantity = 1, subscriptionInterval = null) => {
+      addItem: (product, variant, quantity = 1, subscriptionInterval = null, open = true) => {
         set((state) => {
           const existingItem = state.items.find(
             (item) => item.product.id === product.id && 
@@ -200,7 +207,7 @@ export const useCart = create<CartStore>()(
 
           if (existingItem) {
             return {
-              isOpen: true,
+              isOpen: open || state.isOpen,
               items: state.items.map((item) =>
                 item.product.id === product.id && 
                 item.variant.id === variant.id && 
@@ -212,7 +219,7 @@ export const useCart = create<CartStore>()(
           }
 
           return {
-            isOpen: true,
+            isOpen: open || state.isOpen,
             items: [...state.items, { product, variant, quantity, subscriptionInterval }],
           };
         });
@@ -246,6 +253,33 @@ export const useCart = create<CartStore>()(
 
       clearCart: () => set({ items: [] }),
 
+      syncWithProducts: (products) => {
+        set((state) => {
+          const items: CartItem[] = [];
+          for (const item of state.items) {
+            const product = products.find((p) => p.slug === item.product.slug);
+            // Same matching as the server: SKU first, then pack size.
+            const bySize = product?.variants.filter(
+              (v) => v.weight === item.variant.weight && v.weightUnit === item.variant.weightUnit
+            );
+            const variant =
+              product?.variants.find((v) => v.sku === item.variant.sku) ??
+              (bySize?.length === 1 ? bySize[0] : undefined);
+            if (!product || !variant?.inStock) continue;
+            // Two old lines can turn out to be the same pack.
+            const same = items.find(
+              (other) =>
+                other.product.id === product.id &&
+                other.variant.id === variant.id &&
+                (other.subscriptionInterval || null) === (item.subscriptionInterval || null)
+            );
+            if (same) same.quantity += item.quantity;
+            else items.push({ ...item, product, variant });
+          }
+          return { items };
+        });
+      },
+
       getTotalItems: () => {
         return get().items.reduce((total, item) => total + item.quantity, 0);
       },
@@ -253,8 +287,7 @@ export const useCart = create<CartStore>()(
       getTotalPrice: () => {
         return get().items.reduce(
           (total, item) => {
-            const itemPrice = item.subscriptionInterval ? Math.round(item.variant.price * 0.9) : item.variant.price;
-            return total + itemPrice * item.quantity;
+            return total + unitPrice(item.variant.price, item.subscriptionInterval) * item.quantity;
           },
           0
         );
@@ -264,6 +297,14 @@ export const useCart = create<CartStore>()(
     }),
     {
       name: "cart-storage",
+      partialize: ({ items }) => ({ items }),
     }
   )
 );
+
+// Tabs share one cart, so goods that were paid for in one tab also leave the others.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === "cart-storage") useCart.persist?.rehydrate();
+  });
+}

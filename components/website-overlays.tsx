@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
-import { useProductStore } from "@/lib/store";
 import dynamic from "next/dynamic";
+import { useEffect } from "react";
+import { Toaster } from "sonner";
+import { useProductStore } from "@/lib/store";
 
 const CartDrawer = dynamic(() => import("@/components/cart-drawer").then((mod) => mod.CartDrawer), {
   ssr: false,
@@ -15,5 +16,14 @@ export function WebsiteOverlays() {
     fetchProducts();
   }, [fetchProducts]);
 
-  return <CartDrawer />;
+  return (
+    <>
+      <CartDrawer />
+      <Toaster
+        position="bottom-center"
+        mobileOffset={{ bottom: "calc(var(--phone-bar, 0px) + var(--buy-bar, 0px) + env(safe-area-inset-bottom) + 12px)" }}
+        toastOptions={{ duration: 3000, style: { background: "var(--deodar)", color: "var(--cream)", border: 0, fontFamily: "inherit", fontSize: "0.9375rem" } }}
+      />
+    </>
+  );
 }

@@ -24,7 +24,7 @@ async function checkTables() {
       console.log("3. Copy contents of migrations/add-recommendations-tables.sql");
       console.log("4. Run the SQL");
     } else {
-      tables.forEach((table: any) => {
+      tables.forEach((table) => {
         console.log(`✅ ${table.table_name}`);
       });
     }
@@ -34,13 +34,14 @@ async function checkTables() {
     const products = await sql`SELECT COUNT(*) as count FROM products`;
     console.log(`✅ products table exists with ${products[0].count} products`);
 
-  } catch (error: any) {
-    console.error("❌ Error:", error.message);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("❌ Error:", message);
     
-    if (error.message.includes('relation "user_events" does not exist')) {
+    if (message.includes('relation "user_events" does not exist')) {
       console.log("\n⚠️  Recommendations tables not created yet!");
       console.log("Run: migrations/add-recommendations-tables.sql in Neon dashboard");
-    } else if (error.message.includes('relation "products" does not exist')) {
+    } else if (message.includes('relation "products" does not exist')) {
       console.log("\n⚠️  Main tables not created yet!");
       console.log("Run: schema.sql in Neon dashboard first");
     }

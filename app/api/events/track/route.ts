@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { neon } from "@neondatabase/serverless";
+import { sql as connection } from "@/lib/db";
+import { requireAdmin } from "@/lib/admin-auth";
+import { safeError } from "@/lib/safe-error";
 
-const sql = neon(process.env.DATABASE_URL!);
+type Sql = NonNullable<typeof connection>;
+type Row = Record<string, unknown>;
 
 const VALID_EVENT_TYPES = ["view", "add_to_cart", "purchase", "wishlist", "remove_from_cart"];
 
 // Resolve a product identifier (slug string or numeric id) to a DB integer id.
 // Returns null if the product doesn't exist in the database.
-async function resolveProductId(value: string | number): Promise<number | null> {
+async function resolveProductId(sql: Sql, value: string | number): Promise<number | null> {
   if (typeof value === "number" && !isNaN(value)) {
     return value;
   }
@@ -16,14 +19,14 @@ async function resolveProductId(value: string | number): Promise<number | null> 
   if (!isNaN(n)) return n;
 
   // It's a slug – look it up
-  const rows = await sql`SELECT id FROM products WHERE slug = ${str} LIMIT 1`;
-  return rows.length > 0 ? rows[0].id : null;
+  const rows = (await sql`SELECT id FROM products WHERE slug = ${str} LIMIT 1`) as Row[];
+  return rows.length > 0 ? Number(rows[0].id) : null;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { userId, sessionId, eventType, productId, productSlug, variantId, quantity, metadata } = body;
+    const { sessionId, eventType, productId, productSlug, variantId, quantity, metadata } = body;
 
     // Validate required fields
     if (!eventType) {
@@ -38,38 +41,60 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    if (!userId && !sessionId) {
-      return NextResponse.json({ error: "Must provide either userId or sessionId" }, { status: 400 });
+    if (!sessionId) {
+      return NextResponse.json({ error: "Missing required field: sessionId" }, { status: 400 });
     }
 
+    const details = metadata ? JSON.stringify(metadata) : null;
+    if (details && details.length > 2000) {
+      return NextResponse.json({ error: "metadata is too large" }, { status: 400 });
+    }
+    const count = Number.isInteger(quantity) && quantity > 0 && quantity <= 1000 ? quantity : 1;
+
+    // Events are only kept in the database
+    const sql = connection;
+    if (!sql) return NextResponse.json({ success: true, skipped: true });
+
     // Resolve to DB integer id
-    const dbProductId = await resolveProductId(productSlug || productId);
+    const dbProductId = await resolveProductId(sql, productSlug || productId);
     if (!dbProductId) {
       // Product not in DB yet (could be static-only product) – silently skip
       return NextResponse.json({ success: true, skipped: true });
     }
 
+    // The storefront calls variants "variant-12"; the column holds 12.
+    const variantNumber = Number(String(variantId ?? "").match(/^(?:variant-)?(\d+)$/)?.[1]) || null;
+
+    // user_id stays empty: it refers to our users table, and a user id sent by
+    // the browser proves nothing.
     await sql`
       INSERT INTO user_events (user_id, session_id, event_type, product_id, variant_id, quantity, metadata)
       VALUES (
-        ${userId || null},
-        ${sessionId || null},
+        ${null},
+        ${String(sessionId).slice(0, 255)},
         ${eventType},
         ${dbProductId},
-        ${variantId || null},
-        ${quantity || 1},
-        ${metadata ? JSON.stringify(metadata) : null}
+        ${variantNumber},
+        ${count},
+        ${details}
       )
     `;
 
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
-    console.error("Error tracking event:", error);
+    console.error("Error tracking event:", safeError(error));
     return NextResponse.json({ error: "Failed to track event" }, { status: 500 });
   }
 }
 
+// Browsing history is personal, so only an admin can read it.
 export async function GET(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
+  const sql = connection;
+  if (!sql) return NextResponse.json({ events: [] });
+
   try {
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get("userId");
@@ -102,7 +127,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ events });
   } catch (error) {
-    console.error("Error fetching events:", error);
+    console.error("Error fetching events:", safeError(error));
     return NextResponse.json({ error: "Failed to fetch events" }, { status: 500 });
   }
 }
