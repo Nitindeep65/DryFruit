@@ -184,7 +184,7 @@ CREATE INDEX idx_cart_session_id ON cart_items(session_id);
 
 -- Seed some sample data
 INSERT INTO products (slug, name, short_description, description, category, origin, images, is_bestseller, is_new, in_stock, nutrition_facts, ingredients, allergens, tags, rating, review_count) VALUES
-('kashmiri-walnuts', 'Kashmiri Walnuts', 'Premium light-amber walnuts from Kashmir Valley', 'Hand-picked from the pristine orchards of Kashmir Valley, these premium walnuts are known for their light-amber kernels, sweet taste, and high oil content. Every batch is lab-tested for aflatoxins and moisture content.', 'nuts', 'Kashmir Valley, India', '["/walnut.webp"]', true, false, true, '{"servingSize": "30g", "calories": 185, "protein": 4.3, "fats": 18.5, "carbs": 3.9, "fiber": 1.9}', '["Walnuts"]', '["Tree nuts"]', '["walnuts", "kashmiri", "brain-food", "omega-3"]', '4.8', 1247);
+('kashmiri-walnuts', 'Kashmiri Walnuts (Akhrot)', 'Light walnut kernels from Kulgam and Shopian, mild and buttery.', 'The kernels are light in colour with a mild, buttery taste. Eat them plain, with dates, in chutney or baked into bread. Walnuts are rich in oil, so keep them in a closed jar in the fridge once the pack is open.', 'nuts', 'Kulgam & Shopian, Kashmir', '["/products/walnuts.jpg"]', true, false, true, '{"servingSize": "30g", "calories": 196, "protein": 5, "fats": 20, "carbs": 4, "fiber": 2}', '["Kashmiri Walnuts"]', '["Tree Nuts"]', '["akhrot", "kernels", "kashmiri", "baking"]', '0', 0);
 
 INSERT INTO product_variants (product_id, sku, weight, weight_unit, grade, price, compare_at_price, in_stock) VALUES
 (1, 'WAL-250-P', 250, 'g', 'Premium', 39900, 49900, true),
@@ -205,6 +205,7 @@ CREATE TABLE hero_content (
   secondary_cta_link VARCHAR(255),
   image_url VARCHAR(500),
   badge_text VARCHAR(100),
+  showcase JSONB,
   is_active BOOLEAN DEFAULT TRUE,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

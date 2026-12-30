@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { writeFile, mkdir, unlink } from "fs/promises";
 import path from "path";
+import { requireAdmin } from "@/lib/admin-auth";
 
 const uploadDir = () => path.join(process.cwd(), "public", "uploads");
 
 export async function POST(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
@@ -13,8 +17,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!allowedTypes.includes(file.type)) {
+    // The extension comes from this list, never from the uploaded file name, so
+    // an HTML or SVG file cannot be stored and served as a page.
+    const extensions: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    };
+    const ext = Object.hasOwn(extensions, file.type) ? extensions[file.type] : null;
+    if (!ext) {
       return NextResponse.json({ error: "Invalid file type. Only JPEG, PNG, WebP, GIF allowed." }, { status: 400 });
     }
 
@@ -25,7 +37,6 @@ export async function POST(req: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    const ext = file.name.split(".").pop() || "jpg";
     const filename = `product-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
     const dir = uploadDir();
 
@@ -40,6 +51,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { searchParams } = new URL(req.url);
     const url = searchParams.get("url");

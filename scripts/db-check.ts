@@ -18,8 +18,8 @@ async function run() {
     console.log("\nRecent Orders:");
     const recent = await sql`SELECT id, order_number, total, order_status, created_at FROM orders LIMIT 3`;
     console.log(recent);
-  } catch (e: any) {
-    console.error("DB error:", e.message);
+  } catch (e) {
+    console.error("DB error:", e instanceof Error ? e.message : e);
   }
 }
 run();

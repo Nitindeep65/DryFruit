@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { db, isDatabaseConfigured, sql } from '@/lib/db';
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function POST() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     if (!isDatabaseConfigured || !db || !sql) {
       return NextResponse.json({ 
@@ -31,6 +35,16 @@ export async function POST() {
         created_at TIMESTAMP NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMP NOT NULL DEFAULT NOW()
       );
+    `;
+
+    // Columns the app writes that older versions of this route left out.
+    await sql`
+      ALTER TABLE orders
+        ADD COLUMN IF NOT EXISTS user_id INTEGER,
+        ADD COLUMN IF NOT EXISTS tracking_number VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS courier_name VARCHAR(100),
+        ADD COLUMN IF NOT EXISTS customer_note TEXT,
+        ADD COLUMN IF NOT EXISTS admin_note TEXT;
     `;
 
     await sql`

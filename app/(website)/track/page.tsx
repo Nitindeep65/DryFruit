@@ -1,510 +1,243 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import {
-  Package, Search, Truck, CheckCircle2, Clock, MapPin,
-  Phone, Mail, Calendar, ArrowRight, ExternalLink, Copy,
-  AlertCircle, Loader2, ChevronRight, Home, Box, PackageCheck,
-} from "lucide-react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Check, Copy, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { Container, PageHeader, TextLink } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { toast } from "sonner";
+import { rupees } from "@/lib/format";
+import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import { cn } from "@/lib/utils";
 
-interface TrackingEvent {
-  status: string;
-  location: string;
-  timestamp: string;
-  description: string;
-}
-
-interface OrderTracking {
+/** The answer of /api/orders/track. Amounts are in paise. */
+interface TrackedOrder {
   orderNumber: string;
   orderStatus: string;
   paymentStatus: string;
   total: number;
   createdAt: string;
-  estimatedDelivery: string;
-  shippingAddress: {
-    line1: string;
-    line2?: string;
-    city: string;
-    state: string;
-    pincode: string;
-  };
-  items: Array<{
-    productName: string;
-    quantity: number;
-    price: number;
-  }>;
-  courierPartner?: string;
-  trackingNumber?: string;
-  trackingUrl?: string;
-  trackingEvents?: TrackingEvent[];
+  shippingAddress: { city: string; state: string };
+  items: { productName: string; quantity: number; price: number }[];
+  courierPartner?: string | null;
+  trackingNumber?: string | null;
 }
 
-const statusConfig: Record<string, { label: string; color: string; icon: typeof Clock; description: string }> = {
-  pending: {
-    label: "Order Placed",
-    color: "bg-amber-50 text-amber-700 border-amber-200",
-    icon: Clock,
-    description: "Your order has been received and is being processed",
-  },
-  processing: {
-    label: "Processing",
-    color: "bg-blue-50 text-blue-700 border-blue-200",
-    icon: Package,
-    description: "We're preparing your order for shipment",
-  },
-  shipped: {
-    label: "Shipped",
-    color: "bg-purple-50 text-purple-700 border-purple-200",
-    icon: Truck,
-    description: "Your order is on its way to you",
-  },
-  delivered: {
-    label: "Delivered",
-    color: "bg-sage/15 text-sage border-sage/20",
-    icon: CheckCircle2,
-    description: "Your order has been delivered successfully",
-  },
-  cancelled: {
-    label: "Cancelled",
-    color: "bg-red-50 text-red-600 border-red-200",
-    icon: AlertCircle,
-    description: "This order has been cancelled",
-  },
-};
+const steps = [
+  { status: "pending", label: "Order received", text: "We have your order. If you chose to pay online, we start as soon as the payment has arrived." },
+  { status: "processing", label: "Being packed", text: "We are packing your order." },
+  { status: "shipped", label: "On its way", text: "The courier has your parcel." },
+  { status: "delivered", label: "Delivered", text: "Your parcel has arrived." },
+];
 
-const statusFlow = ["pending", "processing", "shipped", "delivered"];
+function titleOf(status: string) {
+  if (status === "cancelled") return "This order was cancelled";
+  if (status === "refunded") return "Refunded";
+  return steps.find((step) => step.status === status)?.label ?? status;
+}
 
-function TrackOrderContent() {
-  const searchParams = useSearchParams();
-  const [orderNumber, setOrderNumber] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [tracking, setTracking] = useState<OrderTracking | null>(null);
-  const [error, setError] = useState("");
+type Problem = "empty" | "not found" | "no answer";
 
-  // Auto-populate order number from URL params
-  useEffect(() => {
-    const orderParam = searchParams.get('order');
-    if (orderParam) {
-      setOrderNumber(orderParam.toUpperCase());
-      // Auto-track if order number is provided
-      setTimeout(() => {
-        handleTrack(orderParam.toUpperCase());
-      }, 500);
-    }
-  }, [searchParams]);
+function TrackFromLink() {
+  // An order link opens the page with the number filled in. A new link starts again.
+  const orderParam = useSearchParams().get("order")?.toUpperCase() ?? "";
+  return <TrackOrder key={orderParam} initialNumber={orderParam} />;
+}
 
-  const handleTrack = async (orderNum?: string) => {
-    const trackingOrderNumber = orderNum || orderNumber.trim();
-    if (!trackingOrderNumber) {
-      setError("Please enter an order number");
-      return;
-    }
+function TrackOrder({ initialNumber }: { initialNumber: string }) {
+  const [orderNumber, setOrderNumber] = useState(initialNumber);
+  const [loading, setLoading] = useState(Boolean(initialNumber));
+  const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const field = useRef<HTMLInputElement>(null);
 
+  const track = useCallback(async (number: string) => {
     setLoading(true);
-    setError("");
-    setTracking(null);
-
+    setProblem(null);
+    setOrder(null);
     try {
-      const res = await fetch(`/api/orders/track?orderNumber=${encodeURIComponent(trackingOrderNumber)}`);
-      const data = await res.json();
-
-      if (data.success && data.order) {
-        setTracking(data.order);
-      } else {
-        setError(data.error || "Order not found. Please check your order number and try again.");
-      }
-    } catch (err) {
-      setError("Network error. Please try again.");
+      const response = await fetch(`/api/orders/track?orderNumber=${encodeURIComponent(number)}`);
+      const data = await response.json();
+      if (data.success && data.order) setOrder(data.order);
+      else setProblem(response.status === 404 || response.status === 400 ? "not found" : "no answer");
+    } catch {
+      setProblem("no answer");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const copyOrderNumber = () => {
-    navigator.clipboard.writeText(tracking?.orderNumber || "");
-    toast.success("Order number copied!");
-  };
+  useEffect(() => {
+    if (!initialNumber) return;
+    const timer = setTimeout(() => track(initialNumber), 0);
+    return () => clearTimeout(timer);
+  }, [initialNumber, track]);
 
-  const copyTrackingNumber = () => {
-    navigator.clipboard.writeText(tracking?.trackingNumber || "");
-    toast.success("Tracking number copied!");
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    // Copied numbers often bring spaces along.
+    const number = orderNumber.replace(/\s/g, "");
+    setOrderNumber(number);
+    if (number) return track(number);
+    setOrder(null);
+    setProblem("empty");
+    field.current?.focus();
   };
 
   return (
-    <div className="min-h-screen bg-cream/30">
-      {/* Hero */}
-      <div className="bg-gradient-to-br from-walnut via-walnut/95 to-earth text-white">
-        <div className="container mx-auto px-4 sm:px-6 py-12 sm:py-16">
-          <div className="max-w-2xl mx-auto text-center">
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              className="h-16 w-16 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center mx-auto mb-5"
-            >
-              <Package className="h-8 w-8 text-white" />
-            </motion.div>
-            <motion.h1
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
-              className="text-3xl sm:text-4xl font-black mb-3"
-            >
-              Track Your Order
-            </motion.h1>
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="text-white/70 text-sm sm:text-base"
-            >
-              Enter your order number to see real-time delivery updates
-            </motion.p>
+    <>
+      <PageHeader title="Track your order" trail={[{ label: "Track an order" }]}>
+        <form onSubmit={submit} noValidate className="mt-6 max-w-xl">
+          <label htmlFor="order-number" className="mb-1.5 block text-base font-semibold text-walnut">Order number</label>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Input
+              ref={field}
+              id="order-number"
+              value={orderNumber}
+              onChange={(event) => { setOrderNumber(event.target.value.toUpperCase()); setProblem(null); }}
+              placeholder="VN-7K3QF9XW2M"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              enterKeyHint="search"
+              aria-invalid={problem === "empty" || problem === "not found"}
+              aria-describedby={problem ? "order-number-problem" : "order-number-hint"}
+              className="h-12 border-walnut/50 bg-card px-3.5 text-base text-walnut md:text-base focus-visible:border-walnut sm:flex-1"
+            />
+            <Button type="submit" variant="cta" size="xl" disabled={loading}>
+              {loading ? <><Loader2 className="animate-spin" /> Looking…</> : "Track order"}
+            </Button>
           </div>
-        </div>
-      </div>
-
-      {/* Search */}
-      <div className="container mx-auto px-4 sm:px-6 -mt-8 relative z-10 max-w-2xl">
-        <Card className="border-0 shadow-2xl bg-white">
-          <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  value={orderNumber}
-                  onChange={(e) => {
-                    setOrderNumber(e.target.value.toUpperCase());
-                    setError("");
-                  }}
-                  onKeyDown={(e) => e.key === "Enter" && handleTrack()}
-                  placeholder="Enter order number (e.g., VN-0001)"
-                  className="h-12 pl-11 text-sm border-earth/20 focus:border-terracotta uppercase font-mono"
-                />
-              </div>
-              <Button
-                onClick={() => handleTrack()}
-                disabled={loading}
-                className="bg-terracotta hover:bg-terracotta/90 h-12 px-8 text-sm font-semibold rounded-xl gap-2"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> Tracking...
-                  </>
-                ) : (
-                  <>
-                    <Search className="h-4 w-4" /> Track Order
-                  </>
-                )}
-              </Button>
+          {problem ? (
+            <div id="order-number-problem" role="alert" className="mt-3 text-base leading-relaxed">
+              {problem === "empty" && <p className="text-destructive">Enter your order number.</p>}
+              {problem === "not found" && (
+                <>
+                  <p className="font-semibold text-destructive">We cannot find an order with this number.</p>
+                  <p className="mt-1 text-walnut">
+                    Compare it with your receipt: VN, a dash, then 10 letters and digits. You also find it under{" "}
+                    <Link href="/account?tab=orders" className="underline underline-offset-4">your orders</Link>, or write to{" "}
+                    <a href={`mailto:${SHOP.email}`} className="underline underline-offset-4">{SHOP.email}</a>.
+                  </p>
+                </>
+              )}
+              {problem === "no answer" && <p className="text-destructive">We could not look it up just now. Check your connection and try again.</p>}
             </div>
+          ) : (
+            <p id="order-number-hint" className="mt-2 text-sm text-muted-foreground">It is on your receipt and under your orders, and starts with VN.</p>
+          )}
+        </form>
+      </PageHeader>
 
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-3 flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700"
-              >
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <p>{error}</p>
-              </motion.div>
-            )}
+      <Container className="min-h-[30svh] py-8 sm:py-12">
+        <p role="status" className="sr-only">{order && `Order found: ${titleOf(order.orderStatus)}`}</p>
+        {order ? <OrderStatus order={order} /> : !loading && <TextLink href="/account?tab=orders" className="text-base">See all my orders</TextLink>}
+      </Container>
+    </>
+  );
+}
 
-            <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
-              <Package className="h-3.5 w-3.5" />
-              <span>Order number can be found in your confirmation email or account page</span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+function OrderStatus({ order }: { order: TrackedOrder }) {
+  const { orderStatus, paymentStatus, courierPartner, trackingNumber } = order;
+  const ended = orderStatus === "cancelled" || orderStatus === "refunded";
+  const current = steps.findIndex(({ status }) => status === orderStatus);
 
-      {/* Tracking Results */}
-      <AnimatePresence mode="wait">
-        {tracking && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            className="container mx-auto px-4 sm:px-6 py-8 max-w-4xl"
-          >
-            {/* Order Header */}
-            <Card className="border-0 shadow-sm bg-white mb-4">
-              <CardContent className="p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <h2 className="text-xl font-bold text-walnut">Order {tracking.orderNumber}</h2>
-                      <button onClick={copyOrderNumber} className="text-muted-foreground hover:text-terracotta transition-colors">
-                        <Copy className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      Placed on {new Date(tracking.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Badge className={`${statusConfig[tracking.orderStatus]?.color || "bg-muted"} border text-sm px-3 py-1.5 font-semibold`}>
-                      {statusConfig[tracking.orderStatus]?.label || tracking.orderStatus}
-                    </Badge>
-                  </div>
-                </div>
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(trackingNumber ?? "");
+      toast.success("Tracking number copied");
+    } catch {
+      toast.error("Could not copy it. Press and hold the number instead.");
+    }
+  };
 
-                {tracking.courierPartner && tracking.trackingNumber && (
-                  <div className="flex flex-col sm:flex-row gap-3 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl">
-                    <div className="flex-1">
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Courier Partner</p>
-                      <p className="text-sm font-bold text-walnut">{tracking.courierPartner}</p>
-                    </div>
-                    <Separator orientation="vertical" className="hidden sm:block" />
-                    <div className="flex-1">
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Tracking Number</p>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-mono font-bold text-walnut">{tracking.trackingNumber}</p>
-                        <button onClick={copyTrackingNumber} className="text-muted-foreground hover:text-terracotta transition-colors">
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    {tracking.trackingUrl && (
-                      <>
-                        <Separator orientation="vertical" className="hidden sm:block" />
-                        <div className="flex items-end">
-                          <a href={tracking.trackingUrl} target="_blank" rel="noopener noreferrer">
-                            <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs border-blue-300 hover:bg-blue-100">
-                              Track on {tracking.courierPartner} <ExternalLink className="h-3 w-3" />
-                            </Button>
-                          </a>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+  return (
+    <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <section aria-labelledby="order-status">
+        <h2 id="order-status" className="font-heading text-[1.75rem] leading-tight text-walnut sm:text-4xl">
+          {titleOf(orderStatus)}
+        </h2>
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+          Order <span className="whitespace-nowrap">{order.orderNumber}</span>, placed on {new Date(order.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+        </p>
 
-            {/* Status Timeline */}
-            <Card className="border-0 shadow-sm bg-white mb-4">
-              <CardContent className="p-6">
-                <h3 className="text-base font-bold text-walnut mb-5">Delivery Status</h3>
-                <div className="relative">
-                  {/* Progress line */}
-                  <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-earth/15" />
-                  <div
-                    className="absolute left-4 top-0 w-0.5 bg-sage transition-all duration-500"
-                    style={{
-                      height: `${(statusFlow.indexOf(tracking.orderStatus) / (statusFlow.length - 1)) * 100}%`,
-                    }}
-                  />
-
-                  {/* Status steps */}
-                  <div className="space-y-6">
-                    {statusFlow.map((status, index) => {
-                      const config = statusConfig[status];
-                      const Icon = config.icon;
-                      const currentIndex = statusFlow.indexOf(tracking.orderStatus);
-                      const isCompleted = index <= currentIndex && tracking.orderStatus !== "cancelled";
-                      const isCurrent = index === currentIndex && tracking.orderStatus !== "cancelled";
-
-                      return (
-                        <div key={status} className="relative flex items-start gap-4">
-                          <div
-                            className={`relative z-10 h-8 w-8 rounded-full flex items-center justify-center border-2 transition-all ${
-                              isCompleted
-                                ? "bg-sage border-sage shadow-lg shadow-sage/20"
-                                : "bg-white border-earth/20"
-                            }`}
-                          >
-                            <Icon className={`h-4 w-4 ${isCompleted ? "text-white" : "text-muted-foreground"}`} />
-                          </div>
-                          <div className="flex-1 pt-0.5">
-                            <p className={`text-sm font-bold ${isCurrent ? "text-walnut" : isCompleted ? "text-sage" : "text-muted-foreground"}`}>
-                              {config.label}
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-0.5">{config.description}</p>
-                            {isCurrent && tracking.estimatedDelivery && (
-                              <div className="flex items-center gap-1.5 mt-2 text-xs text-terracotta">
-                                <Calendar className="h-3.5 w-3.5" />
-                                <span>Est. delivery: {new Date(tracking.estimatedDelivery).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {tracking.orderStatus === "cancelled" && (
-                  <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3">
-                    <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-semibold text-red-900">Order Cancelled</p>
-                      <p className="text-xs text-red-700 mt-1">
-                        This order has been cancelled. If you have any questions, please contact our support team.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Tracking Events (if available from courier) */}
-            {tracking.trackingEvents && tracking.trackingEvents.length > 0 && (
-              <Card className="border-0 shadow-sm bg-white mb-4">
-                <CardContent className="p-6">
-                  <h3 className="text-base font-bold text-walnut mb-4">Tracking History</h3>
-                  <div className="space-y-3">
-                    {tracking.trackingEvents.map((event, index) => (
-                      <div key={index} className="flex gap-3 p-3 rounded-xl bg-muted/30 hover:bg-muted/50 transition-colors">
-                        <div className="h-8 w-8 rounded-lg bg-white border border-earth/10 flex items-center justify-center shrink-0">
-                          <MapPin className="h-4 w-4 text-terracotta" />
-                        </div>
-                        <div className="flex-1">
-                          <p className="text-sm font-semibold text-walnut">{event.description}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{event.location}</p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {new Date(event.timestamp).toLocaleString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-
-            {/* Delivery Address */}
-            <Card className="border-0 shadow-sm bg-white mb-4">
-              <CardContent className="p-6">
-                <h3 className="text-base font-bold text-walnut mb-4">Delivery Address</h3>
-                <div className="flex items-start gap-3 p-4 bg-muted/30 rounded-xl">
-                  <div className="h-9 w-9 rounded-lg bg-white border border-earth/10 flex items-center justify-center shrink-0">
-                    <Home className="h-4 w-4 text-terracotta" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-walnut leading-relaxed">
-                      {tracking.shippingAddress.line1}
-                      {tracking.shippingAddress.line2 && `, ${tracking.shippingAddress.line2}`}
-                    </p>
-                    <p className="text-sm text-walnut">
-                      {tracking.shippingAddress.city}, {tracking.shippingAddress.state} – {tracking.shippingAddress.pincode}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Order Items */}
-            <Card className="border-0 shadow-sm bg-white mb-4">
-              <CardContent className="p-6">
-                <h3 className="text-base font-bold text-walnut mb-4">Order Items ({tracking.items.length})</h3>
-                <div className="space-y-2">
-                  {tracking.items.map((item, index) => (
-                    <div key={index} className="flex items-center gap-3 p-3 rounded-xl bg-muted/30">
-                      <div className="h-10 w-10 rounded-lg bg-white border border-earth/10 flex items-center justify-center shrink-0">
-                        <Box className="h-4 w-4 text-terracotta" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold text-walnut">{item.productName}</p>
-                        <p className="text-xs text-muted-foreground">Qty: {item.quantity}</p>
-                      </div>
-                      <p className="text-sm font-bold text-walnut">₹{Math.round(item.price / 100).toLocaleString()}</p>
-                    </div>
-                  ))}
-                </div>
-                <Separator className="my-4" />
-                <div className="flex justify-between items-center">
-                  <p className="text-sm font-semibold text-walnut">Total Amount</p>
-                  <p className="text-xl font-black text-walnut">₹{Math.round(tracking.total / 100).toLocaleString()}</p>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Help */}
-            <Card className="border-0 shadow-sm bg-gradient-to-r from-terracotta/5 to-gold/5 border-terracotta/20">
-              <CardContent className="p-6">
-                <div className="flex items-start gap-4">
-                  <div className="h-10 w-10 rounded-xl bg-terracotta/10 flex items-center justify-center shrink-0">
-                    <Phone className="h-5 w-5 text-terracotta" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="text-sm font-bold text-walnut mb-1">Need Help?</h3>
-                    <p className="text-xs text-muted-foreground mb-3">
-                      Our support team is here to help with any questions about your order.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <Link href="/support">
-                        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs border-earth/20">
-                          <Mail className="h-3 w-3" /> Contact Support
-                        </Button>
-                      </Link>
-                      <Link href="/account?tab=orders">
-                        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs border-earth/20">
-                          <Package className="h-3 w-3" /> View All Orders
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Empty state */}
-      {!tracking && !loading && !error && (
-        <div className="container mx-auto px-4 sm:px-6 py-16 max-w-2xl text-center">
-          <div className="h-20 w-20 rounded-2xl bg-muted flex items-center justify-center mx-auto mb-5">
-            <Package className="h-10 w-10 text-muted-foreground/40" />
-          </div>
-          <h2 className="text-xl font-bold text-walnut mb-2">Track Your Order</h2>
-          <p className="text-sm text-muted-foreground mb-6">
-            Enter your order number above to see real-time delivery updates and tracking information.
+        {ended ? (
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-walnut">
+            {paymentStatus === "refunded" || orderStatus === "refunded"
+              ? "Your payment was sent back. Banks can need a few days to show it."
+              : "If you have paid for it, or did not expect this, write to us and mention the order number."}
           </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link href="/account?tab=orders">
-              <Button variant="outline" className="gap-2 rounded-xl h-10 border-earth/20">
-                <Package className="h-4 w-4" /> View My Orders
-              </Button>
-            </Link>
-            <Link href="/shop">
-              <Button className="bg-terracotta hover:bg-terracotta/90 gap-2 rounded-xl h-10">
-                Continue Shopping <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      )}
+        ) : (
+          <>
+            {orderStatus !== "delivered" && <p className="mt-1 text-base text-muted-foreground">Orders arrive in {DELIVERY.time}.</p>}
+            <ol className="mt-7">
+              {steps.map(({ status, label, text }, index) => {
+                const done = index < current || orderStatus === "delivered";
+                const now = index === current;
+                const last = index === steps.length - 1;
+                return (
+                  <li key={status} aria-current={now ? "step" : undefined} className="relative flex gap-4 pb-7 last:pb-0">
+                    {!last && <span className={cn("absolute bottom-0 left-[0.8125rem] top-7 w-0.5", index < current ? "bg-sage" : "bg-border")} aria-hidden="true" />}
+                    <span
+                      className={cn(
+                        "grid size-7 shrink-0 place-items-center rounded-full border-2",
+                        done ? "border-sage bg-sage text-white" : now ? "border-sage bg-card" : "border-walnut/25 bg-background"
+                      )}
+                      aria-hidden="true"
+                    >
+                      {done ? <Check className="size-4" strokeWidth={2.5} /> : now && <span className="size-2.5 rounded-full bg-sage" />}
+                    </span>
+                    <div className="min-w-0 pt-0.5">
+                      <p className={cn("text-base leading-snug", now ? "font-semibold text-walnut" : done ? "text-walnut" : "text-muted-foreground")}>
+                        {label}<span className="sr-only">{now ? ", now" : done ? ", done" : ", not yet"}</span>
+                      </p>
+                      {now && <p className="mt-1 max-w-md text-base leading-relaxed text-muted-foreground">{text}</p>}
+                      {now && status === "shipped" && trackingNumber && (
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 text-base text-walnut">
+                          <span className="[overflow-wrap:anywhere]">{courierPartner ? `${courierPartner}: ` : "Tracking number: "}<span className="font-semibold">{trackingNumber}</span></span>
+                          <button type="button" onClick={copy} className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-terracotta underline-offset-4 hover:underline">
+                            <Copy className="size-4" aria-hidden="true" /> Copy
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+        <TextLink href="/support" className="mt-6 text-base">Something is wrong with this order</TextLink>
+      </section>
+
+      <section aria-label="What was ordered" className="self-start rounded-xl border border-border bg-card p-4 sm:p-5">
+        <h2 className="font-heading text-xl text-walnut">What was ordered</h2>
+        <ul className="mt-1 divide-y divide-border">
+          {order.items.map((item, index) => (
+            <li key={index} className="flex justify-between gap-4 py-3 text-sm leading-snug">
+              <span className="min-w-0 font-semibold text-walnut [overflow-wrap:anywhere]">
+                {item.productName}{item.quantity > 1 && <span className="font-normal text-muted-foreground"> × {item.quantity}</span>}
+              </span>
+              <span className="shrink-0 tabular-nums text-walnut">{rupees((item.price * item.quantity) / 100)}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="flex items-baseline justify-between gap-4 border-t border-border pt-3 text-base font-bold text-walnut">
+          Total <span className="text-xl tabular-nums">{rupees(order.total / 100)}</span>
+        </p>
+        <p className="text-sm text-muted-foreground">With delivery and any discount</p>
+
+        <h2 className="mt-5 font-heading text-xl text-walnut">Going to</h2>
+        <p className="mt-1 text-base text-walnut">{order.shippingAddress.city}, {order.shippingAddress.state}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">The full address is hidden here. Sign in to see it under your orders.</p>
+      </section>
     </div>
   );
 }
 
-
 export default function TrackOrderPage() {
-  return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-cream/30 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 rounded-full border-2 border-terracotta/30 border-t-terracotta animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading tracking page...</p>
-        </div>
-      </div>
-    }>
-      <TrackOrderContent />
-    </Suspense>
-  );
+  // Without an order link the page is the same, so it shows at once.
+  return <Suspense fallback={<TrackOrder initialNumber="" />}><TrackFromLink /></Suspense>;
 }

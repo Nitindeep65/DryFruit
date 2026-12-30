@@ -1,16 +1,21 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lock, Mail, Eye, EyeOff, Shield, AlertCircle } from "lucide-react";
-import { setAuthToken } from "@/lib/cookies";
 
+type Errors = { email?: string; password?: string };
 
+function findErrors(email: string, password: string): Errors {
+  const errors: Errors = {};
+  if (!/^\S+@\S+$/.test(email.trim())) errors.email = "Write the email address of the admin, like name@email.com.";
+  if (!password) errors.password = "Write your password.";
+  return errors;
+}
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -18,11 +23,15 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [errors, setErrors] = useState<Errors>({});
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const missing = findErrors(email, password);
+    setErrors(missing);
     setError("");
+    if (missing.email || missing.password) return document.getElementById(missing.email ? "email" : "password")?.focus();
     setIsLoading(true);
 
     try {
@@ -41,8 +50,7 @@ export default function AdminLoginPage() {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        // Store auth token in cookie (7 days expiry)
-        setAuthToken(data.token);
+        // The server has set the session cookie
         router.push("/admin");
       } else {
         setError(data.error || "Invalid email or password");
@@ -83,7 +91,7 @@ export default function AdminLoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form noValidate onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-walnut font-medium">
                   Email Address
@@ -93,13 +101,17 @@ export default function AdminLoginPage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="admin@valleynuts.shop"
+                    placeholder="you@example.com"
+                    autoComplete="username"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => { setEmail(e.target.value); setErrors({ ...errors, email: undefined }); }}
                     className="pl-10 h-12 border-earth/20 focus:border-terracotta focus:ring-terracotta"
-                    required
+                    aria-required
+                    aria-invalid={errors.email ? true : undefined}
+                    aria-describedby={errors.email ? "email-error" : undefined}
                   />
                 </div>
+                {errors.email && <p id="email-error" className="text-sm text-destructive">{errors.email}</p>}
               </div>
 
               <div className="space-y-2">
@@ -112,29 +124,24 @@ export default function AdminLoginPage() {
                     id="password"
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
+                    autoComplete="current-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); setErrors({ ...errors, password: undefined }); }}
                     className="pl-10 pr-10 h-12 border-earth/20 focus:border-terracotta focus:ring-terracotta"
-                    required
+                    aria-required
+                    aria-invalid={errors.password ? true : undefined}
+                    aria-describedby={errors.password ? "password-error" : undefined}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide the password" : "Show the password"}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-walnut transition-colors"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between text-sm">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" className="rounded border-earth/20" />
-                  <span className="text-muted-foreground">Remember me</span>
-                </label>
-                <Link href="#" className="text-terracotta hover:underline">
-                  Forgot password?
-                </Link>
+                {errors.password && <p id="password-error" className="text-sm text-destructive">{errors.password}</p>}
               </div>
 
               <Button
@@ -155,14 +162,6 @@ export default function AdminLoginPage() {
                 )}
               </Button>
             </form>
-
-            <div className="mt-6 p-4 bg-cream/50 rounded-xl border border-earth/10">
-              <p className="text-xs text-center text-muted-foreground">
-                <span className="font-semibold text-walnut">Demo Credentials:</span><br />
-                Email: admin@valleynuts.shop<br />
-                Password: admin123
-              </p>
-            </div>
           </CardContent>
         </Card>
 

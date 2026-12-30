@@ -23,7 +23,7 @@ psql $DATABASE_URL -f migrations/add-recommendations-tables.sql
 ### Option 3: Run via environment variable
 
 ```bash
-psql "postgresql://[user]:[password]@[host]/[database]?sslmode=require" -f migrations/add-recommendations-tables.sql
+psql "$DATABASE_URL" -f migrations/add-recommendations-tables.sql
 ```
 
 ## Verify Tables Exist

@@ -1,18 +1,7 @@
-import { Product, Goal, Category } from "./data";
+import type { Category, Goal, Grade, NutritionFacts, Product } from "./data";
+import { productPictures } from "./product-pictures";
 
-export interface DBVariant {
-  id: number;
-  productId: number;
-  sku: string;
-  weight: number;
-  weightUnit: string;
-  grade: string | null;
-  price: number; // in paise
-  compareAtPrice: number | null;
-  inStock: boolean;
-  createdAt: string;
-}
-
+/** A product as stored: prices in paise, lists possibly empty in the database. */
 export interface DBProduct {
   id: number;
   slug: string;
@@ -21,29 +10,30 @@ export interface DBProduct {
   description: string | null;
   category: string;
   origin: string | null;
-  images: string[];
-  isBestseller: boolean;
-  isNew: boolean;
-  inStock: boolean;
-  nutritionFacts: {
-    servingSize: string;
-    calories: number;
-    protein: number;
-    fats: number;
-    carbs: number;
-    fiber: number;
-  } | null;
-  ingredients: string[];
-  allergens: string[];
-  certifications: string[];
-  goals: string[];
-  rating: string;
-  reviewCount: number;
-  tags: string[];
-  pairsWith: string[];
-  createdAt: string;
-  updatedAt: string;
+  images: string[] | null;
+  isBestseller: boolean | null;
+  isNew: boolean | null;
+  nutritionFacts: NutritionFacts | null;
+  ingredients: string[] | null;
+  allergens: string[] | null;
+  certifications: string[] | null;
+  goals: string[] | null;
+  rating: string | null;
+  reviewCount: number | null;
+  tags: string[] | null;
+  pairsWith: string[] | null;
   variants: DBVariant[];
+}
+
+interface DBVariant {
+  id: number;
+  sku: string;
+  weight: number;
+  weightUnit: string | null;
+  grade: string | null;
+  price: number;
+  compareAtPrice: number | null;
+  inStock: boolean | null;
 }
 
 export function convertDBProduct(dbProduct: DBProduct): Product {
@@ -63,9 +53,9 @@ export function convertDBProduct(dbProduct: DBProduct): Product {
     description: dbProduct.description || "",
     category: dbProduct.category as Category,
     origin: dbProduct.origin || "",
-    images: dbProduct.images || [],
-    isBestseller: dbProduct.isBestseller,
-    isNew: dbProduct.isNew,
+    images: productPictures(dbProduct.slug, dbProduct.images),
+    isBestseller: dbProduct.isBestseller ?? false,
+    isNew: dbProduct.isNew ?? false,
     nutritionFacts: dbProduct.nutritionFacts || {
       servingSize: "30g",
       calories: 0,
@@ -77,8 +67,8 @@ export function convertDBProduct(dbProduct: DBProduct): Product {
     ingredients: dbProduct.ingredients || [],
     allergens: dbProduct.allergens || [],
     certifications: dbProduct.certifications || [],
-    goals: mappedGoals.length > 0 ? mappedGoals : ["energy"],
-    rating: parseFloat(dbProduct.rating) || 0,
+    goals: mappedGoals,
+    rating: Number(dbProduct.rating) || 0,
     reviewCount: dbProduct.reviewCount || 0,
     tags: dbProduct.tags || [],
     pairsWith: dbProduct.pairsWith || [],
@@ -86,11 +76,11 @@ export function convertDBProduct(dbProduct: DBProduct): Product {
       id: `variant-${v.id}`,
       weight: v.weight,
       weightUnit: v.weightUnit || "g",
-      grade: (v.grade || "premium") as any,
+      grade: (v.grade || "premium") as Grade,
       price: v.price / 100, // Convert paise to rupees
       compareAtPrice: v.compareAtPrice ? v.compareAtPrice / 100 : undefined,
       sku: v.sku,
-      inStock: v.inStock,
+      inStock: v.inStock ?? false,
     })),
   };
 }

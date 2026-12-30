@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import { isDatabaseConfigured, sql as connection } from "@/lib/db";
+import { getCustomer } from "@/lib/customer-auth";
+import { safeError } from "@/lib/safe-error";
 
-const sql = neon(process.env.DATABASE_URL!);
+// Only used after GET has checked that the database is configured.
+const sql = connection as ReturnType<typeof neon<false, false>>;
 
 export async function GET(req: NextRequest) {
   try {
@@ -9,8 +13,7 @@ export async function GET(req: NextRequest) {
     const type = searchParams.get("type");
     const productSlug = searchParams.get("productSlug"); // accept slug
     const productId = searchParams.get("productId");     // or numeric id
-    const userId = searchParams.get("userId");
-    const limit = parseInt(searchParams.get("limit") || "4");
+    const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "4") || 4, 1), 20);
 
     if (!type) {
       return NextResponse.json(
@@ -19,7 +22,20 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    let recommendations: any[] = [];
+    // Recommendations come from the database. Without it the sections stay hidden.
+    if (!isDatabaseConfigured) return NextResponse.json({ recommendations: [] });
+
+    // These reveal what someone viewed or bought, so they are only for that
+    // person, identified by their verified sign-in.
+    let userId: number | null = null;
+    if (["personalized", "reorder", "favorites"].includes(type)) {
+      const customer = await getCustomer(req);
+      if (!customer) return NextResponse.json({ error: "Please sign in" }, { status: 401 });
+      userId = await findUserId(customer.email);
+      if (!userId) return NextResponse.json({ recommendations: [] });
+    }
+
+    let recommendations: Record<string, unknown>[] = [];
 
     switch (type) {
       case "frequently_bought_together": {
@@ -48,13 +64,7 @@ export async function GET(req: NextRequest) {
       }
 
       case "personalized":
-        if (!userId) {
-          return NextResponse.json(
-            { error: "userId required for personalized recommendations" },
-            { status: 400 }
-          );
-        }
-        recommendations = await getPersonalizedRecommendations(userId, limit);
+        recommendations = await getPersonalizedRecommendations(userId!, limit);
         break;
 
       case "trending":
@@ -62,23 +72,11 @@ export async function GET(req: NextRequest) {
         break;
 
       case "reorder":
-        if (!userId) {
-          return NextResponse.json(
-            { error: "userId required for reorder recommendations" },
-            { status: 400 }
-          );
-        }
-        recommendations = await getReorderProducts(userId, limit);
+        recommendations = await getReorderProducts(userId!, limit);
         break;
 
       case "favorites":
-        if (!userId) {
-          return NextResponse.json(
-            { error: "userId required for favorites" },
-            { status: 400 }
-          );
-        }
-        recommendations = await getFavorites(userId, limit);
+        recommendations = await getFavorites(userId!, limit);
         break;
 
       default:
@@ -87,17 +85,23 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ recommendations });
   } catch (error) {
-    console.error("Error fetching recommendations:", error);
+    console.error("Error fetching recommendations:", safeError(error));
     return NextResponse.json({ error: "Failed to fetch recommendations" }, { status: 500 });
   }
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-function firstVariantPerProduct(rows: any[]) {
+async function findUserId(email: string | null): Promise<number | null> {
+  if (!email) return null;
+  const rows = await sql`SELECT id FROM users WHERE lower(email) = ${email} LIMIT 1`;
+  return rows.length > 0 ? rows[0].id : null;
+}
+
+function firstVariantPerProduct(rows: Record<string, unknown>[]) {
   // The JOIN with product_variants may return multiple rows per product.
   // Keep only the cheapest / first variant per product.
-  const seen = new Set<number>();
+  const seen = new Set<unknown>();
   return rows.filter((r) => {
     if (seen.has(r.id)) return false;
     seen.add(r.id);
@@ -110,6 +114,8 @@ async function getFrequentlyBoughtTogether(productId: number, limit: number) {
   const associations = await sql`
     SELECT
       p.*,
+      pv.id AS variant_id,
+      pv.sku,
       pv.price,
       pv.compare_at_price,
       pv.weight,
@@ -124,7 +130,7 @@ async function getFrequentlyBoughtTogether(productId: number, limit: number) {
         ELSE p.id = pa.product_id_a
       END
     )
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE (pa.product_id_a = ${productId} OR pa.product_id_b = ${productId})
       AND pa.association_type = 'frequently_bought_together'
       AND p.in_stock = true
@@ -139,9 +145,9 @@ async function getFrequentlyBoughtTogether(productId: number, limit: number) {
   if (productRows.length > 0 && productRows[0].pairs_with?.length > 0) {
     const slugs: string[] = productRows[0].pairs_with;
     const fallback = await sql`
-      SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade
+      SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade
       FROM products p
-      LEFT JOIN product_variants pv ON pv.product_id = p.id
+      JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
       WHERE p.slug = ANY(${slugs})
         AND p.in_stock = true
       LIMIT ${limit * 3}
@@ -151,9 +157,9 @@ async function getFrequentlyBoughtTogether(productId: number, limit: number) {
 
   // Fallback 2 – same category, highest rated
   const catFallback = await sql`
-    SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade
+    SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade
     FROM products p
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE p.category = (SELECT category FROM products WHERE id = ${productId})
       AND p.id != ${productId}
       AND p.in_stock = true
@@ -163,14 +169,14 @@ async function getFrequentlyBoughtTogether(productId: number, limit: number) {
   return firstVariantPerProduct(catFallback).slice(0, limit);
 }
 
-async function getPersonalizedRecommendations(userId: string, limit: number) {
+async function getPersonalizedRecommendations(userId: number, limit: number) {
   // Pre-computed recs
   const stored = await sql`
-    SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
+    SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
            ur.score, ur.reason
     FROM user_recommendations ur
     JOIN products p ON ur.product_id = p.id
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE ur.user_id = ${userId}
       AND ur.recommendation_type = 'personalized'
       AND p.in_stock = true
@@ -181,11 +187,11 @@ async function getPersonalizedRecommendations(userId: string, limit: number) {
 
   // Fallback – most-viewed categories for this user in last 30 days
   const dynamic = await sql`
-    SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
+    SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
            COUNT(ue.id) as view_count
     FROM user_events ue
     JOIN products p ON ue.product_id = p.id
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE ue.user_id = ${userId}
       AND ue.event_type IN ('view', 'add_to_cart')
       AND p.in_stock = true
@@ -199,11 +205,11 @@ async function getPersonalizedRecommendations(userId: string, limit: number) {
 
 async function getTrendingProducts(limit: number) {
   const trending = await sql`
-    SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
+    SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
            COUNT(ue.id) as event_count
     FROM user_events ue
     JOIN products p ON ue.product_id = p.id
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE ue.event_type IN ('view', 'purchase')
       AND ue.created_at > NOW() - INTERVAL '7 days'
       AND p.in_stock = true
@@ -215,9 +221,9 @@ async function getTrendingProducts(limit: number) {
 
   // Fallback – bestsellers
   const bestsellers = await sql`
-    SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade
+    SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade
     FROM products p
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE p.is_bestseller = true AND p.in_stock = true
     ORDER BY p.rating DESC, p.review_count DESC
     LIMIT ${limit * 3}
@@ -225,15 +231,15 @@ async function getTrendingProducts(limit: number) {
   return firstVariantPerProduct(bestsellers).slice(0, limit);
 }
 
-async function getReorderProducts(userId: string, limit: number) {
+async function getReorderProducts(userId: number, limit: number) {
   const rows = await sql`
-    SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
+    SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
            MAX(o.created_at) as last_purchased,
            COUNT(oi.id) as purchase_count
     FROM order_items oi
     JOIN orders o ON oi.order_id = o.id
     JOIN products p ON oi.product_id = p.id
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE o.user_id = ${userId}
       AND o.order_status IN ('delivered', 'shipped')
       AND p.in_stock = true
@@ -244,14 +250,14 @@ async function getReorderProducts(userId: string, limit: number) {
   return firstVariantPerProduct(rows).slice(0, limit);
 }
 
-async function getFavorites(userId: string, limit: number) {
+async function getFavorites(userId: number, limit: number) {
   const rows = await sql`
-    SELECT p.*, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
+    SELECT p.*, pv.id AS variant_id, pv.sku, pv.price, pv.compare_at_price, pv.weight, pv.weight_unit, pv.grade,
            COUNT(ue.id) as view_count,
            MAX(ue.created_at) as last_viewed
     FROM user_events ue
     JOIN products p ON ue.product_id = p.id
-    LEFT JOIN product_variants pv ON pv.product_id = p.id
+    JOIN product_variants pv ON pv.product_id = p.id AND pv.in_stock = true
     WHERE ue.user_id = ${userId}
       AND ue.event_type = 'view'
       AND p.in_stock = true

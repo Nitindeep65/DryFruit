@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as productPersistence from '@/lib/persistence/products';
+import { requireAdmin } from "@/lib/admin-auth";
+import { refreshProductPages } from "@/lib/refresh-pages";
 
 export async function GET(
   _request: NextRequest,
@@ -22,6 +24,9 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { slug } = await params;
     const body = await request.json();
@@ -29,6 +34,7 @@ export async function PUT(
     if (!result) {
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
+    refreshProductPages();
     return NextResponse.json({ success: true, product: result.product, source: result.source });
   } catch (error) {
     console.error('Error updating product:', error);
@@ -40,12 +46,16 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { slug } = await params;
     const deleted = await productPersistence.deleteProduct(slug);
     if (!deleted) {
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
+    refreshProductPages();
     return NextResponse.json({ success: true, message: 'Product deleted successfully' });
   } catch (error) {
     console.error('Error deleting product:', error);

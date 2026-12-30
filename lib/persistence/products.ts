@@ -1,8 +1,8 @@
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { products, productVariants } from "@/lib/schema";
-import { products as seedProducts } from "@/lib/data";
+import { products as seedProducts, type NutritionFacts } from "@/lib/data";
 import { readJsonFile, writeJsonFile } from "@/lib/file-store";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 export type StoredVariant = {
   id: number;
@@ -29,7 +29,7 @@ export type StoredProduct = {
   isBestseller: boolean;
   isNew: boolean;
   inStock: boolean;
-  nutritionFacts: Record<string, unknown> | null;
+  nutritionFacts: NutritionFacts | null;
   ingredients: string[];
   allergens: string[];
   certifications: string[];
@@ -70,7 +70,7 @@ function seedFromData(): ProductsFile {
       isBestseller: !!p.isBestseller,
       isNew: !!p.isNew,
       inStock: p.variants.some((v) => v.inStock),
-      nutritionFacts: p.nutritionFacts as unknown as Record<string, unknown> | null,
+      nutritionFacts: p.nutritionFacts || null,
       ingredients: p.ingredients || [],
       allergens: p.allergens || [],
       certifications: p.certifications || [],
@@ -149,14 +149,9 @@ function mapVariants(
     weight: variant.weight,
     weightUnit: variant.weightUnit || "g",
     grade: variant.grade || "premium",
-    price: typeof variant.price === "number" && variant.price > 1000
-      ? Math.round(variant.price)
-      : Math.round(variant.price * 100),
-    compareAtPrice: variant.compareAtPrice
-      ? (variant.compareAtPrice > 1000
-          ? Math.round(variant.compareAtPrice)
-          : Math.round(variant.compareAtPrice * 100))
-      : null,
+    // The API takes rupees; storage is in paise.
+    price: Math.round(variant.price * 100),
+    compareAtPrice: variant.compareAtPrice ? Math.round(variant.compareAtPrice * 100) : null,
     inStock: variant.inStock !== undefined ? variant.inStock : true,
     createdAt: now(),
   }));
@@ -212,7 +207,7 @@ async function fileCreate(body: Record<string, unknown>) {
     isBestseller: !!body.isBestseller,
     isNew: !!body.isNew,
     inStock: body.inStock !== undefined ? !!body.inStock : true,
-    nutritionFacts: (body.nutritionFacts as Record<string, unknown>) || null,
+    nutritionFacts: (body.nutritionFacts as NutritionFacts) || null,
     ingredients: (body.ingredients as string[]) || [],
     allergens: (body.allergens as string[]) || [],
     certifications: (body.certifications as string[]) || [],
@@ -249,7 +244,7 @@ async function fileUpdate(slug: string, body: Record<string, unknown>) {
   if (body.isBestseller !== undefined) existing.isBestseller = !!body.isBestseller;
   if (body.isNew !== undefined) existing.isNew = !!body.isNew;
   if (body.inStock !== undefined) existing.inStock = !!body.inStock;
-  if (body.nutritionFacts !== undefined) existing.nutritionFacts = body.nutritionFacts as Record<string, unknown>;
+  if (body.nutritionFacts !== undefined) existing.nutritionFacts = body.nutritionFacts as NutritionFacts;
   if (body.ingredients !== undefined) existing.ingredients = body.ingredients as string[];
   if (body.allergens !== undefined) existing.allergens = body.allergens as string[];
   if (body.certifications !== undefined) existing.certifications = body.certifications as string[];
@@ -319,6 +314,20 @@ export async function getProductBySlug(slug: string) {
   return product ? { product, source: "file" as const } : null;
 }
 
+/** The API takes rupees; storage is in paise. */
+function variantRows(productId: number, variants: Array<Record<string, unknown>>) {
+  return variants.map((variant) => ({
+    productId,
+    sku: (variant.sku as string) || `SKU-${Date.now()}`,
+    weight: Number(variant.weight),
+    weightUnit: (variant.weightUnit as string) || "g",
+    grade: (variant.grade as string) || "premium",
+    price: Math.round(Number(variant.price) * 100),
+    compareAtPrice: variant.compareAtPrice ? Math.round(Number(variant.compareAtPrice) * 100) : null,
+    inStock: variant.inStock !== undefined ? !!variant.inStock : true,
+  }));
+}
+
 export async function createProduct(body: Record<string, unknown>) {
   if (!body.name || !body.category) {
     throw new Error("Missing required fields: name, category");
@@ -351,19 +360,13 @@ export async function createProduct(body: Record<string, unknown>) {
     }).returning();
 
     if (Array.isArray(body.variants) && body.variants.length > 0) {
-      const variantInserts = (body.variants as Array<Record<string, unknown>>).map((variant) => ({
-        productId: newProduct.id,
-        sku: (variant.sku as string) || `SKU-${Date.now()}`,
-        weight: Number(variant.weight),
-        weightUnit: (variant.weightUnit as string) || "g",
-        grade: (variant.grade as string) || "premium",
-        price: Math.round(Number(variant.price) * 100),
-        compareAtPrice: variant.compareAtPrice
-          ? Math.round(Number(variant.compareAtPrice) * 100)
-          : null,
-        inStock: variant.inStock !== undefined ? !!variant.inStock : true,
-      }));
-      await db.insert(productVariants).values(variantInserts);
+      try {
+        await db.insert(productVariants).values(variantRows(newProduct.id, body.variants));
+      } catch (error) {
+        // Without its pack sizes it cannot be shown or sold.
+        await db.delete(products).where(eq(products.id, newProduct.id));
+        throw error;
+      }
     }
 
     const complete = await db.query.products.findFirst({
@@ -409,20 +412,11 @@ export async function updateProduct(slug: string, body: Record<string, unknown>)
       .where(eq(products.id, existing.id));
 
     if (Array.isArray(body.variants)) {
-      await db.delete(productVariants).where(eq(productVariants.productId, existing.id));
-      const variantInserts = (body.variants as Array<Record<string, unknown>>).map((variant) => ({
-        productId: existing.id,
-        sku: (variant.sku as string) || `SKU-${Date.now()}`,
-        weight: Number(variant.weight),
-        weightUnit: (variant.weightUnit as string) || "g",
-        grade: (variant.grade as string) || "premium",
-        price: Math.round(Number(variant.price) * 100),
-        compareAtPrice: variant.compareAtPrice
-          ? Math.round(Number(variant.compareAtPrice) * 100)
-          : null,
-        inStock: variant.inStock !== undefined ? !!variant.inStock : true,
-      }));
-      if (variantInserts.length) await db.insert(productVariants).values(variantInserts);
+      const removeOld = db.delete(productVariants).where(eq(productVariants.productId, existing.id));
+      const rows = variantRows(existing.id, body.variants);
+      // Together or not at all, so a failed save cannot leave the product without pack sizes.
+      if (rows.length) await db.batch([removeOld, db.insert(productVariants).values(rows)]);
+      else await removeOld;
     }
 
     const complete = await db.query.products.findFirst({

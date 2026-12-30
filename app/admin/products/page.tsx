@@ -4,9 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import {
-  Plus, Search, Filter, MoreHorizontal, Edit2, Trash2, Eye,
-  Package, Star, CheckSquare, X, ArrowUpDown, Download, Upload,
-  Grid3X3, List, ImagePlus, Loader2, RefreshCw,
+  Plus, Search, Filter, MoreHorizontal, Edit2, Trash2, Eye, Package, Star, CheckSquare,
+  X, ArrowUpDown, Grid3X3, List, ImagePlus, Loader2, RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,9 +21,10 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { NumberField } from "@/components/ui/number-field";
+import { SelectField } from "@/components/ui/select-field";
 import { categories } from "@/lib/data";
 import { Product } from "@/lib/data";
 import { useProductStore } from "@/lib/store";
@@ -45,12 +45,33 @@ const emptyForm = {
   inStock: true, isBestseller: false, isNew: false,
 };
 
+const unitOptions = ["g", "kg", "ml"].map((unit) => ({ value: unit, label: unit }));
+const stockOptions = [{ value: "all", label: "All Stock" }, { value: "in", label: "In Stock" }, { value: "out", label: "Out of Stock" }];
+const sortOptions = [{ value: "name", label: "Name" }, { value: "price", label: "Price" }, { value: "rating", label: "Rating" }];
+const categoryOptions = categories.map((c) => ({ value: c.id, label: c.name }));
+
+/** What is missing or wrong in the form. The keys are the ids of the fields. */
+function findErrors({ name, price, compareAtPrice, weight }: typeof emptyForm) {
+  const whole = (text: string) => /^\d*$/.test(text);
+  const errors: Record<string, string> = {};
+  if (!name) errors["product-name"] = "Write the name of the product.";
+  if (!price) errors["product-price"] = "Write the price in rupees.";
+  else if (!whole(price)) errors["product-price"] = "Write whole rupees, for example 299.";
+  if (!whole(compareAtPrice)) errors["product-compare"] = "Write whole rupees, for example 399.";
+  if (!whole(weight)) errors["product-weight"] = "Write a whole number, for example 250.";
+  return errors;
+}
+
+function FieldError({ id, errors }: { id: string; errors: Record<string, string> }) {
+  return errors[id] ? <p id={`${id}-error`} className="text-xs leading-snug text-destructive">{errors[id]}</p> : null;
+}
+
 function slugify(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
 export default function ProductsPage() {
-  const { products, addProduct, updateProduct, deleteProduct, deleteProducts, resetToSeed, fetchProducts, isLoading } = useProductStore();
+  const { products, addProduct, updateProduct, deleteProduct, deleteProducts, fetchProducts } = useProductStore();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [stockFilter, setStockFilter] = useState<string>("all");
@@ -66,6 +87,17 @@ export default function ProductsPage() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [confirm, question] = useConfirm();
+  /** After the first try to save, an error stays until its field is right. */
+  const [showErrors, setShowErrors] = useState(false);
+  const errors = showErrors ? findErrors(formData) : {};
+  /** What a field needs to show and announce its error. */
+  const field = (id: string) => ({
+    id,
+    "aria-invalid": errors[id] ? true : undefined,
+    "aria-describedby": errors[id] ? `${id}-error` : undefined,
+  });
 
   useEffect(() => {
     fetchProducts();
@@ -99,7 +131,7 @@ export default function ProductsPage() {
 
   const toggleSelect = (id: string) => {
     const next = new Set(selectedIds);
-    next.has(id) ? next.delete(id) : next.add(id);
+    if (!next.delete(id)) next.add(id);
     setSelectedIds(next);
   };
 
@@ -116,6 +148,7 @@ export default function ProductsPage() {
     setEditingProduct(null);
     setFormData(emptyForm);
     setProductImages([]);
+    setShowErrors(false);
   };
 
   // ── Image upload handler ──
@@ -150,6 +183,7 @@ export default function ProductsPage() {
   const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) handleImageFile(file);
+    e.target.value = ""; // so the same file can be chosen again
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -160,6 +194,9 @@ export default function ProductsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const [firstWrong] = Object.keys(findErrors(formData));
+    setShowErrors(Boolean(firstWrong));
+    if (firstWrong) return document.getElementById(firstWrong)?.focus();
     setSaving(true);
     try {
       if (editingProduct) {
@@ -267,14 +304,27 @@ export default function ProductsPage() {
   };
 
   const handleDeleteOne = async (productId: string) => {
-    if (!confirm("Delete this product?")) return;
+    const name = products.find((p) => p.id === productId)?.name ?? "It";
+    const sure = await confirm({
+      title: "Delete this product?",
+      text: `${name} leaves the shop at once, with all its pack sizes. This cannot be undone.`,
+      action: "Delete the product",
+    });
+    if (!sure) return;
     const ok = await deleteProduct(productId);
     if (ok) toast.success("Product deleted");
     else toast.error("Failed to delete product");
   };
 
   const handleBulkDelete = async () => {
-    if (!confirm(`Delete ${selectedIds.size} products?`)) return;
+    const one = selectedIds.size === 1;
+    const sure = await confirm({
+      title: `Delete ${selectedIds.size} ${one ? "product" : "products"}?`,
+      text: `${one ? "It leaves" : "They leave"} the shop at once, with all pack sizes. This cannot be undone.`,
+      action: one ? "Delete the product" : `Delete ${selectedIds.size} products`,
+      keep: one ? undefined : "Keep them",
+    });
+    if (!sure) return;
     await deleteProducts([...selectedIds]);
     toast.success(`Deleted ${selectedIds.size} products`);
     setSelectedIds(new Set());
@@ -283,6 +333,7 @@ export default function ProductsPage() {
 
   return (
     <div className="space-y-5">
+      {question}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -296,7 +347,14 @@ export default function ProductsPage() {
             variant="outline" size="sm"
             className="gap-1.5 h-9 border-earth/20 text-xs text-muted-foreground"
             onClick={async () => {
-              if (confirm("Reload products from server?")) {
+              const sure = await confirm({
+                title: "Reload products from server?",
+                text: "The list is loaded again, as the shop has it now. Nothing is changed or deleted.",
+                action: "Reload the list",
+                keep: "Not now",
+                harmless: true,
+              });
+              if (sure) {
                 await fetchProducts();
                 toast.success("Products refreshed");
               }
@@ -318,7 +376,7 @@ export default function ProductsPage() {
                 </DialogTitle>
               </DialogHeader>
 
-              <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+              <form noValidate onSubmit={handleSubmit} className="space-y-4 pt-1">
 
                 {/* ── Image Upload ── */}
                 <div className="space-y-1.5">
@@ -331,7 +389,8 @@ export default function ProductsPage() {
                           <button
                             type="button"
                             onClick={() => removeImage(url)}
-                            className="absolute top-1 right-1 h-6 w-6 rounded-full bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            aria-label="Remove this image"
+                            className="absolute top-1 right-1 h-7 w-7 rounded-full bg-destructive text-white flex items-center justify-center transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -339,29 +398,28 @@ export default function ProductsPage() {
                       ))}
                     </div>
                   )}
-                  <div
+                  <button
+                    type="button"
+                    disabled={uploading}
                     onDrop={handleDrop}
                     onDragOver={(e) => e.preventDefault()}
                     onClick={() => fileInputRef.current?.click()}
-                    className="relative border-2 border-dashed border-earth/25 rounded-xl overflow-hidden cursor-pointer hover:border-terracotta/50 transition-colors"
-                    style={{ minHeight: 100 }}
+                    className="flex h-24 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-earth/50 text-muted-foreground transition-colors outline-none hover:border-terracotta focus-visible:border-walnut focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    <div className="flex flex-col items-center justify-center h-24 gap-2 text-muted-foreground">
-                      {uploading ? (
-                        <Loader2 className="h-8 w-8 animate-spin text-terracotta" />
-                      ) : (
-                        <>
-                          <ImagePlus className="h-7 w-7 text-earth/40" />
-                          <p className="text-xs font-medium">Add image (click or drag)</p>
-                        </>
-                      )}
-                    </div>
-                  </div>
+                    {uploading ? (
+                      <Loader2 className="h-8 w-8 animate-spin text-terracotta" aria-label="Uploading" />
+                    ) : (
+                      <>
+                        <ImagePlus className="h-7 w-7 text-earth" aria-hidden="true" />
+                        <span className="text-xs font-medium">Add image (click or drag)</span>
+                      </>
+                    )}
+                  </button>
                   <input
                     ref={fileInputRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/gif"
-                    className="hidden"
+                    hidden
                     onChange={handleFilePick}
                   />
                 </div>
@@ -369,24 +427,23 @@ export default function ProductsPage() {
                 {/* ── Name + Category ── */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Product Name *</Label>
+                    <Label htmlFor="product-name" className="text-xs font-semibold">Product Name *</Label>
                     <Input
+                      {...field("product-name")}
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="e.g., Kashmiri Mamra Almonds"
-                      required className="h-9"
+                      aria-required className="h-9 pointer-coarse:h-11"
                     />
+                    <FieldError id="product-name" errors={errors} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Category *</Label>
-                    <Select value={formData.category} onValueChange={(v) => v && setFormData({ ...formData, category: v })}>
-                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {categories.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label htmlFor="product-category" className="text-xs font-semibold">Category *</Label>
+                    <SelectField
+                      id="product-category" title="Category" options={categoryOptions}
+                      value={formData.category} onValueChange={(category) => setFormData({ ...formData, category })}
+                      compact
+                    />
                   </div>
                 </div>
 
@@ -397,7 +454,7 @@ export default function ProductsPage() {
                     value={formData.shortDescription}
                     onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
                     placeholder="Brief tagline shown on product cards"
-                    className="h-9"
+                    className="h-9 pointer-coarse:h-11"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -413,27 +470,29 @@ export default function ProductsPage() {
                 {/* ── Pricing + Origin ── */}
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Price (₹) *</Label>
-                    <Input
-                      type="number" value={formData.price}
-                      onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      placeholder="299" required className="h-9"
+                    <Label htmlFor="product-price" className="text-xs font-semibold">Price (₹) *</Label>
+                    <NumberField
+                      {...field("product-price")} value={formData.price}
+                      onValueChange={(price) => setFormData({ ...formData, price })}
+                      placeholder="299" aria-required className="h-9 pointer-coarse:h-11"
                     />
+                    <FieldError id="product-price" errors={errors} />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Compare at (₹)</Label>
-                    <Input
-                      type="number" value={formData.compareAtPrice}
-                      onChange={(e) => setFormData({ ...formData, compareAtPrice: e.target.value })}
-                      placeholder="399" className="h-9"
+                    <Label htmlFor="product-compare" className="text-xs font-semibold">Compare at (₹)</Label>
+                    <NumberField
+                      {...field("product-compare")} value={formData.compareAtPrice}
+                      onValueChange={(compareAtPrice) => setFormData({ ...formData, compareAtPrice })}
+                      placeholder="399" className="h-9 pointer-coarse:h-11"
                     />
+                    <FieldError id="product-compare" errors={errors} />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold">Origin</Label>
                     <Input
                       value={formData.origin}
                       onChange={(e) => setFormData({ ...formData, origin: e.target.value })}
-                      placeholder="Kashmir, India" className="h-9"
+                      placeholder="Kashmir, India" className="h-9 pointer-coarse:h-11"
                     />
                   </div>
                 </div>
@@ -441,22 +500,20 @@ export default function ProductsPage() {
                 {/* ── Weight ── */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold">Weight / Volume</Label>
+                    <Label htmlFor="product-weight" className="text-xs font-semibold">Weight / Volume</Label>
                     <div className="flex gap-2">
-                      <Input
-                        type="number" value={formData.weight}
-                        onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
-                        className="h-9"
+                      <NumberField
+                        {...field("product-weight")} value={formData.weight}
+                        onValueChange={(weight) => setFormData({ ...formData, weight })}
+                        className="h-9 pointer-coarse:h-11"
                       />
-                      <Select value={formData.weightUnit} onValueChange={(v) => v && setFormData({ ...formData, weightUnit: v })}>
-                        <SelectTrigger className="w-20 h-9"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="g">g</SelectItem>
-                          <SelectItem value="kg">kg</SelectItem>
-                          <SelectItem value="ml">ml</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <SelectField
+                        aria-label="Unit" title="Unit" options={unitOptions}
+                        value={formData.weightUnit} onValueChange={(weightUnit) => setFormData({ ...formData, weightUnit })}
+                        compact className="w-20"
+                      />
                     </div>
+                    <FieldError id="product-weight" errors={errors} />
                   </div>
                 </div>
 
@@ -529,33 +586,23 @@ export default function ProductsPage() {
                 className="pl-9 h-9 text-sm"
               />
             </div>
-            <Select value={selectedCategory} onValueChange={(v) => setSelectedCategory(v ?? "all")}>
-              <SelectTrigger className="w-40 h-9 text-sm">
-                <Filter className="h-3.5 w-3.5 mr-1.5" /><SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={stockFilter} onValueChange={(v) => setStockFilter(v ?? "all")}>
-              <SelectTrigger className="w-36 h-9 text-sm"><SelectValue placeholder="Stock" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Stock</SelectItem>
-                <SelectItem value="in">In Stock</SelectItem>
-                <SelectItem value="out">Out of Stock</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={sortBy} onValueChange={(v) => setSortBy(v as "name" | "price" | "rating")}>
-              <SelectTrigger className="w-32 h-9 text-sm">
-                <ArrowUpDown className="h-3.5 w-3.5 mr-1.5" /><SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="name">Name</SelectItem>
-                <SelectItem value="price">Price</SelectItem>
-                <SelectItem value="rating">Rating</SelectItem>
-              </SelectContent>
-            </Select>
+            <SelectField
+              aria-label="Category" title="Category" before={<Filter className="h-3.5 w-3.5 shrink-0" />}
+              options={[{ value: "all", label: "All Categories" }, ...categoryOptions]}
+              value={selectedCategory} onValueChange={setSelectedCategory}
+              compact className="sm:w-44"
+            />
+            <SelectField
+              aria-label="Stock" title="Stock" options={stockOptions}
+              value={stockFilter} onValueChange={setStockFilter}
+              compact className="sm:w-36"
+            />
+            <SelectField
+              aria-label="Sort by" title="Sort by" before={<ArrowUpDown className="h-3.5 w-3.5 shrink-0" />}
+              options={sortOptions}
+              value={sortBy} onValueChange={(v) => setSortBy(v as "name" | "price" | "rating")}
+              compact className="sm:w-32"
+            />
             <div className="flex items-center gap-1 bg-muted/50 rounded-lg p-1">
               <button
                 onClick={() => setViewMode("table")}
@@ -608,7 +655,7 @@ export default function ProductsPage() {
                 <thead>
                   <tr className="border-b border-earth/8 bg-muted/30">
                     <th className="py-3 px-4 w-10">
-                      <input type="checkbox" className="rounded border-earth/30 cursor-pointer"
+                      <Checkbox className="size-5" aria-label="Choose all products"
                         checked={selectedIds.size === filteredProducts.length && filteredProducts.length > 0}
                         onChange={toggleSelectAll}
                       />
@@ -631,7 +678,7 @@ export default function ProductsPage() {
                       className={`border-b border-earth/5 last:border-0 hover:bg-muted/20 transition-colors ${selectedIds.has(product.id) ? "bg-terracotta/5" : ""}`}
                     >
                       <td className="py-3 px-4">
-                        <input type="checkbox" className="rounded border-earth/30 cursor-pointer"
+                        <Checkbox className="size-5" aria-label={`Choose ${product.name}`}
                           checked={selectedIds.has(product.id)} onChange={() => toggleSelect(product.id)} />
                       </td>
                       <td className="py-3 px-3">

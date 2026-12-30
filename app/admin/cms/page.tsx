@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { SelectField } from "@/components/ui/select-field";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -14,15 +15,18 @@ import {
   Shield, Sparkles, Target, Eye, EyeOff, Database
 } from "lucide-react";
 import { toast } from "sonner";
+import type {
+  CtaContent, Feature, HeroContent, Product, QualityContent, QualityStat, Stat, TrustBadge,
+} from "@/lib/schema";
 
 interface CmsContent {
-  hero: any[];
-  stats: any[];
-  features: any[];
-  trustBadges: any[];
-  quality: any[];
-  qualityStats: any[];
-  cta: any[];
+  hero: HeroContent[];
+  stats: Stat[];
+  features: Feature[];
+  trustBadges: TrustBadge[];
+  quality: QualityContent[];
+  qualityStats: QualityStat[];
+  cta: CtaContent[];
 }
 
 const defaultShowcase = [
@@ -36,7 +40,7 @@ export default function CmsAdminPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("hero");
-  const [productsList, setProductsList] = useState<any[]>([]);
+  const [productsList, setProductsList] = useState<Pick<Product, "id" | "slug" | "name">[]>([]);
 
   useEffect(() => {
     fetchContent();
@@ -65,7 +69,7 @@ export default function CmsAdminPage() {
       } else {
         toast.error("Failed to load CMS content");
       }
-    } catch (err) {
+    } catch {
       toast.error("Error fetching content");
     } finally {
       setIsLoading(false);
@@ -83,14 +87,14 @@ export default function CmsAdminPage() {
       } else {
         toast.error(data.error || "Failed to seed content");
       }
-    } catch (err) {
+    } catch {
       toast.error("Error seeding content");
     } finally {
       setIsSaving(false);
     }
   }
 
-  async function saveContent(type: string, id: number, data: any) {
+  async function saveContent(type: string, id: number, data: object) {
     setIsSaving(true);
     try {
       const res = await fetch(`/api/cms/${type}/${id}`, {
@@ -105,7 +109,7 @@ export default function CmsAdminPage() {
       } else {
         toast.error("Failed to save");
       }
-    } catch (err) {
+    } catch {
       toast.error("Error saving content");
     } finally {
       setIsSaving(false);
@@ -132,7 +136,7 @@ export default function CmsAdminPage() {
         <div>
           <h1 className="text-2xl font-bold text-walnut">Content Manager</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Edit your landing page content. Changes save automatically on blur.
+            Texts of the old home page. The new home page does not use them, so changes here do not show in the shop.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -245,7 +249,7 @@ export default function CmsAdminPage() {
                         {item.isActive ? <><Eye className="h-3 w-3 mr-1" /> Live</> : <><EyeOff className="h-3 w-3 mr-1" /> Draft</>}
                       </Badge>
                       <Switch
-                        checked={item.isActive}
+                        checked={item.isActive ?? false}
                         onCheckedChange={(checked) => saveContent("hero", item.id, { isActive: checked })}
                       />
                     </div>
@@ -350,25 +354,19 @@ export default function CmsAdminPage() {
 
                             <div className="space-y-1">
                               <Label className="text-[10px] font-bold text-muted-foreground uppercase">Product</Label>
-                              <select
-                                className="w-full text-sm bg-background border border-input rounded-md px-3 h-9"
+                              <SelectField
+                                aria-label={`Product of card ${idx + 1}`}
+                                title="Product"
+                                placeholder="-- Select Product --"
+                                options={[{ value: "", label: "-- Select Product --" }, ...productsList.map((p) => ({ value: p.slug, label: p.name }))]}
                                 defaultValue={showcaseItem.productSlug || ""}
-                                onChange={(e) => {
+                                onValueChange={(productSlug) => {
                                   const updatedShowcase = [...showcaseList];
-                                  updatedShowcase[idx] = {
-                                    ...showcaseItem,
-                                    productSlug: e.target.value
-                                  };
+                                  updatedShowcase[idx] = { ...showcaseItem, productSlug };
                                   saveContent("hero", item.id, { showcase: updatedShowcase });
                                 }}
-                              >
-                                <option value="">-- Select Product --</option>
-                                {productsList.map((p: any) => (
-                                  <option key={p.id} value={p.slug}>
-                                    {p.name}
-                                  </option>
-                                ))}
-                              </select>
+                                compact
+                              />
                             </div>
 
                             <div className="grid grid-cols-2 gap-2">
@@ -467,7 +465,7 @@ export default function CmsAdminPage() {
                         </div>
                       </div>
                       <Switch
-                        checked={item.isActive}
+                        checked={item.isActive ?? false}
                         onCheckedChange={(checked) => saveContent("stats", item.id, { isActive: checked })}
                       />
                     </div>
@@ -511,7 +509,7 @@ export default function CmsAdminPage() {
                         />
                       </div>
                       <Switch
-                        checked={item.isActive}
+                        checked={item.isActive ?? false}
                         onCheckedChange={(checked) => saveContent("features", item.id, { isActive: checked })}
                       />
                     </div>
@@ -555,7 +553,7 @@ export default function CmsAdminPage() {
                         />
                       </div>
                       <Switch
-                        checked={item.isActive}
+                        checked={item.isActive ?? false}
                         onCheckedChange={(checked) => saveContent("trust-badges", item.id, { isActive: checked })}
                       />
                     </div>
@@ -586,7 +584,7 @@ export default function CmsAdminPage() {
                         {item.isActive ? "Live" : "Draft"}
                       </Badge>
                       <Switch
-                        checked={item.isActive}
+                        checked={item.isActive ?? false}
                         onCheckedChange={(checked) => saveContent("quality", item.id, { isActive: checked })}
                       />
                     </div>
@@ -683,7 +681,7 @@ export default function CmsAdminPage() {
                           ★
                         </Badge>
                         <Switch
-                          checked={item.isActive}
+                          checked={item.isActive ?? false}
                           onCheckedChange={(checked) => saveContent("quality-stats", item.id, { isActive: checked })}
                         />
                       </div>
@@ -715,7 +713,7 @@ export default function CmsAdminPage() {
                         {item.isActive ? "Live" : "Draft"}
                       </Badge>
                       <Switch
-                        checked={item.isActive}
+                        checked={item.isActive ?? false}
                         onCheckedChange={(checked) => saveContent("cta", item.id, { isActive: checked })}
                       />
                     </div>

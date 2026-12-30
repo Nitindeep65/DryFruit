@@ -10,8 +10,7 @@ export function middleware(request: NextRequest) {
     // but usually we want to restrict all admin routes.
     
     // Retrieve client IP address
-    let ip = (request as any).ip || 
-             request.headers.get('x-real-ip') || 
+    let ip = request.headers.get('x-real-ip') ||
              request.headers.get('x-forwarded-for')?.split(',')[0].trim();
 
     // Clean IP format (e.g. resolve IPv6 loopback or IPv4-mapped IPv6)

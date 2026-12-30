@@ -7,9 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node tests/run.mjs",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "audit:screens": "node scripts/responsive-audit.mjs",
+    "check:safety": "node scripts/safety-check.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",
@@ -22,8 +25,9 @@
     "embla-carousel-react": "^8.6.0",
     "firebase": "^10.14.1",
     "framer-motion": "^12.39.0",
+    "jose": "^6.3.1",
     "lucide-react": "^1.16.0",
-    "next": "16.2.6",
+    "next": "16.5.3",
     "pg": "^8.21.0",
     "razorpay": "^2.9.6",
     "react": "19.2.4",
@@ -42,7 +46,8 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "16.5.3",
+    "playwright-core": "^1.66.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

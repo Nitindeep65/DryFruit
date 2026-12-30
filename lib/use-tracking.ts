@@ -1,9 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "./auth-context";
+import { useCallback } from "react";
+
+/** Where the cookie banner keeps the answer: "all", "essential" or "dismissed". */
+export const COOKIE_KEY = "df_cookie_consent";
+
+const CONSENT_EVENT = "df-cookie-consent";
+
+/** The visitor's answer, for `useSyncExternalStore`. Follows the banner in this tab and in others. */
+export const cookieConsent = {
+  subscribe(onChange: () => void) {
+    window.addEventListener(CONSENT_EVENT, onChange);
+    window.addEventListener("storage", onChange);
+    return () => {
+      window.removeEventListener(CONSENT_EVENT, onChange);
+      window.removeEventListener("storage", onChange);
+    };
+  },
+  get: () => localStorage.getItem(COOKIE_KEY),
+  set(answer: "all" | "essential") {
+    localStorage.setItem(COOKIE_KEY, answer);
+    window.dispatchEvent(new Event(CONSENT_EVENT));
+  },
+};
 
 // Generate or retrieve a stable session ID for anonymous users
 function getSessionId(): string {
-  if (typeof window === "undefined") return "";
   let id = sessionStorage.getItem("valleynuts_session_id");
   if (!id) {
     id = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -24,17 +44,8 @@ interface TrackEventParams {
 }
 
 export function useTracking() {
-  const { user } = useAuth();
-  const [sessionId, setSessionId] = useState<string>("");
-
-  useEffect(() => {
-    setSessionId(getSessionId());
-  }, []);
-
   const trackEvent = useCallback(
     async (params: TrackEventParams) => {
-      if (!sessionId && !user?.uid) return; // nothing to identify the user
-
       const { eventType, productSlug, variantId, quantity = 1, metadata } = params;
 
       try {
@@ -42,8 +53,7 @@ export function useTracking() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            userId: user?.uid || null,
-            sessionId: sessionId || null,
+            sessionId: getSessionId(),
             eventType,
             productSlug,
             variantId: variantId ?? null,
@@ -55,12 +65,14 @@ export function useTracking() {
         // Tracking errors are non-critical – swallow silently
       }
     },
-    [user, sessionId]
+    []
   );
 
+  /** Browsing is recorded only after "Accept All" in the cookie banner. */
   const trackView = useCallback(
-    (productSlug: string, metadata?: Record<string, unknown>) =>
-      trackEvent({ eventType: "view", productSlug, metadata }),
+    async (productSlug: string, metadata?: Record<string, unknown>) => {
+      if (localStorage.getItem(COOKIE_KEY) === "all") await trackEvent({ eventType: "view", productSlug, metadata });
+    },
     [trackEvent]
   );
 

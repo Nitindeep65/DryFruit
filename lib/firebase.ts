@@ -1,45 +1,46 @@
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
 import { getAnalytics, isSupported } from "firebase/analytics";
+import { cookieConsent } from "@/lib/use-tracking";
 
 const firebaseConfig = {
-  apiKey:            process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain:        process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId:         process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket:     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId:             process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Validate Firebase configuration
-const isFirebaseConfigValid = () => {
-  const hasRequiredFields = !!(
-    firebaseConfig.apiKey &&
-    firebaseConfig.projectId &&
-    firebaseConfig.apiKey.startsWith('AIza') // Basic validation
-  );
-  
-  return hasRequiredFields;
-};
+const isConfigured = Boolean(firebaseConfig.projectId && firebaseConfig.apiKey?.startsWith("AIza"));
 
-// Only initialize Firebase if properly configured
-let app: any = null;
-let auth: any = null;
-let analyticsPromise: Promise<any> | null = null;
+/** Null when Firebase is not configured. The site then runs without sign-in. */
+let auth: Auth | null = null;
 
-if (isFirebaseConfigValid()) {
+if (isConfigured) {
   try {
-    // Prevent re-initialising on hot-reload in dev
-    app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    // Reuse the app when the dev server reloads this file.
+    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
     auth = getAuth(app);
-
-    // Analytics only runs in the browser (not during SSR/SSG)
-    analyticsPromise = isSupported().then((yes) =>
-      yes ? getAnalytics(app) : null
-    ).catch(() => null);
+    startAnalytics(app);
   } catch (error) {
-    console.error('[Firebase] Initialization error:', error);
+    console.error("[Firebase] Initialization error:", error);
   }
 }
 
-export { app, auth, analyticsPromise };
+/** Visitor statistics, only after "Accept All". They are optional, so a failure is ignored. */
+function startAnalytics(app: FirebaseApp) {
+  if (typeof window === "undefined") return;
+  let started = false;
+  const start = () => {
+    if (started || cookieConsent.get() !== "all") return;
+    started = true;
+    isSupported()
+      .then((yes) => yes && getAnalytics(app))
+      .catch(() => {});
+  };
+  start();
+  cookieConsent.subscribe(start);
+}
+
+export { auth };

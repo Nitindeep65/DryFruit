@@ -1,317 +1,233 @@
 "use client";
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Copy, Mail, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DateField, today } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
-import {
-  X, CheckCircle2, Send, Sparkles, Loader2,
-  Building2, User, Mail, Phone, Gift, Info
-} from "lucide-react";
+import { SelectField } from "@/components/ui/select-field";
+import { Textarea } from "@/components/ui/textarea";
+import { enquiryLink, SHOP } from "@/lib/shop-facts";
+import { cn } from "@/lib/utils";
 
-interface GiftingEnquiryFormProps {
-  isOpen: boolean;
-  onClose: () => void;
+const occasions = [
+  { value: "", label: "Not decided yet" },
+  ...["A wedding", "Diwali", "Eid or Ramadan", "A birthday", "A thank you", "Gifts from work", "Something else"].map((name) => ({ value: name, label: name })),
+];
+
+const INSIDE_LENGTH = 500;
+
+type Errors = Partial<Record<string, string>>;
+type Result = { kind: "opened" | "copied" | "by-hand"; text: string } | null;
+
+/** Reads the form. Gives back what to fix, or the finished text. */
+function readForm(form: HTMLFormElement) {
+  const data = new FormData(form);
+  const read = (name: string) => String(data.get(name) ?? "").replace(/\r\n/g, "\n").trim();
+  const errors: Errors = {};
+
+  const boxes = Number(read("Boxes").replace(/[\s,]/g, ""));
+  if (!read("Boxes")) errors.Boxes = "Write how many boxes you need.";
+  else if (!Number.isInteger(boxes) || boxes < 1) errors.Boxes = "Write a whole number, for example 25.";
+
+  const date = read("Date");
+  if (date && date < today()) errors.Date = "This day has passed. Choose a later one.";
+
+  const budget = read("Budget").replace(/^(₹|rs\.?|inr)\s*/i, "");
+  if (budget && !/\d/.test(budget)) errors.Budget = "Write an amount in rupees, for example 800.";
+
+  if (!read("Name")) errors.Name = "Write your name.";
+
+  const contact = read("Contact");
+  const isEmail = /^\S+@\S+\.\S+$/.test(contact);
+  const isMobile = /^(\+?91|0)?[6-9]\d{9}$/.test(contact.replace(/[\s().-]/g, ""));
+  if (!contact) errors.Contact = "Write a phone number or an email address.";
+  else if (!isEmail && !isMobile) {
+    errors.Contact = contact.includes("@") ? "Check the email address, for example name@example.com." : "Write a 10-digit mobile number or an email address.";
+  }
+
+  const open = "not decided yet";
+  const count = boxes.toLocaleString("en-IN");
+  const subject = `Price for ${count} gift ${boxes === 1 ? "box" : "boxes"}`;
+  const text = [
+    `Hello ${SHOP.name},`,
+    "",
+    "I would like a price for gift boxes.",
+    "",
+    `Occasion: ${read("Occasion") || open}`,
+    `Number of boxes: ${count}`,
+    `Date needed: ${date ? new Date(`${date}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : open}`,
+    `Budget per box: ${budget ? `₹${budget}` : open}`,
+    `What should be inside: ${read("Inside") || open}`,
+    "",
+    `Name: ${read("Name")}`,
+    `Phone or email: ${contact}`,
+  ].join("\n");
+
+  return { errors, subject, text };
 }
 
-interface FormState {
-  name: string;
-  email: string;
-  phone: string;
-  company: string;
-  occasion: string;
-  quantity: string;
-  requirements: string;
+/**
+ * Fills "What should be inside?" from a link such as /gifting?inside=walnuts#enquiry. What the shopper
+ * wrote stays. A part of its own, so that only this waits for the address and the page is still built once.
+ */
+function FillFromLink() {
+  const inside = (useSearchParams().get("inside") ?? "").replace(/[^\P{C}\n]/gu, "").trim().slice(0, INSIDE_LENGTH);
+  const filled = useRef("");
+  useEffect(() => {
+    const field = document.getElementById("gift-Inside") as HTMLTextAreaElement | null;
+    if (!inside || !field || inside === filled.current) return;
+    const written = field.value.trim();
+    const own = written === filled.current || written === inside ? "" : written;
+    field.value = [own, inside].filter(Boolean).join("\n").slice(0, INSIDE_LENGTH);
+    filled.current = inside;
+  }, [inside]);
+  return null;
 }
 
-export function GiftingEnquiryForm({ isOpen, onClose }: GiftingEnquiryFormProps) {
-  const [form, setForm] = useState<FormState>({
-    name: "",
-    email: "",
-    phone: "",
-    company: "",
-    occasion: "Corporate",
-    quantity: "25",
-    requirements: "",
+/**
+ * Writes the enquiry for the shopper, who then sends it from their own mail app.
+ * The shop's server gets nothing, so the page never says "sent".
+ */
+export function GiftingEnquiryForm() {
+  const [errors, setErrors] = useState<Errors>({});
+  const [result, setResult] = useState<Result>(null);
+
+  /** The finished text, or null after showing what to fix. */
+  const finish = (form: HTMLFormElement) => {
+    const { errors, ...enquiry } = readForm(form);
+    setErrors(errors);
+    setResult(null);
+    const [first] = Object.keys(errors);
+    if (!first) return enquiry;
+    // After the messages are drawn, so a screen reader reads them with the field.
+    requestAnimationFrame(() => (form.elements.namedItem(first) as HTMLElement).focus());
+    return null;
+  };
+
+  const openMail = (form: HTMLFormElement) => {
+    const enquiry = finish(form);
+    if (!enquiry) return;
+    window.location.href = enquiryLink(enquiry.subject, enquiry.text.replaceAll("\n", "\r\n"));
+    setResult({ kind: "opened", text: enquiry.text });
+  };
+
+  const copy = async (form: HTMLFormElement) => {
+    const enquiry = finish(form);
+    if (!enquiry) return;
+    const text = `To: ${SHOP.email}\nSubject: ${enquiry.subject}\n\n${enquiry.text}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setResult({ kind: "copied", text });
+    } catch {
+      setResult({ kind: "by-hand", text });
+    }
+  };
+
+  const openWhatsApp = (form: HTMLFormElement) => {
+    const enquiry = finish(form);
+    if (enquiry) window.open(`https://wa.me/${SHOP.whatsapp}?text=${encodeURIComponent(enquiry.text)}`, "_blank", "noopener");
+  };
+
+  const changed = (name: string) => {
+    setResult(null);
+    if (errors[name]) setErrors({ ...errors, [name]: undefined });
+  };
+
+  /** What every field needs to show and announce its error. */
+  const field = (name: string) => ({
+    name,
+    id: `gift-${name}`,
+    "aria-invalid": errors[name] ? true : undefined,
+    "aria-describedby": errors[name] ? `gift-${name}-error` : undefined,
   });
-  const [errors, setErrors] = useState<Partial<FormState>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
-
-  const validate = () => {
-    const tempErrors: Partial<FormState> = {};
-    if (!form.name.trim()) tempErrors.name = "Name is required";
-    if (!form.email.trim()) {
-      tempErrors.email = "Email is required";
-    } else if (!/\S+@\S+\.\S+/.test(form.email)) {
-      tempErrors.email = "Invalid email address";
-    }
-    if (!form.phone.trim()) {
-      tempErrors.phone = "Phone number is required";
-    } else if (form.phone.replace(/\D/g, "").length < 10) {
-      tempErrors.phone = "Valid 10-digit number required";
-    }
-    if (!form.company.trim()) tempErrors.company = "Company name is required";
-    if (!form.quantity.trim() || parseInt(form.quantity) <= 0) {
-      tempErrors.quantity = "Must be a positive number";
-    }
-
-    setErrors(tempErrors);
-    return Object.keys(tempErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validate()) return;
-
-    setIsSubmitting(true);
-    // Simulate API request
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setIsSubmitting(false);
-    setIsSuccess(true);
-  };
-
-  const handleChange = (field: keyof FormState, value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
-    }
-  };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10 select-none">
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/60 backdrop-blur-xs"
-          />
+    // Before the page is ready, the browser itself opens the mail app: no answer ends up in the page address.
+    <form
+      noValidate
+      action={`mailto:${SHOP.email}?subject=Gift%20boxes`}
+      method="post"
+      encType="text/plain"
+      onSubmit={(event) => { event.preventDefault(); openMail(event.currentTarget); }}
+      onChange={(event) => changed((event.target as unknown as HTMLInputElement).name)}
+      className="rounded-xl border border-border bg-card p-4 sm:p-6"
+    >
+      <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
+        <Field label="How many boxes?" name="Boxes" error={errors.Boxes}>
+          <Input {...field("Boxes")} inputMode="numeric" autoComplete="off" maxLength={7} className={fieldStyle} />
+        </Field>
+        <Field label="What is it for?" name="Occasion" optional>
+          <SelectField {...field("Occasion")} title="What is it for?" options={occasions} onValueChange={() => changed("Occasion")} className={fieldStyle} />
+        </Field>
+        <Field label="Needed by" name="Date" optional error={errors.Date}>
+          <DateField {...field("Date")} title="Needed by" onValueChange={() => changed("Date")} className={fieldStyle} />
+        </Field>
+        <Field label="Budget for one box, in ₹" name="Budget" optional error={errors.Budget}>
+          <Input {...field("Budget")} inputMode="numeric" autoComplete="off" maxLength={40} className={fieldStyle} />
+        </Field>
+        <Field label="What should be inside?" name="Inside" optional className="sm:col-span-2">
+          <Textarea {...field("Inside")} maxLength={INSIDE_LENGTH} rows={3} placeholder="For example walnuts, dates and a jar of honey" className={cn(fieldStyle, "h-auto min-h-24 py-3")} />
+          <Suspense><FillFromLink /></Suspense>
+        </Field>
+        <Field label="Your name" name="Name" error={errors.Name}>
+          <Input {...field("Name")} autoComplete="name" maxLength={80} className={fieldStyle} />
+        </Field>
+        <Field label="Phone or email" name="Contact" error={errors.Contact}>
+          <Input {...field("Contact")} inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={120} className={fieldStyle} />
+        </Field>
+      </div>
 
-          {/* Modal Content */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 15 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 15 }}
-            transition={{ type: "spring", duration: 0.45 }}
-            className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-[#FAF8F5] border border-earth/15 shadow-2xl z-10 flex flex-col max-h-[90vh]"
-          >
-            {/* Header branding line */}
-            <div className="h-1.5 w-full bg-gradient-to-r from-terracotta via-gold to-sage shrink-0" />
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+        <Button type="submit" variant="cta" size="xl"><Mail /> Write the email</Button>
+        {SHOP.whatsapp && (
+          <Button type="button" variant="quiet" size="xl" onClick={(event) => openWhatsApp(event.currentTarget.form!)}><MessageCircle /> Write on WhatsApp</Button>
+        )}
+        <Button type="button" variant="quiet" size="xl" onClick={(event) => copy(event.currentTarget.form!)}><Copy /> Copy the text</Button>
+      </div>
 
-            {/* Header */}
-            <div className="px-6 py-5 border-b border-earth/10 flex items-center justify-between shrink-0 bg-white">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-terracotta/12 to-amber-100/40 border border-terracotta/15 flex items-center justify-center shadow-inner">
-                  <Gift className="h-5 w-5 text-terracotta" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black text-walnut leading-none">Request Gifting Quote</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5 font-medium">B2B, Festive & Bulk Enquiries</p>
-                </div>
-              </div>
-              <button
-                onClick={onClose}
-                className="h-8 w-8 rounded-xl hover:bg-muted text-muted-foreground hover:text-walnut flex items-center justify-center transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <div role="status" className="mt-4 text-base leading-relaxed text-walnut empty:hidden">
+        {result?.kind === "opened" && (
+          <p className="rounded-lg bg-sand p-4">Your mail app should be open now. Read the email and press send there. If nothing opened, use “Copy the text”.</p>
+        )}
+        {result?.kind === "copied" && (
+          <p className="rounded-lg bg-sand p-4">Copied. Paste it into an email to <strong className="font-semibold break-words">{SHOP.email}</strong> and send it.</p>
+        )}
+        {result?.kind === "by-hand" && (
+          <div className="rounded-lg bg-sand p-4">
+            <label htmlFor="gift-text">Your browser did not let us copy. Copy this text and send it to <strong className="font-semibold break-words">{SHOP.email}</strong>.</label>
+            <Textarea id="gift-text" readOnly value={result.text} rows={8} onFocus={(event) => event.target.select()} className={cn(fieldStyle, "mt-3 h-auto py-3")} />
+          </div>
+        )}
+      </div>
 
-            {/* Scrollable form or Success */}
-            <div className="flex-1 overflow-y-auto p-6">
-              <AnimatePresence mode="wait">
-                {!isSuccess ? (
-                  <motion.form
-                    key="form"
-                    onSubmit={handleSubmit}
-                    className="space-y-4"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    {/* Two cols for Name & Company */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Name */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-walnut/60 uppercase tracking-wider flex items-center gap-1.5">
-                          <User className="h-3.5 w-3.5" /> Full Name <span className="text-terracotta">*</span>
-                        </label>
-                        <Input
-                          value={form.name}
-                          onChange={(e) => handleChange("name", e.target.value)}
-                          placeholder="Vikram Malhotra"
-                          className={`h-10 rounded-xl border-earth/20 focus:border-terracotta bg-white/80 ${errors.name ? "border-red-400 bg-red-50/10 focus:border-red-400" : ""}`}
-                        />
-                        {errors.name && (
-                          <p className="text-[11px] text-red-500 flex items-center gap-1"><Info className="h-3 w-3" /> {errors.name}</p>
-                        )}
-                      </div>
+      <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+        Your mail app opens with your answers. Nothing is sent until you press send. No mail app? Copy the text and send it to{" "}
+        <a href={`mailto:${SHOP.email}`} className="font-semibold text-terracotta underline underline-offset-4">{SHOP.email}</a>.
+      </p>
+    </form>
+  );
+}
 
-                      {/* Company */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-walnut/60 uppercase tracking-wider flex items-center gap-1.5">
-                          <Building2 className="h-3.5 w-3.5" /> Company Name <span className="text-terracotta">*</span>
-                        </label>
-                        <Input
-                          value={form.company}
-                          onChange={(e) => handleChange("company", e.target.value)}
-                          placeholder="Acme Corp Pvt Ltd"
-                          className={`h-10 rounded-xl border-earth/20 focus:border-terracotta bg-white/80 ${errors.company ? "border-red-400 bg-red-50/10 focus:border-red-400" : ""}`}
-                        />
-                        {errors.company && (
-                          <p className="text-[11px] text-red-500 flex items-center gap-1"><Info className="h-3 w-3" /> {errors.company}</p>
-                        )}
-                      </div>
-                    </div>
+// Room above and below, so the bars at the edges never cover a field that gets the focus.
+const fieldStyle = "h-12 scroll-mt-36 scroll-mb-28 rounded-lg border-walnut/30 bg-card px-3.5 text-base text-walnut md:text-base";
 
-                    {/* Two cols for Email & Phone */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Email */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-walnut/60 uppercase tracking-wider flex items-center gap-1.5">
-                          <Mail className="h-3.5 w-3.5" /> Work Email <span className="text-terracotta">*</span>
-                        </label>
-                        <Input
-                          type="email"
-                          value={form.email}
-                          onChange={(e) => handleChange("email", e.target.value)}
-                          placeholder="vikram@acme.com"
-                          className={`h-10 rounded-xl border-earth/20 focus:border-terracotta bg-white/80 ${errors.email ? "border-red-400 bg-red-50/10 focus:border-red-400" : ""}`}
-                        />
-                        {errors.email && (
-                          <p className="text-[11px] text-red-500 flex items-center gap-1"><Info className="h-3 w-3" /> {errors.email}</p>
-                        )}
-                      </div>
-
-                      {/* Phone */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-walnut/60 uppercase tracking-wider flex items-center gap-1.5">
-                          <Phone className="h-3.5 w-3.5" /> Phone Number <span className="text-terracotta">*</span>
-                        </label>
-                        <Input
-                          value={form.phone}
-                          onChange={(e) => handleChange("phone", e.target.value)}
-                          placeholder="+91 98765 43210"
-                          className={`h-10 rounded-xl border-earth/20 focus:border-terracotta bg-white/80 ${errors.phone ? "border-red-400 bg-red-50/10 focus:border-red-400" : ""}`}
-                        />
-                        {errors.phone && (
-                          <p className="text-[11px] text-red-500 flex items-center gap-1"><Info className="h-3 w-3" /> {errors.phone}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Occasion & Quantity */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {/* Occasion */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-walnut/60 uppercase tracking-wider">Occasion</label>
-                        <select
-                          value={form.occasion}
-                          onChange={(e) => handleChange("occasion", e.target.value)}
-                          className="w-full h-10 rounded-xl border border-earth/20 text-sm px-3 bg-white/80 focus:outline-none focus:ring-1 focus:ring-terracotta/20 focus:border-terracotta transition-colors"
-                        >
-                          <option value="Corporate">Corporate Gifting</option>
-                          <option value="Diwali">Diwali / Festive</option>
-                          <option value="Eid">Eid Celebrations</option>
-                          <option value="Wedding">Weddings & Banquets</option>
-                          <option value="Other">Other Occasions</option>
-                        </select>
-                      </div>
-
-                      {/* Quantity */}
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-walnut/60 uppercase tracking-wider">Estimated Boxes <span className="text-terracotta">*</span></label>
-                        <Input
-                          type="number"
-                          value={form.quantity}
-                          onChange={(e) => handleChange("quantity", e.target.value)}
-                          placeholder="50"
-                          min="10"
-                          className={`h-10 rounded-xl border-earth/20 focus:border-terracotta bg-white/80 ${errors.quantity ? "border-red-400 bg-red-50/10 focus:border-red-400" : ""}`}
-                        />
-                        {errors.quantity && (
-                          <p className="text-[11px] text-red-500 flex items-center gap-1"><Info className="h-3 w-3" /> {errors.quantity}</p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Requirements */}
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-walnut/60 uppercase tracking-wider">Specific Requirements (Optional)</label>
-                      <textarea
-                        value={form.requirements}
-                        onChange={(e) => handleChange("requirements", e.target.value)}
-                        placeholder="E.g., custom branding on box lid, budget range per box, customized card message..."
-                        className="w-full text-sm border border-earth/20 rounded-xl px-3 py-2.5 resize-none h-24 focus:outline-none focus:border-terracotta transition-colors bg-white/80"
-                      />
-                    </div>
-
-                    {/* Disclaimer / Notice */}
-                    <div className="rounded-xl bg-gradient-to-br from-amber-50/50 to-cream/30 border border-amber-100 p-3 flex gap-2">
-                      <Sparkles className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                      <p className="text-[10px] text-muted-foreground leading-normal">
-                        Bulk orders of 10+ boxes qualify for standard tiered volume discounts. Orders above 50+ boxes include custom branding options.
-                      </p>
-                    </div>
-
-                    {/* CTA Button */}
-                    <div className="pt-2">
-                      <Button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="w-full h-12 text-sm font-bold rounded-2xl gap-2 shadow-lg shadow-terracotta/25 relative overflow-hidden bg-terracotta hover:bg-terracotta/90"
-                      >
-                        {isSubmitting ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                            Sending Enquiry...
-                          </>
-                        ) : (
-                          <>
-                            <Send className="h-4 w-4" />
-                            Submit Quote Request
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </motion.form>
-                ) : (
-                  <motion.div
-                    key="success"
-                    className="flex flex-col items-center justify-center text-center py-12 px-4"
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    <motion.div
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      transition={{ type: "spring", stiffness: 200, damping: 15 }}
-                      className="h-16 w-16 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-600 mb-6 shadow-sm"
-                    >
-                      <CheckCircle2 className="h-8 w-8 text-emerald-600" />
-                    </motion.div>
-                    <h4 className="text-xl font-black text-walnut mb-2">Enquiry Submitted! 🎉</h4>
-                    <p className="text-sm text-muted-foreground leading-relaxed max-w-sm mb-6">
-                      Thank you, <span className="font-bold text-walnut">{form.name}</span>! Our corporate account manager will review your request and get back to you at <span className="font-semibold text-walnut">{form.email}</span> within 2 hours with customized pricing and design options.
-                    </p>
-                    <Button
-                      onClick={onClose}
-                      className="rounded-2xl px-8 bg-walnut hover:bg-walnut/90 font-bold"
-                    >
-                      Done
-                    </Button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+function Field({ label, name, optional, error, className, children }: {
+  label: string;
+  name: string;
+  optional?: boolean;
+  error?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("min-w-0", className)}>
+      <label htmlFor={`gift-${name}`} className="mb-1.5 block text-base font-semibold text-walnut">
+        {label}{optional && <span className="font-normal text-muted-foreground"> (optional)</span>}
+      </label>
+      {children}
+      {error && <p id={`gift-${name}-error`} className="mt-1.5 text-sm font-medium text-destructive">{error}</p>}
+    </div>
   );
 }

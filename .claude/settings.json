@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/data/orders.json)",
+      "Read(**/data/payments.json)",
+      "Read(**/data/customers.json)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git -C * push *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh repo delete *)",
+      "Bash(vercel *)",
+      "Bash(npx vercel *)",
+      "Bash(netlify *)",
+      "Bash(npx netlify *)",
+      "Bash(npm run db:push *)",
+      "Bash(npx drizzle-kit push *)"
+    ]
+  }
+}

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export default function InitDbPage() {
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<object | null>(null);
 
   const initDb = async () => {
     setLoading(true);
@@ -13,7 +13,7 @@ export default function InitDbPage() {
       const res = await fetch('/api/admin/init-db', { method: 'POST' });
       const data = await res.json();
       setResult(data);
-    } catch (error) {
+    } catch {
       setResult({ success: false, error: 'Network error' });
     } finally {
       setLoading(false);
@@ -26,7 +26,7 @@ export default function InitDbPage() {
       const res = await fetch('/api/debug/db-status');
       const data = await res.json();
       setResult(data);
-    } catch (error) {
+    } catch {
       setResult({ success: false, error: 'Network error' });
     } finally {
       setLoading(false);

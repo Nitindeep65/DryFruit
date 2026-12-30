@@ -91,7 +91,6 @@ Track user events (views, cart additions, purchases)
 **Request Body**:
 ```json
 {
-  "userId": "user123",  // or null for anonymous
   "sessionId": "session_xyz",  // for anonymous users
   "eventType": "view",  // 'view', 'add_to_cart', 'purchase', 'wishlist'
   "productId": 1,
@@ -105,7 +104,7 @@ Track user events (views, cart additions, purchases)
 ```
 
 #### `GET /api/events/track`
-Retrieve user's event history
+Retrieve event history (admins only)
 
 **Query Parameters**:
 - `userId` or `sessionId` (required)
@@ -118,13 +117,13 @@ Get product recommendations
 **Query Parameters**:
 - `type` (required): 'frequently_bought_together', 'personalized', 'trending', 'reorder', 'favorites'
 - `productId`: Required for 'frequently_bought_together'
-- `userId`: Required for 'personalized', 'reorder', 'favorites'
+- 'personalized', 'reorder' and 'favorites' need the customer's sign-in token in the `Authorization` header
 - `limit` (optional): Max results (default 4)
 
 **Example**:
 ```
 GET /api/recommendations?type=frequently_bought_together&productId=1&limit=3
-GET /api/recommendations?type=personalized&userId=user123&limit=4
+GET /api/recommendations?type=personalized&limit=4
 GET /api/recommendations?type=trending&limit=4
 ```
 

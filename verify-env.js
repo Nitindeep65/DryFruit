@@ -21,6 +21,10 @@ const requiredEnvVars = {
   'RAZORPAY_KEY_ID': 'Razorpay Key ID',
   'RAZORPAY_KEY_SECRET': 'Razorpay Key Secret',
   'NEXT_PUBLIC_RAZORPAY_KEY_ID': 'Razorpay Public Key ID',
+
+  // Admin panel
+  'ADMIN_EMAIL': 'Admin sign-in email',
+  'ADMIN_PASSWORD': 'Admin sign-in password (at least 10 characters)',
 };
 
 const optionalEnvVars = {
@@ -42,8 +46,8 @@ for (const [key, description] of Object.entries(requiredEnvVars)) {
     console.log(`     Description: ${description}`);
     hasErrors = true;
   } else {
-    const preview = value.length > 30 ? value.substring(0, 30) + '...' : value;
-    console.log(`  ✅ ${key}: ${preview}`);
+    // Never print the value: these are secrets and terminal output gets shared.
+    console.log(`  ✅ ${key}: set`);
   }
 }
 
@@ -56,8 +60,8 @@ for (const [key, description] of Object.entries(optionalEnvVars)) {
     console.log(`     Description: ${description}`);
     hasWarnings = true;
   } else {
-    const preview = value.length > 30 ? value.substring(0, 30) + '...' : value;
-    console.log(`  ✅ ${key}: ${preview}`);
+    // Never print the value: these are secrets and terminal output gets shared.
+    console.log(`  ✅ ${key}: set`);
   }
 }
 

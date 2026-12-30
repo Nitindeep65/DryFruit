@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server';
 import { db, isDatabaseConfigured, sql } from '@/lib/db';
 import { seedCms, defaultCmsData } from '@/lib/persistence/cms';
 import { writeJsonFile } from '@/lib/file-store';
+import { requireAdmin } from "@/lib/admin-auth";
 
 export async function POST() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const result = await seedCms();
 

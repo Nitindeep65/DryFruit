@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as productPersistence from '@/lib/persistence/products';
+import { requireAdmin } from "@/lib/admin-auth";
+import { refreshProductPages } from "@/lib/refresh-pages";
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,6 +31,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     if (!body.name || !body.category) {
@@ -38,6 +43,7 @@ export async function POST(request: NextRequest) {
       );
     }
     const { product, source } = await productPersistence.createProduct(body);
+    refreshProductPages();
     return NextResponse.json({ success: true, product, source }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to create product';

@@ -1,26 +1,31 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { 
-  Users, Search, Mail, Phone, ShoppingBag, Calendar, Star,
-  MapPin, TrendingUp, Download, Filter, UserPlus, MoreHorizontal,
-  ArrowUpRight, Crown, Activity
+import {
+  Users, Search, Mail, Phone, ShoppingBag, Calendar, MapPin, Download, Filter, UserPlus,
+  Crown, Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { SelectField } from "@/components/ui/select-field";
+import { downloadCsv } from "@/lib/csv";
+import { todayInIndia } from "@/lib/festivals";
 import { toast } from "sonner";
+
+const statusOptions = [
+  { value: "all", label: "All Customers" }, { value: "vip", label: "VIP" },
+  { value: "active", label: "Active" }, { value: "new", label: "New" },
+];
+const sortOptions = [
+  { value: "spent", label: "Highest Spend" }, { value: "orders", label: "Most Orders" },
+  { value: "recent", label: "Most Recent" }, { value: "name", label: "Name A-Z" },
+];
 
 type Customer = {
   id: number;
@@ -47,37 +52,21 @@ const statusConfig = {
 
 export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("spent");
 
-  const fetchCustomers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/admin/customers");
-      const data = await res.json();
-      if (data.success) setCustomers(data.customers);
-    } catch {
-      toast.error("Failed to load customers");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchCustomers();
-  }, [fetchCustomers]);
-
-  const deleteCustomer = async (id: number) => {
-    if (!confirm("Delete this customer?")) return;
-    const res = await fetch(`/api/admin/customers?id=${id}`, { method: "DELETE" });
-    const data = await res.json();
-    if (data.success) {
-      toast.success("Customer deleted");
-      fetchCustomers();
-    } else toast.error(data.error || "Delete failed");
-  };
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/customers");
+        const data = await res.json();
+        if (data.success) setCustomers(data.customers);
+      } catch {
+        toast.error("Failed to load customers");
+      }
+    })();
+  }, []);
 
   const filteredCustomers = customers
     .filter((c) => {
@@ -100,8 +89,14 @@ export default function CustomersPage() {
     active: customers.filter(c => c.status === "active").length,
     newCustomers: customers.filter(c => c.status === "new").length,
     totalRevenue: customers.reduce((sum, c) => sum + c.totalSpent, 0),
-    avgOrderValue: Math.round(customers.reduce((sum, c) => sum + c.totalSpent, 0) / customers.reduce((sum, c) => sum + c.totalOrders, 0)),
+    avgOrderValue: Math.round(customers.reduce((sum, c) => sum + c.totalSpent, 0) / Math.max(1, customers.reduce((sum, c) => sum + c.totalOrders, 0))),
   };
+
+  const handleExport = () =>
+    downloadCsv(`valleynuts-customers-${todayInIndia()}`, [
+      ["Name", "Email", "Phone", "City", "State", "Orders", "Spent", "First order", "Last order"],
+      ...filteredCustomers.map((c) => [c.name, c.email, c.phone ?? "", c.city ?? "", c.state ?? "", c.totalOrders, c.totalSpent, c.joinedDate, c.lastOrder]),
+    ]);
 
   return (
     <div className="space-y-5">
@@ -112,7 +107,7 @@ export default function CustomersPage() {
           <p className="text-sm text-muted-foreground">Manage your customer base · {customers.length} total</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={() => toast.success("Customer list exported")}>
+          <Button variant="outline" size="sm" className="gap-1.5 h-9 border-earth/20 text-sm" onClick={handleExport} disabled={filteredCustomers.length === 0}>
             <Download className="h-3.5 w-3.5" /> Export
           </Button>
         </div>
@@ -146,26 +141,16 @@ export default function CustomersPage() {
               <Input placeholder="Search by name, email, phone, city..." value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 h-9 text-sm" />
             </div>
-            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? "all")}>
-              <SelectTrigger className="w-[150px] h-9 text-sm">
-                <Filter className="h-3.5 w-3.5 mr-1.5" /><SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Customers</SelectItem>
-                <SelectItem value="vip">VIP</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="new">New</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={sortBy} onValueChange={(v) => setSortBy(v ?? "spent")}>
-              <SelectTrigger className="w-[150px] h-9 text-sm"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="spent">Highest Spend</SelectItem>
-                <SelectItem value="orders">Most Orders</SelectItem>
-                <SelectItem value="recent">Most Recent</SelectItem>
-                <SelectItem value="name">Name A-Z</SelectItem>
-              </SelectContent>
-            </Select>
+            <SelectField
+              aria-label="Status" title="Status" before={<Filter className="h-3.5 w-3.5 shrink-0" />} options={statusOptions}
+              value={statusFilter} onValueChange={setStatusFilter}
+              compact className="sm:w-[160px]"
+            />
+            <SelectField
+              aria-label="Sort by" title="Sort by" options={sortOptions}
+              value={sortBy} onValueChange={setSortBy}
+              compact className="sm:w-[160px]"
+            />
           </div>
         </CardContent>
       </Card>

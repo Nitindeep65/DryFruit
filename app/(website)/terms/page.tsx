@@ -1,154 +1,187 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
+import { PageHeader, Section } from "@/components/site/section";
+import { DELIVERY, SHOP } from "@/lib/shop-facts";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions – ValleyNuts | Kashmiri Dry Fruits",
-  description:
-    "Read the Terms & Conditions for using ValleyNuts. Covers orders, payments, shipping, returns, product quality, and your rights as a customer.",
-  alternates: { canonical: "https://www.valleynuts.shop/terms" },
+  title: "Terms: orders, delivery, returns and privacy",
+  description: "The terms for buying from ValleyNuts: orders and prices, payment, delivery, returns and refunds, cancelling, accounts and how we use your data.",
+  alternates: { canonical: `${SHOP.url}/terms` },
 };
 
-const sections = [
+/** Change this date whenever the text below changes. */
+const UPDATED = "30 December 2026";
+
+const link = "font-semibold text-terracotta underline underline-offset-4";
+const email = <a href={`mailto:${SHOP.email}`} className={link}>{SHOP.email}</a>;
+
+/** The footer, the cookie notice and the help page link to these ids. */
+const sections: { id: string; title: string; content: React.ReactNode }[] = [
   {
     id: "acceptance",
-    title: "1. Acceptance of Terms",
-    content: `By accessing or placing an order on valleynuts.shop ("the Website"), you agree to be bound by these Terms & Conditions and our Privacy Policy. If you do not agree, please do not use the Website. ValleyNuts reserves the right to update these terms at any time; continued use after changes constitutes acceptance of the revised terms.`,
+    title: "1. Acceptance of terms",
+    content: (
+      <>
+        <p>By using valleynuts.shop (“the Website”) or placing an order on it, you agree to these Terms &amp; Conditions, including <a href="#privacy" className={link}>section 12 on privacy</a>. If you do not agree, please do not use the Website.</p>
+        <p>{SHOP.name} may update these terms at any time. If you keep using the Website after a change, you accept the changed terms.</p>
+      </>
+    ),
   },
   {
     id: "eligibility",
-    title: "2. Eligibility",
-    content: `You must be at least 18 years of age and a resident of India to place an order. By using the Website, you represent that you meet these requirements. ValleyNuts reserves the right to refuse service to anyone for any reason at any time.`,
+    title: "2. Who can order",
+    content: <p>You must be at least 18 years old and a resident of India to place an order. By using the Website, you confirm that you are. {SHOP.name} may refuse service to anyone, for any reason, at any time.</p>,
   },
   {
     id: "products",
-    title: "3. Products & Quality",
-    content: `All products sold on ValleyNuts are 100% natural dry fruits and nuts sourced directly from farms in Kashmir and other premium origins. Every batch undergoes laboratory testing for purity, moisture content, and the absence of adulterants before dispatch. Product images are representative; natural variations in colour, size, and shape may occur between batches. We comply with FSSAI (Food Safety and Standards Authority of India) regulations and all applicable food safety laws.`,
+    title: "3. Products",
+    content: (
+      <>
+        <p>We sell dry fruits, nuts, honey and similar products. The page of each product says where it comes from. {SHOP.foodSafety}.</p>
+        <p>Pictures of products are illustrations. Colour, size and shape vary naturally from batch to batch.</p>
+      </>
+    ),
   },
   {
     id: "orders",
-    title: "4. Orders & Pricing",
-    content: `All prices are listed in Indian Rupees (₹) and are inclusive of applicable taxes unless stated otherwise. Prices are subject to change without notice; however, the price at the time of order confirmation will be honoured. We reserve the right to cancel any order if a pricing error occurs. An order confirmation email constitutes acceptance of your order. We reserve the right to refuse or cancel orders at our discretion, including in cases of suspected fraud or stock unavailability.`,
+    title: "4. Orders and prices",
+    content: (
+      <>
+        <p>All prices are in Indian rupees (₹) and include the taxes that apply, unless stated otherwise. Prices can change without notice. The price at the time your order is confirmed is the one you pay.</p>
+        <p>Your order is accepted when we confirm it. We may cancel an order if there was a mistake in the price. We may also refuse or cancel orders at our discretion, for example when we suspect fraud or a product is out of stock.</p>
+      </>
+    ),
   },
   {
     id: "payment",
     title: "5. Payment",
-    content: `We accept UPI, credit/debit cards (Visa, Mastercard, RuPay), and net banking. All online payments are processed through PCI-DSS compliant payment gateways. ValleyNuts does not store your card or bank details. In case of a failed transaction where your account has been debited, please contact us within 48 hours and we will initiate a full refund within 5–7 business days.`,
+    content: (
+      <>
+        <p>We accept UPI, credit and debit cards (Visa, Mastercard, RuPay) and net banking. {DELIVERY.cod}.</p>
+        <p>Online payments are processed by the payment company Razorpay. {SHOP.name} does not store your card or bank details.</p>
+        <p>If a payment failed but the money left your account, contact us within 48 hours. We will start a full refund within 5–7 business days.</p>
+      </>
+    ),
   },
   {
     id: "shipping",
-    title: "6. Shipping & Delivery",
-    content: `We ship across India. Free shipping is offered on orders above ₹499. Orders are typically dispatched within 1–2 business days. Estimated delivery times are 3–7 business days depending on your location. Delivery times are estimates and not guaranteed. ValleyNuts is not liable for delays caused by courier partners, natural disasters, or circumstances beyond our control. For remote PIN codes, delivery may take longer. You will receive a tracking link once your order is dispatched.`,
+    title: "6. Shipping and delivery",
+    content: (
+      <>
+        <p>We ship across India. {DELIVERY.free}, {DELIVERY.fee}.</p>
+        <p>Orders are usually sent within 1–2 business days. Delivery usually takes {DELIVERY.time}, depending on where you live, and can take longer for remote PIN codes. These times are estimates and not guaranteed. {SHOP.name} is not liable for delays caused by courier companies, natural disasters or anything else beyond our control.</p>
+        <p>You can follow your order with its number on the <Link href="/track" className={link}>tracking page</Link>.</p>
+      </>
+    ),
   },
   {
     id: "returns",
-    title: "7. Returns, Replacements & Refunds",
-    content: `We have a 7-day return/replacement policy from the date of delivery. You are eligible for a replacement or full refund if: (a) the product received is damaged or tampered with, (b) the product is significantly different from what was ordered, or (c) the product has expired. To initiate a return, please contact valleynuts@valleynuts.shop with your order ID and a photo of the product. Perishable items that have been opened and consumed are not eligible for return unless there is a verifiable quality issue. Refunds are processed to the original payment method within 5–7 business days of approval.`,
+    title: "7. Returns, replacements and refunds",
+    content: (
+      <>
+        <p>You have 7 days from the date of delivery to ask for a replacement or a full refund, if:</p>
+        <ul className="list-disc space-y-1 pl-5 marker:text-terracotta">
+          <li>the product is damaged or has been tampered with,</li>
+          <li>the product is significantly different from what you ordered, or</li>
+          <li>the product has expired.</li>
+        </ul>
+        <p>To start a return, write to {email} with your order number and a photo of the product.</p>
+        <p>Food that has been opened and consumed cannot be returned, unless there is a verifiable problem with its quality. Refunds go to the original payment method within 5–7 business days of approval.</p>
+      </>
+    ),
   },
   {
     id: "cancellation",
-    title: "8. Order Cancellation",
-    content: `You may cancel your order free of charge within 2 hours of placing it by contacting us. Once the order has been packed or dispatched, cancellation is not possible. For prepaid orders cancelled after dispatch, a refund will be issued once the product is returned and inspected. ValleyNuts reserves the right to cancel orders due to stock unavailability, pricing errors, or suspected fraud, with a full refund issued promptly.`,
+    title: "8. Cancelling an order",
+    content: (
+      <>
+        <p>You can cancel your order free of charge within 2 hours of placing it by contacting us. Once the order has been packed or sent, it cannot be cancelled. For prepaid orders cancelled after they were sent, we give a refund once the product has come back and been checked.</p>
+        <p>{SHOP.name} may cancel orders because a product is out of stock, a price was wrong or we suspect fraud. You then promptly get a full refund.</p>
+      </>
+    ),
   },
   {
     id: "accounts",
-    title: "9. User Accounts",
-    content: `You may register using your mobile number or Google account. You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account. ValleyNuts is not responsible for any loss arising from unauthorised use of your account. Please notify us immediately at valleynuts@valleynuts.shop if you suspect any unauthorised access.`,
+    title: "9. Your account",
+    content: <p>You can sign in with your mobile number or a Google account. You are responsible for keeping your sign-in details to yourself, and for everything done with your account. {SHOP.name} is not responsible for losses from unauthorised use of your account. If you suspect that someone else has used it, tell us immediately at {email}.</p>,
   },
   {
     id: "ip",
-    title: "10. Intellectual Property",
-    content: `All content on this Website — including text, images, logos, product descriptions, and graphics — is the intellectual property of ValleyNuts or its licensors and is protected under applicable copyright and trademark laws. You may not reproduce, distribute, or use any content without prior written permission from ValleyNuts.`,
+    title: "10. Intellectual property",
+    content: <p>Everything on this Website, including text, pictures, logos, product descriptions and graphics, belongs to {SHOP.name} or its licensors and is protected by copyright and trademark law. You may not copy, distribute or use any of it without written permission from {SHOP.name}.</p>,
   },
   {
     id: "liability",
-    title: "11. Limitation of Liability",
-    content: `To the fullest extent permitted by law, ValleyNuts, its directors, employees, and affiliates shall not be liable for any indirect, incidental, special, or consequential damages arising from your use of our products or Website. Our maximum liability in any dispute shall not exceed the value of the order in question. Nothing in these terms limits liability for death, personal injury, or fraud.`,
+    title: "11. Limits of liability",
+    content: <p>As far as the law allows, {SHOP.name}, its directors, employees and affiliates are not liable for any indirect, incidental, special or consequential damages from your use of our products or the Website. Our highest liability in any dispute is the value of the order in question. Nothing in these terms limits liability for death, personal injury or fraud.</p>,
   },
   {
     id: "privacy",
-    title: "12. Privacy & Data",
-    content: `We collect and process your personal data (name, phone, email, address) solely to fulfil orders and improve your experience. We do not sell your data to third parties. For full details, please read our Privacy Policy. By using the Website, you consent to data collection as described therein. We comply with applicable Indian data protection laws.`,
+    title: "12. Privacy and your data",
+    content: (
+      <>
+        <p>We collect and use your personal data (name, phone, email, address and your orders) to fulfil orders and to improve your experience. We do not sell your data to third parties.</p>
+        <p>Some companies receive the details they need for their part: Razorpay for online payments, Google for signing in, the courier for the delivery, and the companies that run our website and its database.</p>
+        <p>We also record what is added to carts. We count visits and record which products you look at only after you choose “Accept All” in the cookie notice.</p>
+        <p>By using the Website, you consent to this collection of data. For questions about your data, write to {email}.</p>
+      </>
+    ),
   },
   {
     id: "governing",
-    title: "13. Governing Law & Disputes",
-    content: `These Terms & Conditions are governed by and construed in accordance with the laws of India. Any disputes arising out of or in connection with these terms shall be subject to the exclusive jurisdiction of the courts of Srinagar, Jammu & Kashmir. We encourage customers to first reach out to us at valleynuts@valleynuts.shop to resolve any issue amicably before escalating to legal proceedings.`,
+    title: "13. Governing law and disputes",
+    content: <p>These Terms &amp; Conditions are governed by the laws of India. The courts of Srinagar, Jammu &amp; Kashmir, have exclusive jurisdiction over any dispute about them. Please write to us first at {email}, so that we can try to settle it together before anyone goes to court.</p>,
   },
   {
     id: "contact",
-    title: "14. Contact Us",
-    content: `If you have any questions about these Terms & Conditions, please contact us:\n\nEmail: valleynuts@valleynuts.shop\nPhone: +91 98765 43210\nAddress: ValleyNuts, Srinagar, Jammu & Kashmir, India — 190001`,
+    title: "14. Contact",
+    content: <p>Questions about these terms? Write to {email}. {SHOP.name}, {SHOP.region}.</p>,
   },
 ];
 
 export default function TermsPage() {
+  const contents = (
+    <ol>
+      {sections.map((section) => (
+        <li key={section.id}>
+          <a href={`#${section.id}`} className="flex min-h-11 items-center py-1.5 text-base leading-snug text-walnut underline-offset-4 hover:underline lg:min-h-9 lg:text-sm lg:text-muted-foreground lg:hover:text-walnut">
+            {section.title}
+          </a>
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
-    <div className="min-h-screen bg-[#FAF8F5]">
+    <>
+      <PageHeader title="Terms & Conditions" text="They apply to this website and to everything you buy on it." trail={[{ label: "Terms" }]}>
+        <p className="mt-3 text-sm text-muted-foreground">Last updated: {UPDATED}</p>
+      </PageHeader>
 
-      {/* Hero */}
-      <div className="bg-walnut">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <nav className="flex items-center gap-1.5 text-xs text-cream/40 mb-5">
-            <Link href="/" className="hover:text-cream/70 transition-colors">Home</Link>
-            <span>/</span>
-            <span className="text-cream/70">Terms & Conditions</span>
+      <Section className="py-6 sm:py-10 lg:py-16">
+        <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[16rem_1fr]">
+          <details className="group rounded-xl border border-border bg-card lg:hidden">
+            <summary className="flex min-h-12 cursor-pointer rounded-xl px-4 list-none items-center justify-between gap-3 text-base font-semibold text-walnut [&::-webkit-details-marker]:hidden">
+              Contents <ChevronDown className="size-5 text-terracotta group-open:rotate-180" strokeWidth={1.75} />
+            </summary>
+            <nav aria-label="Contents" className="border-t border-border px-4 py-2">{contents}</nav>
+          </details>
+          <nav aria-label="Contents" className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100svh-7rem)] lg:self-start lg:overflow-y-auto">
+            <p className="mb-2 text-base font-semibold text-walnut">Contents</p>
+            {contents}
           </nav>
-          <h1 className="text-3xl sm:text-4xl font-black text-white mb-3">Terms & Conditions</h1>
-          <p className="text-cream/55 text-sm max-w-xl leading-relaxed">
-            Please read these terms carefully before using ValleyNuts. They govern your use of our website and all purchases made through it.
-          </p>
-          <p className="text-cream/35 text-xs mt-4">Last updated: January 2026</p>
-        </div>
-      </div>
 
-      {/* Content */}
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
-        <div className="flex gap-10 items-start">
-
-          {/* Sticky TOC — desktop */}
-          <aside className="hidden lg:block w-56 xl:w-64 shrink-0">
-            <div className="sticky top-24 bg-white rounded-2xl border border-earth/10 shadow-sm p-5">
-              <p className="text-xs font-bold text-walnut uppercase tracking-widest mb-4">Contents</p>
-              <ul className="space-y-2">
-                {sections.map(s => (
-                  <li key={s.id}>
-                    <a href={`#${s.id}`}
-                      className="text-xs text-muted-foreground hover:text-terracotta transition-colors leading-relaxed block">
-                      {s.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </aside>
-
-          {/* Sections */}
-          <div className="flex-1 min-w-0 space-y-8">
-            {/* Intro notice */}
-            <div className="bg-terracotta/8 border border-terracotta/20 rounded-2xl p-5">
-              <p className="text-sm text-walnut leading-relaxed">
-                <span className="font-bold">ValleyNuts</span> is a premium online dry fruits store based in Kashmir, India. We are FSSAI certified and committed to transparent, fair dealings with all our customers. These terms are designed to protect both you and us.
-              </p>
-            </div>
-
-            {sections.map(s => (
-              <section key={s.id} id={s.id} className="bg-white rounded-2xl border border-earth/10 shadow-sm p-6 sm:p-8 scroll-mt-28">
-                <h2 className="text-lg font-bold text-walnut mb-3">{s.title}</h2>
-                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{s.content}</p>
+          <div className="max-w-[68ch] space-y-9">
+            {sections.map((section) => (
+              <section key={section.id} id={section.id} className="scroll-mt-24">
+                <h2 className="font-heading text-2xl leading-snug text-walnut">{section.title}</h2>
+                <div className="mt-2 space-y-3 text-base leading-relaxed text-foreground">{section.content}</div>
               </section>
             ))}
-
-            {/* Footer note */}
-            <div className="bg-walnut rounded-2xl p-6 text-center">
-              <p className="text-cream/70 text-sm mb-1">Questions about these terms?</p>
-              <a href="mailto:valleynuts@valleynuts.shop"
-                className="text-terracotta font-semibold text-sm hover:text-terracotta/80 transition-colors">
-                valleynuts@valleynuts.shop
-              </a>
-            </div>
           </div>
         </div>
-      </div>
-    </div>
+      </Section>
+    </>
   );
 }

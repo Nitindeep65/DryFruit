@@ -20,8 +20,8 @@ async function main() {
     if (customersResult.customers.length > 0) {
       console.log("Customer 1:", JSON.stringify(customersResult.customers[0], null, 2));
     }
-  } catch (error: any) {
-    console.error("Verification failed:", error.message);
+  } catch (error) {
+    console.error("Verification failed:", error instanceof Error ? error.message : error);
   }
 }
 

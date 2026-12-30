@@ -1,4 +1,4 @@
-import { readJsonFile, writeJsonFile } from "@/lib/file-store";
+import { changeFile, readJsonFile, writeJsonFile } from "@/lib/file-store";
 
 const FILE = "payments.json";
 
@@ -29,9 +29,7 @@ function defaultPayments(): PaymentsFile {
 async function loadFile(): Promise<PaymentsFile> {
   const data = await readJsonFile<PaymentsFile | null>(FILE, null as unknown as PaymentsFile);
   if (!data || !Array.isArray(data.payments)) {
-    const seeded = defaultPayments();
-    await writeJsonFile(FILE, seeded);
-    return seeded;
+    return defaultPayments();
   }
   return data;
 }
@@ -41,15 +39,15 @@ async function saveFile(data: PaymentsFile) {
 }
 
 export async function recordPayment(p: Omit<PaymentRecord, "id" | "createdAt">) {
-  const file = await loadFile();
-  const id = file.nextId++;
-  const rec: PaymentRecord = { id, createdAt: now(), ...p };
-  file.payments.unshift(rec);
-  await saveFile(file);
-  return rec;
-}
-
-export async function listPayments(limit = 50) {
-  const file = await loadFile();
-  return file.payments.slice(0, limit);
+  return changeFile(FILE, async () => {
+    const file = await loadFile();
+    // The same payment can be confirmed more than once, for example on a retry.
+    const existing = file.payments.find((x) => x.razorpayPaymentId === p.razorpayPaymentId);
+    if (existing) return existing;
+    const id = file.nextId++;
+    const rec: PaymentRecord = { id, createdAt: now(), ...p };
+    file.payments.unshift(rec);
+    await saveFile(file);
+    return rec;
+  });
 }

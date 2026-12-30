@@ -20,6 +20,7 @@ import {
   updateEmail,
   type ConfirmationResult,
 } from "firebase/auth";
+import { FirebaseError } from "firebase/app";
 import { auth } from "@/lib/firebase";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -45,6 +46,8 @@ interface AuthContextValue {
   sendOtp: (phone: string) => Promise<void>;
   verifyOtp: (otp: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Headers that prove to our API who is signed in. Empty when signed out. */
+  authHeaders: () => Promise<Record<string, string>>;
   updateUserProfile: (data: { firstName: string; lastName: string; email: string }) => Promise<void>;
   // error
   authError: string;
@@ -65,7 +68,7 @@ export function useAuth() {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser]                         = useState<User | null>(null);
-  const [loading, setLoading]                   = useState(true);
+  const [loading, setLoading]                   = useState(Boolean(auth));
   const [isAuthOpen, setIsAuthOpen]             = useState(false);
   const [authStep, setAuthStep]                 = useState<AuthStep>("method");
   const [authError, setAuthError]               = useState("");
@@ -74,12 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Track Firebase auth state
   useEffect(() => {
-    // If Firebase is not configured, skip auth state tracking
-    if (!auth) {
-      setLoading(false);
-      return;
-    }
-    
+    if (!auth) return; // Firebase is not configured, so nobody can be signed in
+
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setLoading(false);
@@ -121,9 +120,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signInWithPopup(auth, provider);
       setAuthStep("success");
       setTimeout(closeAuth, 1200);
-    } catch (err: any) {
-      const msg = friendlyError(err.code);
-      setAuthError(msg);
+    } catch (err) {
+      setAuthError(friendlyError(err));
       setAuthStep("method");
     }
   }, [closeAuth]);
@@ -144,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifier = new RecaptchaVerifier(auth, "recaptcha-container", {
           size: "invisible",
           callback: () => {},
-          'error-callback': (error: any) => {
+          'error-callback': (error: unknown) => {
             console.error('[reCAPTCHA] Error:', error);
             setAuthError('reCAPTCHA verification failed. Please refresh and try again.');
           }
@@ -154,9 +152,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await signInWithPhoneNumber(auth, phone, verifier);
       setConfirmation(result);
       setAuthStep("otp-entry");
-    } catch (err: any) {
-      const msg = friendlyError(err.code);
-      setAuthError(msg);
+    } catch (err) {
+      setAuthError(friendlyError(err));
       setAuthStep("phone-entry");
       // Reset reCAPTCHA on error so it can be retried
       if (recaptchaVerifier) {
@@ -174,9 +171,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await confirmation.confirm(otp);
       setAuthStep("success");
       setTimeout(closeAuth, 1200);
-    } catch (err: any) {
-      const msg = friendlyError(err.code);
-      setAuthError(msg);
+    } catch (err) {
+      setAuthError(friendlyError(err));
       setAuthStep("otp-entry");
     }
   }, [confirmation, closeAuth]);
@@ -186,17 +182,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
   }, []);
 
+  const authHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    const token = await auth?.currentUser?.getIdToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }, []);
+
   const updateUserProfile = useCallback(async ({
     firstName, lastName, email,
   }: { firstName: string; lastName: string; email: string }) => {
-    if (!auth || !auth.currentUser) return;
-    await updateProfile(auth.currentUser, {
+    const current = auth?.currentUser;
+    if (!current) return;
+    await updateProfile(current, {
       displayName: `${firstName} ${lastName}`.trim(),
     });
     if (email) {
-      try { await updateEmail(auth.currentUser, email); } catch {}
+      try { await updateEmail(current, email); } catch {}
     }
-    setUser({ ...auth.currentUser });
+    // Someone else may have signed in while this was saving.
+    if (auth?.currentUser === current) setUser({ ...current });
   }, []);
 
   return (
@@ -205,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthOpen, authStep,
       openAuth, closeAuth,
       signInWithGoogle, sendOtp, verifyOtp,
-      logout, updateUserProfile,
+      logout, authHeaders, updateUserProfile,
       authError, clearAuthError,
     }}>
       {children}
@@ -217,7 +220,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function friendlyError(code: string): string {
+function friendlyError(error: unknown): string {
+  const code = error instanceof FirebaseError ? error.code : "";
   const map: Record<string, string> = {
     "auth/popup-closed-by-user":       "Sign-in popup was closed. Please try again.",
     "auth/popup-blocked":              "Popup was blocked by your browser. Please allow popups.",

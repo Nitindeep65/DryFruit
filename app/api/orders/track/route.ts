@@ -1,48 +1,46 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
+import { safeError } from "@/lib/safe-error";
 
+// Public: anyone with an order number can open this. It must not return a name,
+// phone number, email, street address or gift message.
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const orderNumber = searchParams.get('orderNumber');
-
-    if (!orderNumber) {
+    const orderNumber = new URL(request.url).searchParams.get('orderNumber');
+    if (!orderNumber || orderNumber.length > 50) {
       return NextResponse.json({ success: false, error: 'Order number is required' }, { status: 400 });
     }
 
-    // Fetch all orders and find by order number
-    const { orders } = await orderPersistence.listOrders({ limit: 1000 });
-    const order = orders.find((o) => o.orderNumber.toUpperCase() === orderNumber.toUpperCase());
-
+    const order = await orderPersistence.getOrderByNumber(orderNumber);
     if (!order) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
 
-    // Calculate estimated delivery (3-5 business days from order date)
-    const orderDate = new Date(order.createdAt || new Date());
-    const estimatedDelivery = new Date(orderDate);
-    estimatedDelivery.setDate(estimatedDelivery.getDate() + 5); // 5 business days
+    const estimatedDelivery = new Date(order.createdAt || new Date());
+    estimatedDelivery.setDate(estimatedDelivery.getDate() + 5);
 
-    // Build tracking response
-    const trackingData = {
-      orderNumber: order.orderNumber,
-      orderStatus: order.orderStatus,
-      paymentStatus: order.paymentStatus,
-      total: order.total,
-      createdAt: order.createdAt,
-      estimatedDelivery: estimatedDelivery.toISOString(),
-      shippingAddress: order.shippingAddress,
-      items: order.items || [],
-      // Courier integration placeholders (will be populated when integrated with Shiprocket/Delhivery)
-      courierPartner: (order as any).courierPartner || null,
-      trackingNumber: (order as any).trackingNumber || null,
-      trackingUrl: (order as any).trackingUrl || null,
-      trackingEvents: (order as any).trackingEvents || null,
-    };
-
-    return NextResponse.json({ success: true, order: trackingData });
+    const courier = order as { trackingNumber?: string | null; courierName?: string | null };
+    return NextResponse.json({
+      success: true,
+      order: {
+        orderNumber: order.orderNumber,
+        orderStatus: order.orderStatus,
+        paymentStatus: order.paymentStatus,
+        total: order.total,
+        createdAt: order.createdAt,
+        estimatedDelivery: estimatedDelivery.toISOString(),
+        shippingAddress: { city: order.shippingAddress.city, state: order.shippingAddress.state },
+        items: (order.items ?? []).map((it) => ({
+          productName: it.productSlug === 'gift-wrap' ? 'Gift wrap' : it.productName,
+          quantity: it.quantity,
+          price: it.price,
+        })),
+        courierPartner: courier.courierName ?? null,
+        trackingNumber: courier.trackingNumber ?? null,
+      },
+    });
   } catch (error) {
-    console.error('[Orders] track error:', error);
+    console.error('[Orders] track error:', safeError(error));
     return NextResponse.json({ success: false, error: 'Failed to fetch tracking information' }, { status: 500 });
   }
 }

@@ -1,47 +1,41 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import ShopClient from "./shop-client";
+import { Moments } from "@/components/home/moments";
+import { Promises } from "@/components/home/promises";
+import { convertDBProduct } from "@/lib/product-conversion";
+import { productsForKeptPage } from "@/lib/refresh-pages";
+import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import { NO_FILTERS } from "./filters";
+import ShopClient, { ShopList } from "./shop-client";
+
+const title = "Buy dry fruits, nuts and honey online";
+const description = `Walnuts, almonds, cashews, dried apricots, dates, cherries and mountain honey. Each product shows its origin, pack sizes and price per 100 g. ${DELIVERY.free}.`;
 
 export const metadata: Metadata = {
-  title: "Shop Kashmiri Dry Fruits – Mamra Almonds, Walnuts, Saffron & More",
-  description:
-    "Browse authentic Kashmiri dry fruits — Mamra almonds, Kashmiri walnuts, Lolab Valley apricots, Pulwama saffron & more. Lab-tested, FSSAI certified, direct from J&K farms. Free shipping ₹499+.",
-  keywords: [
-    "buy kashmiri dry fruits online",
-    "kashmiri mamra almonds buy",
-    "kashmiri walnuts online india",
-    "kashmiri saffron buy online",
-    "lolab valley apricots",
-    "dry fruits from jammu kashmir",
-    "authentic kashmiri nuts",
-    "GI tagged kashmiri products",
-    "lab tested dry fruits india",
-    "FSSAI certified dry fruits",
-    "kashmir valley dry fruits shop",
-    "kashmiri dry fruit gift box",
-  ],
-  alternates: {
-    canonical: "https://www.valleynuts.shop/shop",
-  },
+  title,
+  description,
+  alternates: { canonical: `${SHOP.url}/shop` },
   openGraph: {
-    title: "Shop Kashmiri Dry Fruits – Mamra Almonds, Walnuts, Saffron | ValleyNuts",
-    description:
-      "Authentic Kashmiri dry fruits — Mamra almonds, walnuts, saffron & apricots. Lab-tested, direct from J&K farms. Free shipping ₹499+.",
-    url: "https://www.valleynuts.shop/shop",
+    type: "website",
+    locale: "en_IN",
+    siteName: SHOP.name,
+    title,
+    description,
+    url: `${SHOP.url}/shop`,
     images: [{ url: "/og-image.jpg", width: 1200, height: 630 }],
   },
 };
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const products = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct);
+  // The page is built without knowing the address, so it first holds the whole list. The filters follow in the browser.
   return (
-    <Suspense
-      fallback={
-        <div className="container mx-auto px-4 py-8 text-center text-muted-foreground">
-          Loading products…
-        </div>
-      }
-    >
-      <ShopClient />
-    </Suspense>
+    <>
+      <Suspense fallback={<ShopList products={products} filters={NO_FILTERS} />}>
+        <ShopClient products={products} />
+      </Suspense>
+      <Moments products={products} />
+      <Promises />
+    </>
   );
 }

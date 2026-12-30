@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import * as orderPersistence from '@/lib/persistence/orders';
+import { requireAdmin } from "@/lib/admin-auth";
+import { safeError } from "@/lib/safe-error";
 
 export async function GET() {
+  const denied = await requireAdmin();
+  if (denied) return denied;
+
   try {
     const { orders } = await orderPersistence.listOrders({ limit: 100 });
     
@@ -22,7 +27,7 @@ export async function GET() {
       orders: debug 
     });
   } catch (error) {
-    console.error('[Debug] Error:', error);
+    console.error('[Debug] Error:', safeError(error));
     return NextResponse.json({ success: false, error: 'Failed to fetch orders' }, { status: 500 });
   }
 }

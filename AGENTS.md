@@ -1,5 +1,83 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
+
+# ValleyNuts
+
+Kashmiri dry-fruit store: a customer storefront in `app/(website)`, an admin panel in `app/admin`, and route handlers in `app/api`. Next.js 16 App Router, React 19, strict TypeScript, Tailwind v4 (theme tokens live in `app/globals.css`, there is no Tailwind config file), shadcn components built on `@base-ui/react`, zustand, Drizzle on Neon, Firebase Auth, Razorpay.
+
+## Commands
+
+- `npm run dev -- -p 3100` starts the site.
+- `npx tsc --noEmit` type-checks. `npm run lint` lints. `npm run build` builds.
+- `npm run audit:screens` measures pages at eight screen sizes in the installed Chrome. The site must be running. Options are at the top of `scripts/responsive-audit.mjs`.
+- `npm run check:safety` takes about a second. It finds unguarded API routes, exposed customer files, and keys in the code.
+
+- `npm test` takes under a minute. It builds a copy of the site in a temporary folder with stand-ins for Razorpay, Google and Neon, then checks prices, the server (file and database storage) and the shop in Chrome. It never uses your keys or data. When you add a route, order rule or checkout step, add a check in `tests/`.
+
+## How work is done here
+
+`.claude/rules/owner-approval.md` lists what needs the owner's yes. Nothing is committed, pushed or deployed without it.
+
+Small fixes are done directly. For a feature, or anything with money, sign-in or customer data, use the `team` skill, which picks from these agents in `.claude/agents/`:
+
+| Agent | Job | Edits files |
+| --- | --- | --- |
+| `researcher` | finds facts and options, with sources | no |
+| `figma-designer` | reads and creates Figma designs | in Figma only |
+| `ui-ux-expert` | designs and builds what people see | yes |
+| `logic-engineer` | builds prices, orders, payments, data and APIs | yes |
+| `code-reviewer` | finds bugs in a change | no |
+| `security-reviewer` | finds ways to steal data, money or access | no |
+| `site-flow-reviewer` | checks the whole shop works together | no |
+| `screen-auditor` | measures pages on eight screen sizes | no |
+| `seo-researcher` | finds what shoppers ask and why a page is or is not found | no |
+| `blog-writer` | writes one sourced article per question | in `lib/blog/posts` |
+| `marketing-planner` | plans and drafts free marketing; never sends | in `marketing/` |
+
+The `festival` skill makes or changes a festival banner, the `blog` skill takes an article from question to draft, the `marketing` skill prepares the day's or week's free marketing. What may be said to customers is in `.claude/rules/claims.md`.
+
+## Where things are
+
+- A page's own parts sit next to it (`checkout/`, `account/`, `shop/`, `product/[slug]/`). Parts used by several pages are in `components/`; the building blocks of the shop's look (page width, headings, product picture, stepper, search) are in `components/site/`.
+- What the shop is and promises (email, phone, delivery, returns) is in `lib/shop-facts.ts`, prices and pack sizes are written with `lib/format.ts`, and blog articles are files in `lib/blog/posts/`. Change them there, not in a page.
+- Festival banners: dates and words in `lib/festivals/calendar.ts`, one decoration per festival in `components/festival/looks/`, on and off at `/admin/festivals`. The `festival` skill has the steps.
+- Give a section its own file when a page passes about 400 lines. Add `"use client"` only to files that need the browser.
+
+## Things that are easy to get wrong
+
+- **Where data lives.** With `DATABASE_URL` set, products, orders and CMS content use Neon. Without it they use JSON files in `data/`. Only `data/settings.json` belongs in git: the rest can hold customer details and is ignored. Settings, admin content and payment records use JSON files in both cases.
+- **`DATABASE_URL` may be the live shop.** Seeding, `init-db`, `db:push`, admin edits and test orders all write to it. Confirm with the owner before running any of them. `schema.sql` drops the core tables.
+- **Money units.** The database, orders and Razorpay use paise. The storefront `Product` type and the product create/update APIs use rupees. `convertDBProduct()` and `toCartItem()` convert; use them before showing a stored price.
+- **Pages are built once and kept.** The home, shop, product, gift, nutrition, story, blog and sitemap pages do not read the shop on each visit. Code that changes products calls `refreshProductPages()` from `lib/refresh-pages.ts`, or the old price stays until the next deploy. A kept page reads products with `productsForKeptPage()`, so a short database fault is not saved as an empty page.
+- **Festivals** start and end by date. The shop's pages look once an hour (`revalidate` in `app/(website)/layout.tsx`); the admin's switch refreshes them at once. With a database the switches are one hidden row in `hero_content`, so no new table is needed.
+- **Checkout has its own frame**: logo, way back, sign-out and a short footer, no menu or search. `components/header.tsx`, `components/footer.tsx` and `ExceptOn` in the layout decide by the page address.
+- **PIN code and state.** `lib/pin-state.ts` names a state only where the first digits belong to one state; a state that the shopper chose by hand always stays.
+- **Shop filters** live in the page address (`app/(website)/shop/use-shop-filters.ts`), so links, Back and reload work. Pages for shoppers take products from `useShopProducts()`, which leaves out products without a pack size.
+- **Whose data is on screen.** People share computers. Give a component that holds personal details `key={user.uid}`, so it starts empty for the next person.
+- **Product views** are recorded only after "Accept All" in the cookie banner. See `trackView` in `lib/use-tracking.ts`. Vercel and Firebase analytics start only then too. Add-to-cart events do not check it.
+- **Product pictures** go through `productPictures()` in `lib/product-pictures.ts`. It leaves out the old stock photos, some of which show other things, and uses our own drawings in `public/products/` when a product has no upload.
+- **The admin's Content Manager** edits texts that no page shows any more.
+- **Ids.** Storefront ids are strings such as `product-5` and `variant-12`. Database ids are integers. Firebase user ids are strings and do not fit integer columns.
+- **Access.** Admin routes start with `requireAdmin()` from `lib/admin-auth.ts`. Routes that return a customer's own data use `getCustomer()` from `lib/customer-auth.ts`. A new private route needs one of them.
+- **Prices.** Coupons, fees and totals live in `lib/pricing.ts` and are used by both the browser and the server. `/api/orders/create` ignores prices sent by the browser.
+- **Paying.** The browser's answer can get lost after the money is taken, so it never decides that a payment failed. `lib/pay-order.ts` always asks `/api/razorpay/check-payment`, which asks Razorpay (`lib/razorpay.ts`). One shop order keeps one Razorpay order, which can be paid only once, so trying again must reuse the same order.
+- **Placing an order** (`app/(website)/checkout/use-place-order.ts`). The browser sends a random `key`; the same key gives the same order, so a repeated request does not order twice. `replaces` holds the keys of earlier orders. The server cancels unpaid online ones, and refuses the new order when an earlier one is paid, may still be paid, is cash on delivery or is being prepared. Never cancel an order on its number alone, because tracking links contain it.
+- **Late or odd payments.** "Check payments" on the admin's orders page asks Razorpay about the last 100 orders. Money for a cancelled order shows as "Paid, check refund" until Razorpay says it was refunded. The site never refunds by itself.
+- **Public routes that ask Razorpay** use `askOrderPayment()`, once a second per order at most, and `inTime()`, because Razorpay's library waits for ever.
+- **Changing a JSON file** that shoppers write to (orders, payments) goes through `changeFile()` from `lib/file-store.ts`. Without it, two changes at the same moment lose one.
+- **Secrets** go in `.env.local`, which is not committed. The GitHub repository is public.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -5,15 +5,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { useProductStore } from "@/lib/store";
+import { useShopProducts } from "@/lib/store";
 import { useCart } from "@/lib/store";
 import { Product } from "@/lib/data";
 import {
-  ArrowRight, Flame, Shield, Truck, Award, Leaf, TrendingUp,
-  Star, ShoppingBag, Check, MapPin, Zap, Heart, Sparkles,
-  Quote, ChevronLeft, ChevronRight,
+  ArrowRight, Flame, Shield, Truck, Award, Leaf, TrendingUp, Star, ShoppingBag, Check,
+  MapPin, Zap, Heart, Quote, ChevronLeft, ChevronRight,
 } from "lucide-react";
-import { AnimatePresence as AP } from "framer-motion";
 
 // ─────────────────────────────────────────────────────────────
 // Static review snippets per product slot
@@ -238,7 +236,7 @@ function EnhancedBestsellerCard({
                 className="overflow-hidden"
               >
                 <div className="bg-amber-50/60 border border-amber-100 rounded-xl px-3 py-2.5">
-                  <p className="text-[11px] text-walnut/75 italic leading-relaxed line-clamp-2">"{review.text}"</p>
+                  <p className="text-[11px] text-walnut/75 italic leading-relaxed line-clamp-2">&quot;{review.text}&quot;</p>
                   <p className="text-[10px] text-muted-foreground mt-1 font-semibold">— {review.author}, {review.location}</p>
                 </div>
               </motion.div>
@@ -331,7 +329,7 @@ function LiveActivityTicker() {
 // Main Section
 // ─────────────────────────────────────────────────────────────
 export function BestsellersSection() {
-  const { products } = useProductStore();
+  const products = useShopProducts();
   const bestsellers = products
     .filter(p => p.isBestseller)
     .sort((a, b) => (b.rating || 0) - (a.rating || 0))
@@ -542,7 +540,7 @@ export function BestsellersSection() {
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: 0.2 }}
         >
-          {trustItems.map(({ icon: Icon, text, sub }, i) => (
+          {trustItems.map(({ icon: Icon, text, sub }) => (
             <motion.div
               key={text}
               className="flex items-center gap-3 bg-white/80 backdrop-blur-sm border border-earth/10 rounded-2xl px-4 py-3.5 shadow-sm hover:shadow-md hover:border-terracotta/20 hover:-translate-y-0.5 transition-all duration-200"
@@ -577,7 +575,7 @@ export function BestsellersSection() {
                   <Star key={j} className="h-3 w-3 fill-amber-400 text-amber-400" />
                 ))}
               </div>
-              <p className="text-[12px] text-walnut/75 italic leading-relaxed line-clamp-2">"{r.text}"</p>
+              <p className="text-[12px] text-walnut/75 italic leading-relaxed line-clamp-2">&quot;{r.text}&quot;</p>
               <div className="flex items-center gap-1.5 mt-2">
                 <div className="h-5 w-5 rounded-full bg-gradient-to-br from-terracotta to-amber-500 flex items-center justify-center text-[8px] font-black text-white">
                   {r.author[0]}

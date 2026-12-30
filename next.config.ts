@@ -15,10 +15,20 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Suppress Turbopack NFT warning caused by file-store.ts fs operations.
-  // The file-store is only used server-side in API routes; we tell the bundler
-  // to ignore dynamic path resolution so it doesn't trace the whole project.
-  serverExternalPackages: ["fs", "path"],
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Stops other sites from showing this one in a hidden frame.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // Stops browsers from running an uploaded file as a script or page.
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
