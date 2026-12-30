@@ -24,7 +24,7 @@ export function CookieConsent() {
   return (
     <section
       aria-label="Cookies"
-      className="fixed inset-x-3 bottom-[calc(var(--phone-bar,0px)+var(--buy-bar,0px)+env(safe-area-inset-bottom)+0.75rem)] z-40 rounded-xl border border-border bg-card p-4 shadow-lg animate-in fade-in slide-in-from-bottom-4 duration-200 sm:left-auto sm:right-6 sm:max-w-sm lg:bottom-6 print:hidden"
+      className="fixed inset-x-3 bottom-[calc(var(--phone-bar,0px)+var(--buy-bar,0px)+env(safe-area-inset-bottom)+0.75rem)] z-40 rounded-xl border border-border bg-card p-4 shadow-lg animate-in fade-in slide-in-from-bottom-4 duration-200 sm:left-auto sm:right-6 sm:max-w-sm lg:bottom-[calc(1.5rem+var(--buy-bar,0px)+min(var(--buy-bar,0px),0.75rem))] print:hidden"
     >
       <p className="text-sm leading-relaxed text-walnut">
         We use cookies to keep your cart and, if you agree, to see which pages help shoppers.{" "}

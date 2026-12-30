@@ -1,11 +1,10 @@
+import type { SavedAddress } from "@/lib/saved-address";
 import type { CartItem } from "@/lib/store";
 
-export type Step = "shipping" | "payment" | "review";
 export type PaymentMethod = "razorpay" | "cod";
 
-export interface ShippingForm {
-  firstName: string; lastName: string; email: string; phone: string;
-  address: string; landmark: string; city: string; state: string; pincode: string;
+export interface ShippingForm extends SavedAddress {
+  /** Keep the address in this browser for the next order. */
   saveAddress: boolean;
 }
 export interface PaymentForm { method: PaymentMethod; }

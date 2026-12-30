@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Banknote, MapPin, RotateCcw, Truck } from "lucide-react";
 import type { Product } from "@/lib/data";
 import { packSize, rupees } from "@/lib/format";
 import { getProductBySlug as dbGetProductBySlug, listProducts } from "@/lib/persistence/products";
 import { convertDBProduct } from "@/lib/product-conversion";
 import { productsForKeptPage } from "@/lib/refresh-pages";
-import { DELIVERY, SHOP } from "@/lib/shop-facts";
+import { findSameProduct } from "@/lib/same-product";
+import { DELIVERY, SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
+import { productData } from "@/lib/structured-data";
 import { FrequentlyBoughtTogether } from "@/components/frequently-bought-together";
+import { JsonLd } from "@/components/site/json-ld";
 import { Morph } from "@/components/site/morph";
 import { Origins } from "@/components/site/origins";
 import { ProductCard } from "@/components/product-card";
@@ -41,7 +44,6 @@ export async function generateStaticParams() {
   }
 }
 
-const absolute = (address: string) => new URL(address, SHOP.url).href;
 const groupLabel = (product: Product) => GROUPS.find(({ id }) => id === product.category)?.label ?? "Products";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -66,44 +68,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/** What search engines read. Only facts that are also on the page. */
-function structuredData(product: Product) {
-  const url = `${SHOP.url}/product/${product.slug}`;
-  const trail = [
-    { name: "Home", item: SHOP.url },
-    { name: "Shop", item: `${SHOP.url}/shop` },
-    { name: groupLabel(product), item: `${SHOP.url}/shop?category=${product.category}` },
-    { name: product.name, item: url },
-  ];
-  return [
-    {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      name: product.name,
-      description: product.description || product.shortDescription,
-      url,
-      image: product.images.length > 0 ? product.images.map(absolute) : undefined,
-      brand: { "@type": "Brand", name: SHOP.name },
-      sku: product.variants[0].sku,
-      offers: product.variants.map((pack) => ({
-        "@type": "Offer",
-        name: `${product.name}, ${packSize(pack)}`,
-        sku: pack.sku,
-        price: pack.price,
-        priceCurrency: "INR",
-        availability: `https://schema.org/${pack.inStock ? "InStock" : "OutOfStock"}`,
-        url,
-        seller: { "@type": "Organization", name: SHOP.name },
-      })),
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: trail.map((step, index) => ({ "@type": "ListItem", position: index + 1, ...step })),
-    },
-  ];
-}
-
 /** Those the shop pairs with this product first, then the rest of its group. */
 function relatedTo(product: Product, all: Product[]) {
   const others = all.filter(({ slug }) => slug !== product.slug);
@@ -119,23 +83,27 @@ const delivery = [
 ];
 
 export default async function ProductPage({ params }: Props) {
-  const product = await getProduct((await params).slug);
-  if (!product) notFound();
+  const { slug } = await params;
+  const product = await getProduct(slug);
+  if (!product) {
+    // An old link can hold the other address of the same food.
+    const same = findSameProduct(await productsForKeptPage({ limit: 100 }), slug);
+    if (same) redirect(`/product/${same.slug}`);
+    notFound();
+  }
+  const group = SHOP_GROUPS.find(({ category }) => category === product.category);
   const all = (await productsForKeptPage({ limit: 100 })).map(convertDBProduct);
   const related = relatedTo(product, all);
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(product)).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={productData(product)} />
 
       <Container className="pb-12 pt-3 sm:pt-5 lg:pb-16">
         <Breadcrumbs
           trail={[
             { href: "/shop", label: "Shop" },
-            { href: `/shop?category=${product.category}`, label: groupLabel(product) },
+            { href: group?.page ?? `/shop?category=${product.category}`, label: groupLabel(product) },
             { label: product.name },
           ]}
         />

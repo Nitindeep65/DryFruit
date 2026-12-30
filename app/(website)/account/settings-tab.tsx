@@ -1,5 +1,10 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { forgetAddress, loadAddress } from "@/lib/saved-address";
 
 const links = [
   { href: "/terms#privacy", label: "Privacy", text: "What we keep about you, and why" },
@@ -7,12 +12,24 @@ const links = [
 ];
 
 /** Says what the account keeps. Switches come back here once something listens to them. */
-export function SettingsTab() {
+export function SettingsTab({ uid }: { uid: string }) {
+  const [address, setAddress] = useState(() => loadAddress(uid));
   return (
     <div>
       <h2 className="font-heading text-2xl text-walnut">Settings</h2>
       <dl className="mt-4 divide-y divide-border rounded-xl border border-border bg-card px-4 sm:px-5">
-        <Fact name="Saved Addresses" text="There is no address book yet. You enter the address with each order, and it stays with that order." />
+        {address ? (
+          <div className="py-3.5">
+            <dt className="text-base font-semibold text-walnut">Saved Addresses</dt>
+            <dd className="mt-0.5 text-base leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+              {address.name}, {address.address}, {address.city}, {address.state} {address.pincode}
+              <span className="block text-sm">Remembered on this device only. Signing out removes it.</span>
+              <Button variant="quiet" size="touch" className="mt-2" onClick={() => { forgetAddress(uid); setAddress(null); }}>Remove this address</Button>
+            </dd>
+          </div>
+        ) : (
+          <Fact name="Saved Addresses" text="None on this device. Tick “Remember this address” at checkout, and the next order needs no typing." />
+        )}
         <Fact name="Cards and UPI" text="We do not keep them. Online payments run through Razorpay." />
       </dl>
       <LinkList links={links} />

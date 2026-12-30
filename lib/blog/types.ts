@@ -23,6 +23,16 @@ export interface Source {
   read: string;
 }
 
+/** For an article that is a recipe. It is shown as a card and given to search engines as a recipe. */
+export interface Recipe {
+  /** "4 small cups" */
+  makes: string;
+  prepMinutes: number;
+  cookMinutes: number;
+  ingredients: string[];
+  steps: { name: string; text: string }[];
+}
+
 export interface BlogPost {
   slug: string;
   /** The reader's question or the plain subject, up to about 60 letters. */
@@ -32,12 +42,13 @@ export interface BlogPost {
   /** The day it first went online and the day of the last real change, as 2026-12-30. */
   published: string;
   updated: string;
-  topic: "Buying guides" | "Gifting" | "Storing and cooking" | "Origins";
+  topic: "Buying guides" | "Gifting" | "Storing and cooking" | "Festivals" | "Origins";
   /** A picture of ours in /public, at least 1200 px wide. */
   picture: { src: string; alt: string };
   /** The whole answer in two or three sentences. It stands at the top of the article. */
   answer: string;
   body: Block[];
+  recipe?: Recipe;
   /** Questions a reader still has. They are shown on the page and must not repeat the body. */
   questions?: { question: string; answer: string }[];
   /** Every number and every outside fact in the text has its source here. */

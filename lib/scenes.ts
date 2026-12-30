@@ -19,16 +19,6 @@ const six: Spot[] = [
   { slug: apricots, wide: [72.4, 17.9], phone: [53.9, 24.6] },
 ];
 
-/** The heaps of about 30 g on the wooden table (`components/home/handful.tsx`). The place is that of the label under each heap. */
-export const HEAPS: Spot[] = [
-  { slug: almonds, wide: [14.7, 38], phone: [25.5, 29] },
-  { slug: walnuts, wide: [50, 38], phone: [74.5, 29] },
-  { slug: cashews, wide: [85.3, 38], phone: [25.5, 62] },
-  { slug: apricots, wide: [13.6, 94], phone: [74.5, 62] },
-  { slug: dates, wide: [50, 94], phone: [25.5, 97] },
-  { slug: cherries, wide: [86.4, 94], phone: [74.5, 97] },
-];
-
 export const SCENES: Record<string, { files: string; spots: Spot[] }> = {
   table: { files: "/hero/table", spots: six },
   winter: { files: "/festivals/winter", spots: six },

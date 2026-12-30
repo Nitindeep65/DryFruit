@@ -28,6 +28,7 @@ PAGES = {
     "nuts": "products/group-nuts.jpg", "fruits": "products/group-fruits.jpg",
     **{f"close-{scene}": f"products/{name}-handful.jpg" for scene, name in dict(
         almond="almonds", kernel="walnuts", cashew="cashews", apricot="apricots", date="dates", cherry="cherries").items()},
+    "close-cashew-320": "products/cashews-w320-handful.jpg",
 }
 for scene, name in PAGES.items():
     path = os.path.join(source, f"{scene}.png")

@@ -178,6 +178,9 @@ export interface CartItem {
 
 interface CartStore {
   items: CartItem[];
+  /** Entered in the cart. It belongs to this cart: the next one starts without it. */
+  couponCode: string | null;
+  setCouponCode: (code: string | null) => void;
   /** Opens the cart, unless `open` is false because the page itself shows what happened. */
   addItem: (product: Product, variant: ProductVariant, quantity?: number, subscriptionInterval?: "monthly" | null, open?: boolean) => void;
   removeItem: (productId: string, variantId: string, subscriptionInterval?: "monthly" | null) => void;
@@ -191,10 +194,15 @@ interface CartStore {
   setIsOpen: (open: boolean) => void;
 }
 
+/** The checkout, with the coupon of the cart. The checkout looks again whether the coupon is allowed. */
+export const checkoutPath = (couponCode: string | null) => (couponCode ? `/checkout?coupon=${encodeURIComponent(couponCode)}` : "/checkout");
+
 export const useCart = create<CartStore>()(
   persist(
     (set, get) => ({
       items: [],
+      couponCode: null,
+      setCouponCode: (couponCode) => set({ couponCode }),
       isOpen: false,
 
       addItem: (product, variant, quantity = 1, subscriptionInterval = null, open = true) => {
@@ -221,6 +229,7 @@ export const useCart = create<CartStore>()(
           return {
             isOpen: open || state.isOpen,
             items: [...state.items, { product, variant, quantity, subscriptionInterval }],
+            couponCode: state.items.length > 0 ? state.couponCode : null,
           };
         });
       },
@@ -251,7 +260,7 @@ export const useCart = create<CartStore>()(
         }));
       },
 
-      clearCart: () => set({ items: [] }),
+      clearCart: () => set({ items: [], couponCode: null }),
 
       syncWithProducts: (products) => {
         set((state) => {

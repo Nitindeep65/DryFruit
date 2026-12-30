@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Check, X } from "lucide-react";
 import { CouponField } from "@/app/(website)/checkout/coupon-field";
 import { PriceLines } from "@/app/(website)/checkout/order-sidebar";
@@ -15,7 +15,7 @@ import type { Product } from "@/lib/data";
 import { packSize, rupees } from "@/lib/format";
 import { FREE_SHIPPING_MIN, orderTotals, unitPrice } from "@/lib/pricing";
 import { DELIVERY } from "@/lib/shop-facts";
-import { useCart, useShopProducts, type CartItem } from "@/lib/store";
+import { checkoutPath, useCart, useShopProducts, type CartItem } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,11 +23,7 @@ import { cn } from "@/lib/utils";
  * side, everything scrolls together and only the button stays.
  */
 export function CartDrawer() {
-  const { items, isOpen, setIsOpen, getTotalPrice } = useCart();
-  const [couponCode, setCouponCode] = useState<string | null>(null);
-  // A coupon belongs to one cart. The next one starts without it.
-  if (couponCode && !items.length) setCouponCode(null);
-
+  const { items, isOpen, setIsOpen, getTotalPrice, couponCode, setCouponCode } = useCart();
   const title = useRef<HTMLHeadingElement>(null);
   const subtotal = getTotalPrice();
   const { coupon, shippingFee, discount, total } = orderTotals({ subtotal, couponCode });
@@ -83,7 +79,7 @@ export function CartDrawer() {
             </div>
             <div className="sticky bottom-0 shrink-0 bg-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-5">
               <Link
-                href={coupon ? `/checkout?coupon=${encodeURIComponent(coupon.code)}` : "/checkout"}
+                href={checkoutPath(coupon?.code ?? null)}
                 onClick={close}
                 className={cn(buttonVariants({ variant: "cta", size: "xl" }), "w-full tabular-nums")}
               >

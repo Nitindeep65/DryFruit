@@ -76,7 +76,7 @@ export function SuccessScreen({
 
             <div className="mt-5 border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
               <h3 className="font-semibold text-walnut">Delivery address</h3>
-              <p>{shipping.firstName} {shipping.lastName}</p>
+              <p>{shipping.name}</p>
               <p>{shipping.address}</p>
               {shipping.landmark && <p>{shipping.landmark}</p>}
               <p>{shipping.city}, {shipping.state} {shipping.pincode}</p>

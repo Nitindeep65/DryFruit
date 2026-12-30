@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Product } from "@/lib/data";
 import { festivalDay, todayInIndia, type Festival } from "@/lib/festivals";
 import { shortName } from "@/lib/format";
+import { findKind } from "@/lib/same-product";
 import { DELIVERY } from "@/lib/shop-facts";
 import { cn } from "@/lib/utils";
 import { HeroPicture } from "@/components/home/hero-picture";
@@ -18,15 +19,16 @@ export function FestivalHero({ festival, products }: { festival: Festival; produ
   const Look = LOOKS[festival.look];
   const light = colours.words === "light";
   const day = festivalDay(festival, todayInIndia());
-  const shown = shelf.slugs.flatMap((slug) => products.find((product) => product.slug === slug) ?? []).slice(0, 3);
+  const shown = [...new Set(shelf.slugs.flatMap((slug) => findKind(products, slug) ?? []))].slice(0, 3);
 
   return (
     <section className={cn("relative isolate overflow-hidden", light ? "text-cream" : "text-walnut")} style={{ background: colours.ground }}>
-      <Container className={cn("relative z-20 pb-4 pt-24 sm:pt-28 sm:max-lg:[@media(max-height:500px)]:pt-22 lg:flex lg:items-center lg:py-0", scene ? "lg:h-[39vw] lg:max-h-[42.5rem]" : "lg:min-h-[36rem] lg:gap-12")}>
+      {/* It lies over the picture, so only its own parts take the mouse. */}
+      <Container className={cn("pointer-events-none relative z-20 pb-4 pt-24 sm:pt-28 sm:max-lg:[@media(max-height:500px)]:pt-22 lg:flex lg:items-center lg:py-0 *:pointer-events-auto", scene ? "lg:h-[39vw] lg:max-h-[42.5rem]" : "lg:min-h-[36rem] lg:gap-12")}>
         <div className={cn("max-w-[34rem]", scene ? "lg:max-w-[25rem] xl:max-w-[33rem]" : "lg:flex-1")}>
-          <h1 className="font-heading text-[2.5rem] leading-[1.08] sm:text-6xl lg:text-[3rem] xl:text-[4.125rem]">{title}</h1>
-          <p className={cn("mt-4 max-w-md text-lg leading-relaxed", light ? "text-cream/90" : "text-walnut/90")}>{text}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <h1 className="rise font-heading text-[2.625rem] leading-[1.06] sm:text-6xl lg:text-[3rem] xl:text-[4.5rem]">{title}</h1>
+          <p className={cn("rise mt-4 max-w-md text-lg leading-relaxed [animation-delay:0.08s]", light ? "text-cream/90" : "text-walnut/90")}>{text}</p>
+          <div className="rise mt-6 flex flex-wrap gap-3 [animation-delay:0.16s]">
             <Link href={button.href} className={buttonVariants({ variant: light ? "light" : "cta", size: "xl" })}>{button.label}</Link>
             {second && (
               <Link href={second.href} className={buttonVariants({ variant: "quiet", size: "xl", className: light ? "border-cream/50 bg-transparent text-cream hover:border-cream hover:bg-cream/10 hover:text-cream" : "border-walnut/45" })}>{second.label}</Link>
@@ -40,7 +42,7 @@ export function FestivalHero({ festival, products }: { festival: Festival; produ
         </div>
         {!scene && <Arches products={shown} accent={colours.accent} />}
       </Container>
-      {scene && <HeroPicture scene={scene.name} alt={scene.alt} products={products} />}
+      {scene && <HeroPicture scene={scene.name} alt={scene.alt} products={products} ground={colours.ground} />}
       <Decoration moves={MOVING.has(festival.look)}><Look /></Decoration>
     </section>
   );

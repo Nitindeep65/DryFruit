@@ -1,0 +1,69 @@
+/* Movement that only the landing page has. With "reduce motion" everything is at once where it ends up. */
+
+/* The table is first seen through the window arch of a Kashmiri house. Then the wall opens. It stays behind the words and the falling snow. */
+.wall {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 50% 52%;
+  animation: open 1.25s 0.1s cubic-bezier(0.7, 0, 0.25, 1) both;
+}
+@keyframes open {
+  85% { opacity: 1; }
+  to { transform: scale(9); opacity: 0; visibility: hidden; }
+}
+.settle { animation: settle 1.9s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes settle { from { scale: 1.14; } }
+.dot { animation: dot 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes dot { from { scale: 0; } }
+
+/* A line drawing draws itself. Lucide's lines are all shorter than 70 units. */
+.draws :is(path, rect, circle, line, polyline) { stroke-dasharray: 70; animation: draw 1.1s 0.5s ease-in-out both; }
+@keyframes draw { from { stroke-dashoffset: 70; } to { stroke-dashoffset: 0; } }
+
+/* A picture that moves a little slower than its frame. */
+.slow { scale: 1.12; }
+@supports (animation-timeline: view()) {
+  .slow { animation: slow linear both; animation-timeline: view(); }
+}
+@keyframes slow { from { translate: 0 -5%; } to { translate: 0 5%; } }
+
+/* The next picture is drawn over the last one, like a cloth. */
+.wipe { animation: wipe 0.55s cubic-bezier(0.65, 0, 0.2, 1) both; }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* A price changes like the wheel of a counter. */
+.roll { display: inline-block; animation: roll 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes roll { from { opacity: 0; transform: translateY(70%); } }
+
+/* The lid slides off the gift box while it comes into view. Without this feature there is no lid, nor on low screens, where it would cover the parts for too long, nor for someone who moves inside the box with the keyboard. */
+.lid { display: none; }
+@media (prefers-reduced-motion: no-preference) and (min-height: 34rem) {
+  @supports (animation-timeline: view()) {
+    .box { view-timeline: --box block; }
+    .lid { display: block; animation: lid linear both; animation-timeline: --box; animation-range: entry 55% cover 52%; }
+  }
+}
+.box:focus-within .lid { display: none; }
+@keyframes lid {
+  0% { transform: none; }
+  100% { transform: translate(-128%, 7%) rotate(-7deg); visibility: hidden; }
+}
+.drop { animation: drop 0.34s cubic-bezier(0.3, 1.35, 0.5, 1) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-45%) scale(1.25); } }
+
+/* The lanterns are lit when the evening comes into view. */
+.dusk { opacity: 0; }
+@supports (animation-timeline: view()) {
+  .dusk { animation: dusk linear both; animation-timeline: view(); animation-range: entry 10% cover 48%; }
+}
+@keyframes dusk { from { opacity: 0.82; } to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .slow, .dusk, .draws :is(path, rect, circle, line, polyline) { animation: none; }
+  .wall { display: none; }
+}

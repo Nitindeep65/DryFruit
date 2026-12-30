@@ -13,8 +13,15 @@ const titles = {
   trending: { title: "Popular right now", text: undefined },
 };
 
-/** A row of products from the shop's own data. Shows nothing until, and unless, there is something to show. */
-export function PersonalizedRecommendations({ type, limit = 4 }: { type: keyof typeof titles; limit?: number }) {
+type Props = { type: keyof typeof titles; limit?: number };
+
+/** A row of products from the shop's own data. Shows nothing until, and unless, there is something to show. It starts empty for the next person. */
+export function PersonalizedRecommendations(props: Props) {
+  const { user } = useAuth();
+  return <Row key={user?.uid ?? "nobody"} {...props} />;
+}
+
+function Row({ type, limit = 4 }: Props) {
   const [products, setProducts] = useState<Product[]>([]);
   const { user, authHeaders } = useAuth();
   const allowed = type === "trending" || !!user;

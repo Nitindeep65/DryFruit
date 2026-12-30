@@ -18,13 +18,13 @@ cd .claude/skills/festival/pictures
 
 ## The other pictures
 
-The same two files draw the occasions, the groups, the 30 g heaps and the close-ups:
+The same two files draw the occasions, the groups, the 30 g heaps and the close-ups. `Handful` on the landing page shows the close-ups:
 
 | Scene | Size | File |
 | --- | --- | --- |
 | `guests`, `kahwa`, `breakfast`, `cakes`, `mithai` | 1200 | `public/moments/` |
 | `nuts`, `fruits` | 1400, 1800 | `public/products/group-*.jpg` |
-| `handful`, `handful-tall` | 2000, 900 | `public/home/`, places of the price tags in `HEAPS` of `lib/scenes.ts` |
-| `close-almond`, `close-kernel`, `close-cashew`, `close-apricot`, `close-date`, `close-cherry` | 1200 | `public/products/*-handful.jpg` |
+| `handful`, `handful-tall` | 2000, 900 | `public/home/`, all six heaps in one picture. No page shows it at present |
+| `close-almond`, `close-kernel`, `close-cashew` (W240), `close-cashew-320`, `close-apricot`, `close-date`, `close-cherry` | 1200 | `public/products/*-handful.jpg` |
 
-The heaps hold 30 g: 26 almonds, 13 walnut halves, 16 cashews, 4 apricots, 3 dates, 22 cherries. Keep these numbers true when you draw them again.
+The heaps hold 30 g: 26 almonds, 13 walnut halves, 16 cashews W240 or 21 W320, 4 apricots, 3 dates, 22 cherries. Keep these numbers true when you draw them again.

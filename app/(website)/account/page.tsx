@@ -83,7 +83,7 @@ function AccountContent() {
       <Container className="min-h-[50svh] max-w-3xl py-6 sm:py-10">
         {activeTab === "orders" && <OrdersTab key={user.uid} expandedOrder={expandedOrder} setExpandedOrder={setExpandedOrder} />}
         {activeTab === "profile" && <ProfileTab key={user.uid} user={user} profile={profile} editMode={editMode} setEditMode={setEditMode} />}
-        {activeTab === "settings" && <SettingsTab />}
+        {activeTab === "settings" && <SettingsTab key={user.uid} uid={user.uid} />}
         {activeTab === "help" && <HelpTab />}
       </Container>
     </>

@@ -6,7 +6,7 @@ import { SelectField as Select } from "@/components/ui/select-field";
 import { cn } from "@/lib/utils";
 
 const fieldStyle =
-  "h-12 w-full scroll-mt-32 rounded-lg border-walnut/50 bg-card px-3.5 text-base text-walnut md:text-base focus-visible:border-walnut";
+  "h-12 w-full scroll-mt-32 scroll-mb-32 rounded-lg border-walnut/50 bg-card px-3.5 text-base text-walnut md:text-base focus-visible:border-walnut";
 
 interface FieldProps {
   id: string;
@@ -50,7 +50,7 @@ export function SelectField({ label, error, hint, optional, className, ...select
   const field = { id: select.id, label, error, hint, optional, className };
   return (
     <Field {...field}>
-      <Select {...select} title={label} required={!optional} aria-invalid={Boolean(error)} aria-describedby={describedBy(field)} className="scroll-mt-32" />
+      <Select {...select} title={label} required={!optional} aria-invalid={Boolean(error)} aria-describedby={describedBy(field)} className="scroll-mt-32 scroll-mb-32" />
     </Field>
   );
 }

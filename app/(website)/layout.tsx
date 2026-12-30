@@ -2,6 +2,7 @@ import { CheckoutFooter, Footer } from "@/components/footer";
 import { Header, PhoneBar } from "@/components/header";
 import { ExceptOn } from "@/components/site/except-on";
 import { CalmMotion } from "@/components/site/motion";
+import { groupsOnSale } from "@/lib/groups-on-sale";
 import { currentFestival } from "@/lib/persistence/festivals";
 import { WebsiteOverlays } from "@/components/website-overlays";
 
@@ -9,16 +10,16 @@ import { WebsiteOverlays } from "@/components/website-overlays";
 export const revalidate = 3600;
 
 export default async function WebsiteLayout({ children }: { children: React.ReactNode }) {
-  const festival = await currentFestival();
+  const [festival, groups] = await Promise.all([currentFestival(), groupsOnSale()]);
   return (
     <CalmMotion>
       <div className="storefront flex min-h-dvh flex-col print:min-h-0">
         <a href="#content" className="sr-only rounded-lg bg-walnut px-4 py-3 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50">
           Skip to the page
         </a>
-        <Header greeting={festival && { text: festival.strip, ground: festival.colours.words === "light" ? festival.colours.ground : null }} />
+        <Header groups={groups} greeting={festival && { text: festival.strip, ground: festival.colours.words === "light" ? festival.colours.ground : null }} />
         <main id="content" className="flex-1">{children}</main>
-        <ExceptOn path="/checkout" instead={<CheckoutFooter />}><Footer /></ExceptOn>
+        <ExceptOn path="/checkout" instead={<CheckoutFooter />}><Footer groups={groups} /></ExceptOn>
         <PhoneBar />
         <WebsiteOverlays />
       </div>

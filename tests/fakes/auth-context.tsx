@@ -4,6 +4,7 @@
 // a token is signed in as Alice. The server still checks the token itself.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { User } from "firebase/auth";
+import { forgetOtherAddresses } from "@/lib/saved-address";
 
 const person = (uid: string, email: string, displayName: string) => ({ uid, email, displayName, providerData: [] }) as unknown as User;
 const alice = person("uid1", "alice@example.com", "Alice A");
@@ -23,15 +24,16 @@ function useFakeAuth() {
     isAuthOpen: false,
     authStep: "method",
     authError: "",
-    // Pressing "Sign in" lets the next person in.
+    // Pressing "Sign in" or "Continue with Google" lets the next person in.
     openAuth: () => setState({ user: bob, loading: false }),
     closeAuth: () => {},
     clearAuthError: () => {},
-    signInWithGoogle: nothing,
+    signInWithGoogle: async () => setState({ user: bob, loading: false }),
     sendOtp: nothing,
     verifyOtp: nothing,
     logout: async () => {
       localStorage.removeItem("test-token");
+      forgetOtherAddresses();
       setState({ user: null, loading: false });
     },
     updateUserProfile: nothing,

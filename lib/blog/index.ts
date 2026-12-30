@@ -1,7 +1,10 @@
 import type { Block, BlogPost } from "./types";
 import { posts as allPosts } from "./posts";
 
-export type { Block, BlogPost, Source } from "./types";
+export type { Block, BlogPost, Recipe, Source } from "./types";
+
+/** The subjects of the blog, in the order of the page. */
+export const topics: BlogPost["topic"][] = ["Buying guides", "Storing and cooking", "Festivals", "Gifting", "Origins"];
 
 /** Drafts show while working on the site, never on the live one. */
 const visible = (post: BlogPost) => post.status === "published" || process.env.NODE_ENV === "development";

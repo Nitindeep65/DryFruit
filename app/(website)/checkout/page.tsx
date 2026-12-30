@@ -1,47 +1,32 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, Loader2 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { GoogleSignIn } from "@/components/site/google-sign-in";
 import { ProductImage } from "@/components/site/product-image";
 import { Container } from "@/components/site/section";
 import { useAuth } from "@/lib/auth-context";
 import { rupees } from "@/lib/format";
 import { orderTotals } from "@/lib/pricing";
+import { forgetAddress, loadAddress, saveAddress } from "@/lib/saved-address";
+import { DELIVERY } from "@/lib/shop-facts";
 import { useCart, type CartItem } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import type { PaymentForm, PaymentMethod, ShippingForm, Step } from "./types";
+import type { PaymentForm, ShippingForm } from "./types";
 import { usePlaceOrder } from "./use-place-order";
+import { AddressCard, AddressFields, fieldId, findErrors, mobileNumber } from "./address-part";
 import { MessageScreen, ScreenTitle } from "./form-parts";
+import { OrderSidebar } from "./order-sidebar";
+import { PayBar } from "./pay-bar";
+import { PaymentChoice } from "./payment-part";
 import { PaymentNotice } from "./payment-notice";
 import { PlacedScreen } from "./placed-screen";
 import { SuccessScreen } from "./success-screen";
-import { ShippingStep, fieldId } from "./shipping-step";
-import { PaymentStep } from "./payment-step";
-import { PlaceOrder, ReviewDetails } from "./review-step";
-import { OrderSidebar } from "./order-sidebar";
 
-const STEPS: { id: Step; label: string; title: string }[] = [
-  { id: "shipping", label: "Address", title: "Where should we deliver?" },
-  { id: "payment", label: "Payment", title: "How would you like to pay?" },
-  { id: "review", label: "Check and order", title: "Check your order" },
-];
-
-/** What is missing or wrong in the address, in the order of the fields. */
-function findErrors(shipping: ShippingForm): Partial<ShippingForm> {
-  const e: Partial<ShippingForm> = {};
-  if (!shipping.firstName.trim()) e.firstName = "Enter your first name";
-  if (!shipping.lastName.trim())  e.lastName  = "Enter your last name";
-  if (!shipping.phone.trim() || shipping.phone.replace(/\D/g, "").length < 10) e.phone = "Enter a mobile number with 10 digits";
-  if (!shipping.email.trim() || !/\S+@\S+\.\S+/.test(shipping.email)) e.email = "Enter an email address, like name@email.com";
-  if (!shipping.address.trim()) e.address = "Enter the house number, street and area";
-  if (!shipping.pincode.trim() || !/^\d{6}$/.test(shipping.pincode)) e.pincode = "Enter the 6 digits of your PIN code";
-  if (!shipping.city.trim())    e.city    = "Enter your city or town";
-  if (!shipping.state)          e.state   = "Choose your state";
-  return e;
-}
+const FORM = "checkout-form";
 
 /** Starts empty for each person, so nobody sees the address or receipt of whoever was signed in before. */
 function CheckoutForUser() {
@@ -61,14 +46,15 @@ function Loading() {
   );
 }
 
+/**
+ * One page: where it goes, how it is paid, what is in it, and one button. What we know already is
+ * filled in, and an address that was remembered shows as a card with nothing to type.
+ */
 function Checkout() {
-  const { user, loading, openAuth } = useAuth();
-  const { items, getTotalPrice } = useCart();
+  const { user, loading } = useAuth();
+  const { items, getTotalPrice, setCouponCode: setCartCoupon } = useCart();
   const { placeOrder, isProcessing, error: paymentError, soldOutMessage, placed, startAgain, unsettled } = usePlaceOrder(user?.uid);
 
-  const [step, setStep]               = useState<Step>("shipping");
-  /** False until the first change of step, so opening the page does not move the focus. */
-  const [moved, setMoved]             = useState(false);
   // A coupon entered in the cart comes along in the address. It is checked again with every total.
   const fromCart = useSearchParams().get("coupon");
   const [seenFromCart, setSeenFromCart] = useState(fromCart);
@@ -77,14 +63,25 @@ function Checkout() {
     setSeenFromCart(fromCart);
     if (fromCart) setCouponCode(fromCart);
   }
+  // The cart hears of a change too, so that a coupon that was taken out here does not come back.
+  const changeCoupon = (code: string | null) => {
+    setCouponCode(code);
+    setCartCoupon(code);
+  };
   const [giftMessage, setGiftMessage] = useState("");
   const [giftWrap, setGiftWrap]       = useState(false);
 
-  const [shipping, setShippingForm] = useState<ShippingForm>({
-    firstName: "", lastName: "", email: "", phone: "",
-    address: "", landmark: "", city: "", state: "", pincode: "",
-    saveAddress: false,
-  });
+  const [remembered] = useState(() => loadAddress(user?.uid));
+  const [shipping, setShipping] = useState<ShippingForm>(() => ({
+    name: remembered?.name ?? user?.displayName ?? "",
+    // Orders are found again by the email of the account, so another one is asked for only if it has none.
+    email: user?.email ?? remembered?.email ?? "",
+    phone: remembered?.phone ?? user?.phoneNumber ?? "",
+    address: remembered?.address ?? "", landmark: remembered?.landmark ?? "",
+    city: remembered?.city ?? "", state: remembered?.state ?? "", pincode: remembered?.pincode ?? "",
+    saveAddress: Boolean(remembered),
+  }));
+  const [typing, setTyping] = useState(() => !remembered || Object.keys(findErrors(shipping)).length > 0);
   const [payment, setPayment] = useState<PaymentForm>({ method: "razorpay" });
   /** After the first try, an error stays until its field is right. */
   const [showErrors, setShowErrors] = useState(false);
@@ -97,26 +94,26 @@ function Checkout() {
     giftWrap,
     cashOnDelivery: payment.method === "cod",
   });
-  const totalItems = items.reduce((s, i) => s + i.quantity, 0);
-  const stepIndex  = STEPS.findIndex(s => s.id === step);
 
-  const goTo = (next: Step) => {
-    setMoved(true);
-    setStep(next);
+  const changeAddress = () => {
+    setTyping(true);
+    setTimeout(() => document.getElementById(fieldId("name"))?.focus(), 0); // the button that was pressed is gone
   };
 
-  const handleShippingNext = () => {
+  const handlePlaceOrder = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (isProcessing || unsettled) return; // Enter in a field also sends the form
     const [firstWrong] = Object.keys(findErrors(shipping));
     setShowErrors(Boolean(firstWrong));
-    if (firstWrong) document.getElementById(fieldId(firstWrong))?.focus();
-    else goTo("payment");
-  };
+    if (firstWrong) return document.getElementById(fieldId(firstWrong))?.focus();
 
-  const handlePlaceOrder = () => {
+    if (shipping.saveAddress) saveAddress(user?.uid, shipping);
+    else forgetAddress(user?.uid);
+
     const contact = {
-      name: `${shipping.firstName} ${shipping.lastName}`.trim(),
-      email: shipping.email,
-      phone: `+91${shipping.phone.replace(/\D/g, "").slice(-10)}`,
+      name: shipping.name.trim(),
+      email: shipping.email.trim(),
+      phone: `+91${mobileNumber(shipping.phone)}`,
     };
     return placeOrder({
       cashOnDelivery: payment.method === "cod",
@@ -160,10 +157,10 @@ function Checkout() {
       <MessageScreen>
         <ScreenTitle announce={false}>Sign in to checkout</ScreenTitle>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-          Your order is kept in your account, so you can follow it and find it again. Your cart stays as it is.
+          One tap, no new password. Your order is kept in your account, so you can follow it and find it again. Your cart stays as it is.
         </p>
         {items.length > 0 && <CartAtAGlance items={items} total={total} />}
-        <Button variant="cta" size="xl" onClick={openAuth} className="mt-7">Sign in to continue</Button>
+        <GoogleSignIn main className="mt-7" />
         <Link href="/shop" className="mt-3 inline-flex min-h-11 items-center justify-center text-base font-semibold text-terracotta underline-offset-4 hover:underline">Continue shopping</Link>
       </MessageScreen>
     );
@@ -172,7 +169,7 @@ function Checkout() {
   if (placed?.receipt) return <SuccessScreen {...placed.receipt} />;
   if (placed) return <PlacedScreen orderNumber={placed.orderNumber} paid={placed.paid} onContinue={items.length ? startAgain : undefined} />;
 
-  const paymentNotice = unsettled && <PaymentNotice payment={unsettled} busy={isProcessing} />;
+  const paymentNotice = unsettled && <InSight><PaymentNotice payment={unsettled} busy={isProcessing} /></InSight>;
 
   if (items.length === 0) {
     return (
@@ -188,59 +185,68 @@ function Checkout() {
     );
   }
 
-  const inFirstColumn = "min-w-0 lg:col-start-1";
   return (
-    <Container className="max-w-xl py-6 sm:py-10 lg:max-w-7xl">
-      {/* On a phone everything stands in the order it is read. On a wide screen the summary moves to the right. */}
-      <div className="grid items-start gap-y-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_auto_1fr] lg:gap-x-12 xl:gap-x-20">
-        <div className={cn(inFirstColumn, "lg:row-start-1")}>
-          <Progress stepIndex={stepIndex} onBackTo={goTo} />
-          <ScreenTitle key={step} announce={moved} className="mt-5">{STEPS[stepIndex].title}</ScreenTitle>
-        </div>
+    <Container className="max-w-xl pb-[calc(var(--buy-bar,0px)+2rem)] pt-6 sm:pt-10 lg:max-w-6xl lg:pb-14">
+      <ScreenTitle announce={false}>Checkout</ScreenTitle>
+      <p className="mt-2 text-base text-muted-foreground">Arrives in {DELIVERY.time}.</p>
+      {paymentNotice && <div className="mt-6">{paymentNotice}</div>}
 
-        {step === "review" && (
-          <div className={cn(inFirstColumn, "lg:row-start-2")}>
-            <ReviewDetails shipping={shipping} payment={payment} onEditShipping={() => goTo("shipping")} onEditPayment={() => goTo("payment")} />
-          </div>
-        )}
+      <div className="mt-7 grid items-start gap-y-9 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-12 xl:gap-x-20">
+        <div className="min-w-0">
+          <form id={FORM} noValidate onSubmit={handlePlaceOrder} className="space-y-9">
+            <Part number={1} title="Delivery address">
+              {typing ? (
+                <AddressFields form={shipping} setForm={setShipping} errors={showErrors ? findErrors(shipping) : {}} askEmail={!user.email} />
+              ) : (
+                <AddressCard address={shipping} onChange={changeAddress} />
+              )}
+            </Part>
+            <Part number={2} title="How would you like to pay?">
+              <PaymentChoice selected={payment.method} onSelect={(method) => setPayment({ method })} onlineTotal={total - codFee} />
+            </Part>
+          </form>
+          {/* Not while an earlier payment may still arrive. */}
+          {!unsettled && <PayBar form={FORM} total={total} cash={payment.method === "cod"} busy={isProcessing} error={paymentError} />}
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
+            By placing the order you agree to our{" "}
+            <Link href="/terms" className="text-walnut underline underline-offset-4 hover:text-terracotta">terms</Link> and{" "}
+            <Link href="/terms#privacy" className="text-walnut underline underline-offset-4 hover:text-terracotta">privacy policy</Link>.
+          </p>
+        </div>
 
         <OrderSidebar
           items={items} subtotal={subtotal} shippingFee={shippingFee}
           giftFee={giftFee} codFee={codFee} discount={discount} total={total}
-          totalItems={totalItems} alwaysOpen={step === "review"}
           appliedCoupon={activeCoupon}
-          onApplyCoupon={(coupon) => setCouponCode(coupon.code)} onRemoveCoupon={() => setCouponCode(null)}
+          onApplyCoupon={(coupon) => changeCoupon(coupon.code)} onRemoveCoupon={() => changeCoupon(null)}
           giftWrap={giftWrap} setGiftWrap={setGiftWrap}
           giftMessage={giftMessage} setGiftMessage={setGiftMessage}
-          className="min-w-0 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
+          className="min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
         />
-
-        <div className={cn(inFirstColumn, step === "review" ? "lg:row-start-3" : "lg:row-start-2")}>
-          {step !== "review" && paymentNotice && <div className="mb-6">{paymentNotice}</div>}
-          {step === "shipping" && (
-            <ShippingStep form={shipping} setForm={setShippingForm} errors={showErrors ? findErrors(shipping) : {}} onNext={handleShippingNext} />
-          )}
-          {step === "payment" && (
-            <PaymentStep
-              onNext={() => goTo("review")}
-              onBack={() => goTo("shipping")}
-              selectedMethod={payment.method}
-              setSelectedMethod={(method: PaymentMethod) => setPayment({ method })}
-              onlineTotal={total - codFee}
-            />
-          )}
-          {step === "review" && (
-            <PlaceOrder
-              payment={payment} total={total}
-              onBack={() => goTo("payment")} onPlace={handlePlaceOrder}
-              isProcessing={isProcessing} paymentError={paymentError}
-              paymentNotice={paymentNotice}
-            />
-          )}
-        </div>
       </div>
     </Container>
   );
+}
+
+function Part({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-4 flex items-center gap-3 font-heading text-2xl leading-tight text-walnut">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-walnut font-sans text-base font-semibold text-white">{number}</span>
+        {title}
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
+
+/** Scrolls to what it holds when it appears. The button at the foot of the page may have been pressed far below it. */
+function InSight({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: "center" }); // in braces: newer browsers return a promise, which an effect must not
+  }, []);
+  return <div ref={box}>{children}</div>;
 }
 
 /** Before signing in: what is waiting, so nobody wonders if it is still there. */
@@ -257,34 +263,6 @@ function CartAtAGlance({ items, total }: { items: CartItem[]; total: number }) {
       </span>
       <span className="text-base text-walnut">{pieces} {pieces === 1 ? "item" : "items"}</span>
       <span className="ml-auto text-lg font-bold tabular-nums text-walnut">{rupees(total)}</span>
-    </div>
-  );
-}
-
-/** Where the shopper is. A finished step leads back to it. */
-function Progress({ stepIndex, onBackTo }: { stepIndex: number; onBackTo: (step: Step) => void }) {
-  return (
-    <div>
-      <p className="text-sm text-muted-foreground">Step {stepIndex + 1} of {STEPS.length}</p>
-      <ol className="mt-1 grid grid-cols-3 gap-2">
-        {STEPS.map(({ id, label }, index) => {
-          const done = index < stepIndex;
-          const name = <>{done && <Check className="size-4 shrink-0 text-sage" aria-hidden="true" />}{label}</>;
-          const style = cn(
-            "flex min-h-11 w-full items-center gap-1.5 border-t-2 text-left text-sm leading-tight",
-            index <= stepIndex ? "border-walnut text-walnut" : "border-walnut/20 text-muted-foreground"
-          );
-          return (
-            <li key={id} aria-current={index === stepIndex ? "step" : undefined} className={cn(index === stepIndex && "font-semibold")}>
-              {done ? (
-                <button type="button" onClick={() => onBackTo(id)} className={cn(style, "underline-offset-4 hover:underline")}>{name}<span className="sr-only">, done. Change it</span></button>
-              ) : (
-                <span className={style}>{name}</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 }

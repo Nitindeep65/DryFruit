@@ -1,18 +1,23 @@
 import Link from "next/link";
 import type { Product } from "@/lib/data";
 import type { Festival } from "@/lib/festivals";
+import { findKind } from "@/lib/same-product";
 import { SHOP } from "@/lib/shop-facts";
+import { cn } from "@/lib/utils";
 import { BlogTeaser } from "@/components/home/blog-teaser";
 import { FestivalHero } from "@/components/festival/festival-hero";
 import { PersonalizedRecommendations } from "@/components/personalized-recommendations";
 import { ProductCard } from "@/components/product-card";
-import { Origins } from "@/components/site/origins";
 import { Container, Section, SectionHeading } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { BoxBuilder } from "./box-builder";
+import { Evening } from "./evening";
 import { Groups } from "./groups";
 import { Handful } from "./handful";
 import { HeroPicture } from "./hero-picture";
+import { Journey } from "./journey";
+import { FarSheet, MiddleSheet, NearSheet } from "./journey-scene";
+import journey from "./journey.module.css";
 import { Moments } from "./moments";
 import { Promises } from "./promises";
 import { Questions } from "./questions";
@@ -33,8 +38,9 @@ const websiteSchema = { "@context": "https://schema.org", "@type": "WebSite", na
 
 /** The landing page. While a festival runs, its banner takes the top and its products come first. */
 export function HomePage({ products, festival }: { products: Product[]; festival: Festival | null }) {
+  const ofFestival = festival?.shelf.slugs.map((slug) => findKind(products, slug)) ?? [];
   const place = (product: Product) => {
-    const inFestival = festival ? festival.shelf.slugs.indexOf(product.slug) : -1;
+    const inFestival = ofFestival.indexOf(product);
     return inFestival >= 0 ? inFestival - 100 : product.isBestseller ? 0 : 1;
   };
   const first = [...products].sort((a, b) => place(a) - place(b)).slice(0, 8);
@@ -46,48 +52,54 @@ export function HomePage({ products, festival }: { products: Product[]; festival
       {festival ? <FestivalHero festival={festival} products={products} /> : <Hero products={products} />}
       <Promises />
 
-      <Section className="lg:pt-16">
-        <SectionHeading title={festival?.shelf.title ?? "Start with these"} link={{ href: "/shop", label: "See all products" }} />
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
-          {first.map((product) => <li key={product.id} className="reveal max-lg:nth-[n+7]:hidden"><ProductCard product={product} morph /></li>)}
-        </ul>
-      </Section>
+      {first.length > 0 && (
+        <Section className="lg:pt-16">
+          <SectionHeading big title={festival?.shelf.title ?? "Start with these"} link={{ href: "/shop", label: "See all products" }} />
+          <ul className={cn("grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10", first.length === 4 ? "md:grid-cols-4" : "md:grid-cols-3")}>
+            {first.map((product) => <li key={product.id} className="reveal max-lg:nth-[n+7]:hidden"><ProductCard product={product} morph /></li>)}
+          </ul>
+        </Section>
+      )}
 
-      <Groups />
+      <Groups products={products} />
 
       {/* The first and last need a signed-in shopper. Each hides itself when it has nothing to show. */}
       <PersonalizedRecommendations type="reorder" limit={4} />
 
-      <Moments products={products} />
+      <Moments products={products} big />
       <Handful products={products} />
       <BoxBuilder products={products} />
-      <Origins products={products} more={{ href: "/why-us", label: "Read our story" }} />
+      <Journey products={products} sheets={<><FarSheet className={journey.sheet} /><MiddleSheet className={journey.sheet} /><NearSheet className={journey.sheet} /></>} />
 
       <PersonalizedRecommendations type="personalized" limit={4} />
       <BlogTeaser />
-      <Questions />
+      <Questions products={products} />
+      <Evening scene={festival?.scene?.name === "evening" ? "table" : "evening"} />
     </>
   );
 }
 
+/** The colour of the linen at the edge of the picture. */
+const GROUND = "#E5D7C3";
+
 function Hero({ products }: { products: Product[] }) {
   return (
-    <section className="relative overflow-hidden bg-[#E5D7C3]">
-      <Container className="relative z-10 pb-2 pt-8 sm:pt-12 lg:flex lg:h-[39vw] lg:max-h-[42.5rem] lg:items-center lg:py-0">
+    <section className="relative isolate overflow-hidden" style={{ background: GROUND }}>
+      <Container className="pointer-events-none relative z-20 pb-2 pt-8 *:pointer-events-auto sm:pt-12 lg:flex lg:h-[39vw] lg:max-h-[42.5rem] lg:items-center lg:py-0">
         <div className="max-w-[34rem] lg:max-w-[25rem] xl:max-w-[34rem]">
-          <h1 className="font-heading text-[2.5rem] leading-[1.08] text-walnut sm:text-6xl lg:text-[2.875rem] xl:text-[4.125rem]">
+          <h1 className="rise font-heading text-[2.625rem] leading-[1.06] text-walnut sm:text-6xl lg:text-[2.875rem] xl:text-[4.125rem]">
             Walnuts and almonds from the Kashmir valley
           </h1>
-          <p className="mt-4 max-w-md text-lg leading-relaxed text-earth-dark">
-            With the dried fruits and honey that belong on the same table. Tap a bowl to see what is in it.
+          <p className="rise mt-4 max-w-md text-lg leading-relaxed text-earth-dark [animation-delay:0.08s]">
+            With the dried fruits that belong on the same table. Tap a bowl to see what is in it.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="rise mt-6 flex flex-wrap gap-3 [animation-delay:0.16s]">
             <Link href="/shop" className={buttonVariants({ variant: "cta", size: "xl" })}>Shop dry fruits</Link>
             <Link href="/gifting" className={buttonVariants({ variant: "quiet", size: "xl" })}>Send a gift</Link>
           </div>
         </div>
       </Container>
-      <HeroPicture scene="table" alt="Bowls of walnuts, almonds, cashews, dates, dried cherries and apricots on a linen cloth" products={products} />
+      <HeroPicture scene="table" alt="Bowls of walnuts, almonds, cashews, dates, dried cherries and apricots on a linen cloth" products={products} ground={GROUND} />
     </section>
   );
 }

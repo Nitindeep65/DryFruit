@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { rupees } from "./format";
+import type { Product } from "./data";
+import { rupees, shortName } from "./format";
 import { COD_FEE, SHIPPING_FEE } from "./pricing";
 import { DELIVERY } from "./shop-facts";
 
 export const answerLink = "font-semibold text-terracotta underline underline-offset-4";
 
-/** `home` puts a question on the home page too. */
-interface Question { q: string; a: React.ReactNode; home?: true }
+/** `home` puts a question on the home page too. The answer "origins" depends on what is sold, see `originAnswer`. */
+interface Question { q: string; a: "origins" | Exclude<React.ReactNode, string>; home?: true }
 
 /** The answers say what lib/shop-facts.ts and the terms page say. Change those first. */
 export const TOPICS: { id: string; title: string; questions: Question[] }[] = [
@@ -48,8 +49,7 @@ export const TOPICS: { id: string; title: string; questions: Question[] }[] = [
     title: "Products and larger orders",
     questions: [
       {
-        home: true, q: "Does everything come from Kashmir?",
-        a: <>No. Walnuts, almonds, cherries and honey come from Kashmir, apricots and shilajit from Ladakh. Cashews come from Goa and Kerala, and Mazafati dates from Bam in Iran. Each product names its place. <Link href="/why-us" className={answerLink}>See the places</Link></>,
+        home: true, q: "Does everything come from Kashmir?", a: "origins",
       },
       { home: true, q: "How do I store dry fruits?", a: <>In an airtight jar, somewhere cool, dry and out of the sun. Nuts can also go in the fridge. The best-before date is on the pack. <Link href="/nutrition" className={answerLink}>More about storing</Link></> },
       { q: "Can I order many boxes?", a: <>Yes. Tell us how many, for which day and what should be inside on the <Link href="/gifting#enquiry" className={answerLink}>gifts page</Link>, and ask for a price.</> },
@@ -57,4 +57,15 @@ export const TOPICS: { id: string; title: string; questions: Question[] }[] = [
   },
 ];
 
-export const HOME_QUESTIONS = TOPICS.flatMap(({ questions }) => questions.filter(({ home }) => home));
+/** Says of what is sold today where it comes from, in the words of each product's page. */
+export function originAnswer(products: Pick<Product, "name" | "origin">[]) {
+  const named = products.filter(({ origin }) => origin);
+  return (
+    <>
+      {named.some(({ origin }) => !/kashmir/i.test(origin)) && "No. "}
+      {named.map(({ name, origin }) => `${shortName(name)}: ${origin}. `)}
+      {products.length > 0 && named.length === products.length ? "Each product's page names its place. " : "Where a product's page names no place, ask us. "}
+      <Link href="/why-us" className={answerLink}>See the places</Link>
+    </>
+  );
+}
