@@ -39,7 +39,7 @@ export interface BlogPost {
   title: string;
   /** One or two sentences for the search result, up to about 155 letters. */
   description: string;
-  /** The day it first went online and the day of the last real change, as 2026-12-30. */
+  /** The day it goes online, which can lie ahead, and the day of the last real change, as 2026-12-30. */
   published: string;
   updated: string;
   topic: "Buying guides" | "Gifting" | "Storing and cooking" | "Festivals" | "Origins";
@@ -55,6 +55,6 @@ export interface BlogPost {
   sources: Source[];
   /** Slugs of one to three articles to read next. */
   related: string[];
-  /** "draft" keeps an article off the site until the owner has read it. */
+  /** "draft" keeps an article off the site until the owner has read it. "published": online from the day above. */
   status: "draft" | "published";
 }

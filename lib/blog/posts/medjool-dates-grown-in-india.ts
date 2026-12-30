@@ -5,8 +5,8 @@ export const post: BlogPost = {
   title: "Are Medjool dates grown in India?",
   description:
     "Yes, in the desert districts of Rajasthan. Where Medjool grows in India, since when and how much, and how to see on the pack if your dates are Indian.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+  published: "2027-01-08",
+  updated: "2027-01-08",
   topic: "Origins",
   picture: { src: "/products/dates-handful.jpg", alt: "Drawing of three large dark dates on a wooden table" },
   answer:
@@ -49,7 +49,7 @@ export const post: BlogPost = {
     },
     { type: "h2", text: "Does the Indian one taste different?" },
     { type: "p", text: "We looked for a tasting that compares Rajasthan with Israel, Jordan or California, and found none. How long a date hung on the palm and how it was stored change the taste more than the border does. Buy the small pack first." },
-    { type: "p", text: "If you want a cheaper date for every evening of Ramadan, Medjool is not it. [Which dates for Ramadan](/blog/which-dates-for-ramadan) compares it with Mazafati and Ajwa." },
+    { type: "p", text: "If you want a cheaper date for every evening of Ramadan, Medjool is not it. We compare four names in [which dates for Ramadan](/blog/which-dates-for-ramadan)." },
     { type: "products", slugs: ["medjool-dates", "kashmiri-walnuts", "kashmiri-mamra-almonds"] },
   ],
   questions: [
@@ -57,11 +57,11 @@ export const post: BlogPost = {
     { question: "Do Medjool dates need the fridge?", answer: "In an Indian summer, yes. They stay softer and do not turn sour. In winter a closed jar in a cool cupboard is enough for some weeks." },
   ],
   sources: [
-    { title: "Plantation of Date Palms Has Changed Fortune of Farmers in Barmer: varieties, numbers of plants, hectares, tonnes", publisher: "Indian Council of Agricultural Research", url: "https://icar.org.in/en/node/5899", read: "2026-12-30" },
-    { title: "Study of Medjool dates from the research block of the Central Institute for Arid Horticulture, Bikaner, and where dates grow in India, 2023", publisher: "Horticulturae (MDPI)", url: "https://www.mdpi.com/2311-7524/9/7/784", read: "2026-12-30" },
-    { title: "Date Palm Cultivation, chapter I: history of the Medjool variety", publisher: "FAO", url: "https://www.fao.org/4/y4360e/y4360e05.htm", read: "2026-12-30" },
-    { title: "Dates, medjool: one date without stone weighs 24 g", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/168191/nutrients", read: "2026-12-30" },
+    { title: "Plantation of Date Palms Has Changed Fortune of Farmers in Barmer: varieties, numbers of plants, hectares, tonnes", publisher: "Indian Council of Agricultural Research", url: "https://icar.org.in/en/node/5899", read: "2026-12-31" },
+    { title: "Study of Medjool dates from the research block of the Central Institute for Arid Horticulture, Bikaner, and where dates grow in India, 2023", publisher: "Horticulturae (MDPI)", url: "https://www.mdpi.com/2311-7524/9/7/784", read: "2026-12-31" },
+    { title: "Date Palm Cultivation, chapter I: history of the Medjool variety", publisher: "FAO", url: "https://www.fao.org/4/y4360e/y4360e05.htm", read: "2026-12-31" },
+    { title: "Dates, medjool: one date without stone weighs 24 g", publisher: "US Department of Agriculture, FoodData Central", url: "https://fdc.nal.usda.gov/food-details/168191/nutrients", read: "2026-12-31" },
   ],
-  related: ["which-dates-for-ramadan", "sheer-khurma-dry-fruits-for-eid", "why-ladakhi-apricots-are-brown"],
-  status: "draft",
+  related: ["which-dates-for-ramadan", "sheer-khurma-dry-fruits-for-eid", "kashmiri-vs-california-almonds"],
+  status: "published",
 };

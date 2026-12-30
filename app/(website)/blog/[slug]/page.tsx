@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findPost, headingId, longDate, posts, readingMinutes } from "@/lib/blog";
+import { findPost, getPosts, headingId, longDate, readingMinutes } from "@/lib/blog";
 import { convertDBProduct } from "@/lib/product-conversion";
 import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
 import { SHOP } from "@/lib/shop-facts";
@@ -17,7 +17,8 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-export const generateStaticParams = () => posts.map(({ slug }) => ({ slug }));
+/** What waits for its day is built when somebody asks for it. Before that day the answer is "not found", kept for an hour at most. */
+export const generateStaticParams = () => getPosts().map(({ slug }) => ({ slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = findPost((await params).slug);
@@ -77,7 +78,7 @@ export default async function BlogPostPage({ params }: Props) {
       <article className="pb-12 pt-5 sm:pb-16 sm:pt-8">
         <Container className="max-w-[48rem] lg:max-w-[48rem]">
           <Breadcrumbs titleFollows trail={[{ href: "/blog", label: "Blog" }, { href: `/blog#${headingId(post.topic)}`, label: post.topic }, { label: post.title }]} />
-          {post.status === "draft" && <DraftLabel className="mt-4 inline-block" />}
+          <DraftLabel post={post} className="mt-4 inline-block" />
           <h1 className="mt-4 font-heading text-[2.125rem] leading-[1.15] text-walnut sm:text-5xl">{post.title}</h1>
           <p className="mt-4 text-sm text-muted-foreground">
             By {SHOP.name} · <time dateTime={post.updated}>{post.updated === post.published ? longDate(post.published) : `Updated ${longDate(post.updated)}`}</time> · {readingMinutes(post)} min

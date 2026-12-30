@@ -1,3 +1,4 @@
+import { todayInIndia } from "../festivals";
 import type { Block, BlogPost } from "./types";
 import { posts as allPosts } from "./posts";
 
@@ -6,13 +7,20 @@ export type { Block, BlogPost, Recipe, Source } from "./types";
 /** The subjects of the blog, in the order of the page. */
 export const topics: BlogPost["topic"][] = ["Buying guides", "Storing and cooking", "Festivals", "Gifting", "Origins"];
 
-/** Drafts show while working on the site, never on the live one. */
-const visible = (post: BlogPost) => post.status === "published" || process.env.NODE_ENV === "development";
+/** Where an article stands. One that is ready goes online by itself on its day, in Indian time. */
+export function stageOfPost({ status, published }: Pick<BlogPost, "status" | "published">, today = todayInIndia()): "draft" | "waiting" | "online" {
+  if (status === "draft") return "draft";
+  return published > today ? "waiting" : "online";
+}
 
-/** Newest first. */
-export const posts = allPosts.filter(visible).sort((a, b) => b.published.localeCompare(a.published));
+/** What visitors see, newest first. While working on the site also the drafts and what waits for its day. Ask each time: the day changes. */
+export const getPosts = () =>
+  allPosts.filter((post) => process.env.NODE_ENV === "development" || stageOfPost(post) === "online").sort((a, b) => b.published.localeCompare(a.published));
 
-export const findPost = (slug: string) => posts.find((post) => post.slug === slug);
+export const findPost = (slug: string) => getPosts().find((post) => post.slug === slug);
+
+/** What goes online by itself in the next weeks, the next one first. For the owner. */
+export const waitingPosts = () => allPosts.filter((post) => stageOfPost(post) === "waiting").sort((a, b) => a.published.localeCompare(b.published));
 
 const plain = (text: string) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*/g, "");
 

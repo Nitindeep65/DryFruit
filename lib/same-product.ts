@@ -17,7 +17,8 @@ export function findSameProduct<T extends { slug: string }>(products: T[], slug:
 /** Every food the pictures and serving tips know, as it stands in a product's address and as people say it. */
 const KINDS: [part: string, name: string][] = [
   ["almond", "almonds"], ["walnut", "walnuts"], ["cashew", "cashews"], ["apricot", "apricots"],
-  ["date", "dates"], ["cherr", "cherries"], ["honey", "honey"], ["shilajit", "shilajit"],
+  ["date", "dates"], ["cherr", "cherries"], ["raisin", "raisins"], ["figs", "figs"], ["pistachio", "pistachios"],
+  ["makhana", "makhana"], ["pumpkin-seed", "pumpkin seeds"], ["honey", "honey"], ["shilajit", "shilajit"],
 ];
 const kindOf = (slug: string) => KINDS.find(([part]) => slug.includes(part));
 

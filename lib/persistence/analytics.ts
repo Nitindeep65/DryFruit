@@ -1,5 +1,5 @@
 import { and, gte, notInArray, sql } from "drizzle-orm";
-import { posts } from "@/lib/blog";
+import { getPosts } from "@/lib/blog";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { todayInIndia } from "@/lib/festivals";
 import { FEES } from "@/lib/order-stage";
@@ -53,7 +53,7 @@ export async function getAnalytics(days: number): Promise<AdminReport> {
   ]);
   const titles = Object.fromEntries([
     ...products.map(({ slug, name }) => [`/product/${slug}`, name]),
-    ...posts.map(({ slug, title }) => [`/blog/${slug}`, `Article: ${title}`]),
+    ...getPosts().map(({ slug, title }) => [`/blog/${slug}`, `Article: ${title}`]),
   ]);
   return {
     days,

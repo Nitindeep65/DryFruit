@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { connection } from "next/server";
 import { listProducts } from "@/lib/persistence/products";
-import { getRules } from "@/lib/persistence/settings";
+import { getGoogleCode, getRules } from "@/lib/persistence/settings";
 
 /**
  * Call after any change to products. These pages are built once and kept, so
@@ -42,6 +42,9 @@ export const productsForKeptPage = (options: Parameters<typeof listProducts>[0])
 
 /** The owner's fees, delivery and contact, for a page that is built once and kept. */
 export const rulesForKeptPage = () => forKeptPage("settings", getRules);
+
+/** The code that Google looks for on the front page. */
+export const googleCodeForKeptPage = () => forKeptPage("code for Google", getGoogleCode);
 
 async function forKeptPage<T>(what: string, read: () => Promise<T>): Promise<T> {
   try {

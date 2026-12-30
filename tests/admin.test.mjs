@@ -11,6 +11,8 @@ const { addDays, trafficReport } = await import("../lib/traffic-report.ts");
 const { WAYS, SOURCES } = await import("../lib/traffic.ts");
 const { salesReport, todoFrom } = await import("../lib/sales-report.ts");
 const { isCertain, paymentWords, stageOf } = await import("../lib/order-stage.ts");
+const { READY_TEXTS } = await import("../app/admin/products/ready-texts.ts");
+const { googleCodeFrom } = await import("../lib/search-code.ts");
 const { visitorAddress } = await import("../lib/visitor-address.ts");
 const { oddPacks, packProblem, priceDoubt } = await import("../lib/price-check.ts");
 const { unprovenWords } = await import("../lib/claim-check.ts");
@@ -146,4 +148,18 @@ test("words that need a paper are found, and true ones are left alone", () => {
   assert.deepEqual(unprovenWords("No Artificial Flavors or Preservatives"), ["No Artificial Flavors or Preservatives"]);
   assert.deepEqual(unprovenWords("Best before 6 months. Whole, plain and unsalted.", null), []);
   for (const { name, shortDescription, description } of products) assert.deepEqual(unprovenWords(shortDescription, description), [], name);
+});
+
+test("the ready texts for new products claim nothing, and leave the place to the owner", () => {
+  for (const { name, shortDescription, description } of READY_TEXTS) {
+    assert.deepEqual(unprovenWords(name, shortDescription, description), [], name);
+    assert.doesNotMatch(`${name} ${shortDescription} ${description}`, /kashmir|ladakh|\biran|afghan|california/i, `${name}: the place is for the owner to say`);
+    assert.ok(shortDescription.length <= 155 && description.length > 150, name);
+  }
+});
+
+test("the code for Google is found in what people paste", () => {
+  const code = "x9Yz_-".repeat(7);
+  for (const text of [code, ` ${code}\n`, `<meta name="google-site-verification" content="${code}" />`, `<meta name='google-site-verification' content='${code}'>`, `<meta name=“google-site-verification” content=“${code}” />`, `google-site-verification=${code}`]) assert.equal(googleCodeFrom(text), code, text);
+  for (const text of ["", "short", null, 5, "https://search.google.com/search-console", `${code}"><script>`, "a".repeat(600)]) assert.equal(googleCodeFrom(text), null);
 });

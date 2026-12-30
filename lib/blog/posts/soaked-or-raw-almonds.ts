@@ -4,9 +4,9 @@ export const post: BlogPost = {
   slug: "soaked-or-raw-almonds",
   title: "Soaked or raw almonds: what really changes?",
   description:
-    "Bhige badam are softer and peel easily. Three studies measured what else happens overnight. How to soak almonds, how long, and when raw is the better choice.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+    "Bhige badam are softer and peel easily. Three studies measured what else happens overnight. How to soak almonds, for how long, and when raw is better.",
+  published: "2027-01-22",
+  updated: "2027-01-22",
   topic: "Storing and cooking",
   picture: { src: "/products/almonds-handful.jpg", alt: "Drawing of a handful of brown almonds on a wooden table" },
   answer:
@@ -24,7 +24,7 @@ export const post: BlogPost = {
         ["Journal of the Science of Food and Agriculture, 2019", "Almonds soaked for up to 24 hours", "Phytate fell by 4.75%, and only after 24 hours"],
       ],
     },
-    { type: "p", text: "The authors of the second study say their work does not support the claim that soaking makes more nutrients available. Research on grains and pulses is different: there, soaking does lower phytate. That may be where the idea came from." },
+    { type: "p", text: "The authors of the second study say their work does not support the claim that soaking makes more nutrients available. Research on grains and pulses is different: there, soaking does lower phytate. That may be where the idea came from. And in the first study people noted a little more wind on the days with whole soaked almonds, not less." },
     { type: "h2", text: "What does change" },
     {
       type: "list",
@@ -62,12 +62,12 @@ export const post: BlogPost = {
     { question: "Do walnuts and cashews need soaking too?", answer: "Need, no. Cashews are soaked for half an hour to grind them into a smooth gravy. Walnuts lose some of the bitterness of their thin skin in water. Both are fine dry." },
   ],
   sources: [
-    { title: "The effects of 'activating' almonds on consumer acceptance and gastrointestinal tolerance, 2018 (summary)", publisher: "European Journal of Nutrition, via Europe PMC", url: "https://europepmc.org/article/MED/28956139", read: "2026-12-30" },
-    { title: "Does 'activating' nuts affect nutrient bioavailability? 2020 (summary)", publisher: "Food Chemistry", url: "https://doi.org/10.1016/j.foodchem.2020.126529", read: "2026-12-30" },
-    { title: "Determination of d-myo-inositol phosphates in 'activated' raw almonds, 2019 (summary)", publisher: "Journal of the Science of Food and Agriculture, via Europe PMC", url: "https://europepmc.org/article/MED/29808577", read: "2026-12-30" },
-    { title: "Sheer khurma recipe: nuts in hot water for 30 minutes to remove the skin", publisher: "Swasthi's Recipes", url: "https://www.indianhealthyrecipes.com/sheer-khurma-recipe-sheer-korma/", read: "2026-12-30" },
-    { title: "Foods to avoid giving babies and young children: whole nuts under 5 years", publisher: "NHS, United Kingdom", url: "https://www.nhs.uk/conditions/baby/weaning-and-feeding/foods-to-avoid-giving-babies-and-young-children/", read: "2026-12-30" },
+    { title: "The effects of 'activating' almonds on consumer acceptance and gastrointestinal tolerance, 2018 (summary)", publisher: "European Journal of Nutrition, via Europe PMC", url: "https://europepmc.org/article/MED/28956139", read: "2026-12-31" },
+    { title: "Does 'activating' nuts affect nutrient bioavailability? 2020 (summary)", publisher: "Food Chemistry", url: "https://doi.org/10.1016/j.foodchem.2020.126529", read: "2026-12-31" },
+    { title: "Determination of d-myo-inositol phosphates in 'activated' raw almonds, 2019 (summary)", publisher: "Journal of the Science of Food and Agriculture, via Europe PMC", url: "https://europepmc.org/article/MED/29808577", read: "2026-12-31" },
+    { title: "Sheer khurma recipe: nuts in hot water for 30 minutes to remove the skin", publisher: "Swasthi's Recipes", url: "https://www.indianhealthyrecipes.com/sheer-khurma-recipe-sheer-korma/", read: "2026-12-31" },
+    { title: "Foods to avoid giving babies and young children: whole nuts under 5 years", publisher: "NHS, United Kingdom", url: "https://www.nhs.uk/conditions/baby/weaning-and-feeding/foods-to-avoid-giving-babies-and-young-children/", read: "2026-12-31" },
   ],
-  related: ["kashmiri-vs-california-almonds", "how-to-make-kashmiri-kahwa", "nuts-for-exam-tiffin"],
-  status: "draft",
+  related: ["kashmiri-vs-california-almonds", "nuts-for-exam-tiffin", "pieces-in-100-g-of-dry-fruits"],
+  status: "published",
 };

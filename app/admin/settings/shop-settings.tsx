@@ -8,10 +8,11 @@ import { Problem } from "../parts";
 import { useFresh } from "../use-fresh";
 import { CouponList } from "./coupon-list";
 import { RulesForm } from "./rules-form";
+import { SearchPanel } from "./search-panel";
 
-type Saved = { rules: ShopRules; coupons: Coupon[]; used: Record<string, number> };
+type Saved = { rules: ShopRules; coupons: Coupon[]; used: Record<string, number>; googleCode: string | null };
 
-/** Everything the owner can change about how the shop sells. */
+/** Everything the owner can change about how the shop sells and is found. */
 export function ShopSettings() {
   const [saved, setSaved] = useState<Saved | null>(null);
   const [problem, setProblem] = useState("");
@@ -48,6 +49,7 @@ export function ShopSettings() {
     <>
       <RulesForm saved={saved.rules} onSaved={(rules) => take({ rules })} />
       <CouponList coupons={saved.coupons} used={saved.used} onSaved={(coupons) => take({ coupons })} />
+      <SearchPanel code={saved.googleCode} onSaved={(googleCode) => take({ googleCode })} />
     </>
   );
 }

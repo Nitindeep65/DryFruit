@@ -2,17 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { findCouponErrors, MOST_COUPONS, type Coupon } from "@/lib/coupons";
 import { totalsOf } from "@/lib/persistence/counters";
-import { confirmPrices, getCoupons, getMeantPrices, getRules, saveCoupons, saveRules } from "@/lib/persistence/settings";
+import { confirmPrices, getCoupons, getGoogleCode, getMeantPrices, getRules, saveCoupons, saveGoogleCode, saveRules } from "@/lib/persistence/settings";
 import { refreshAllPages } from "@/lib/refresh-pages";
 import { safeError } from "@/lib/safe-error";
+import { googleCodeFrom } from "@/lib/search-code";
 import { findRuleErrors, rulesFrom } from "@/lib/shop-rules";
 
 export async function GET() {
   const denied = await requireAdmin();
   if (denied) return denied;
   try {
-    const [rules, coupons, used, meantPrices] = await Promise.all([getRules(), getCoupons(), totalsOf("coupon"), getMeantPrices()]);
-    return NextResponse.json({ success: true, rules, coupons, used, meantPrices });
+    const [rules, coupons, used, meantPrices, googleCode] = await Promise.all([getRules(), getCoupons(), totalsOf("coupon"), getMeantPrices(), getGoogleCode()]);
+    return NextResponse.json({ success: true, rules, coupons, used, meantPrices, googleCode });
   } catch (error) {
     console.error("Error reading the settings:", safeError(error));
     return NextResponse.json({ success: false, error: "The settings could not be read. Please try again." }, { status: 500 });
@@ -26,6 +27,7 @@ const refused = (error: string) => NextResponse.json({ success: false, error }, 
  *   `{ rules }`: only the rules that change
  *   `{ coupon: { code, change } }`: code null makes a new one, change null deletes it, otherwise only the parts that change
  *   `{ meantPrices: { [stock code]: rupees } }`
+ *   `{ googleCode }`: the code or the whole line from Google Search Console
  * and puts it together with what is saved now, so that a page that was opened long ago cannot bring old values back.
  * Refuses what is wrong instead of putting it right silently.
  */
@@ -33,7 +35,7 @@ export async function PUT(request: NextRequest) {
   const denied = await requireAdmin();
   if (denied) return denied;
 
-  const { rules: changedRules, coupon, meantPrices } = Object(await request.json().catch(() => null));
+  const { rules: changedRules, coupon, meantPrices, googleCode } = Object(await request.json().catch(() => null));
   try {
     if (changedRules) {
       const rules = { ...(await getRules()), ...Object(changedRules) };
@@ -59,6 +61,13 @@ export async function PUT(request: NextRequest) {
         await saveCoupons(old ? coupons.map((each) => (each === old ? next : each)) : [next, ...coupons]);
       }
       return NextResponse.json({ success: true, coupons: await getCoupons() });
+    }
+    if (googleCode !== undefined) {
+      const code = googleCodeFrom(googleCode);
+      if (!code) return refused("This is not the line from Google.");
+      await saveGoogleCode(code);
+      refreshAllPages();
+      return NextResponse.json({ success: true, googleCode: code });
     }
     const prices = Object.entries(Object(meantPrices));
     if (prices.length > 0 && prices.length <= 50 && prices.every(([sku, price]) => sku.length <= 100 && typeof price === "number" && price > 0)) {

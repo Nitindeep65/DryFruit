@@ -5,8 +5,8 @@ export const post: BlogPost = {
   title: "How to store dry fruits in the Indian summer and monsoon",
   description:
     "Fridge, freezer or cupboard? How long almonds, walnuts, cashews and dried fruit keep at each temperature, and how to stop them going soft or stale.",
-  published: "2026-12-30",
-  updated: "2026-12-30",
+  published: "2027-02-26",
+  updated: "2027-02-26",
   topic: "Storing and cooking",
   picture: { src: "/products/group-nuts.jpg", alt: "Drawing of three bowls with almonds, walnuts and cashews" },
   answer:
@@ -64,9 +64,9 @@ export const post: BlogPost = {
     { question: "Do walnuts keep longer in the shell?", answer: "In the fridge the table gives the same time for both, about a year. The shell does protect against smells and knocks, so in a cupboard it helps." },
   ],
   sources: [
-    { title: "Nuts: Safe Methods for Home Gardeners to Harvest, Store, and Enjoy (publication 8407), table 1 and pages 11 to 13", publisher: "University of California", url: "https://ucfoodsafety.ucdavis.edu/files/48870.pdf", read: "2026-12-30" },
-    { title: "Packaging and Storing Dried Foods: 1 year at 60 °F, 6 months at 80 °F, damp and mould", publisher: "National Center for Home Food Preservation, USA", url: "https://nchfp.uga.edu/how/dry/drying-general/packaging-and-storing-dried-foods/", read: "2026-12-30" },
+    { title: "Nuts: Safe Methods for Home Gardeners to Harvest, Store, and Enjoy (publication 8407), table 1 and pages 11 to 13", publisher: "University of California", url: "https://ucfoodsafety.ucdavis.edu/files/48870.pdf", read: "2026-12-31" },
+    { title: "Packaging and Storing Dried Foods: 1 year at 60 °F, 6 months at 80 °F, damp and mould", publisher: "National Center for Home Food Preservation, USA", url: "https://nchfp.uga.edu/how/dry/drying-general/packaging-and-storing-dried-foods/", read: "2026-12-31" },
   ],
   related: ["how-to-detect-adulterated-dry-fruits", "pieces-in-100-g-of-dry-fruits", "walnuts-in-shell-or-kernels"],
-  status: "draft",
+  status: "published",
 };

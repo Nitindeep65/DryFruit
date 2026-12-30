@@ -5,7 +5,7 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 
 registerHooks({
-  resolve: (name, context, next) => next(/^\.\.?\/[^.]+$/.test(name) ? `${name}.ts` : name, context),
+  resolve: (name, context, next) => next(/^\.\.?\/(festivals|posts)$/.test(name) ? `${name}/index.ts` : /^\.\.?\/[^.]+$/.test(name) ? `${name}.ts` : name, context),
 });
 const { festivals, festivalDay, festivalsWith, findChangeErrors, nextDates, pickFestival, todayInIndia, NO_SWITCHES } = await import("../lib/festivals/index.ts");
 const { SCENES } = await import("../lib/scenes.ts");
@@ -96,3 +96,11 @@ for (const festival of festivals) {
     for (const size of ["1600", "2400", "phone-800", "phone-1200"]) readFileSync(new URL(`../public${SCENES[scene.name].files}-${size}.webp`, import.meta.url));
   });
 }
+
+test("an article that is ready goes online on its day, in Indian time", async () => {
+  const { stageOfPost } = await import("../lib/blog/index.ts");
+  const post = { status: "published", published: "2027-01-15" };
+  assert.equal(stageOfPost(post, "2027-01-14"), "waiting");
+  assert.equal(stageOfPost(post, "2027-01-15"), "online");
+  assert.equal(stageOfPost({ ...post, status: "draft" }, "2027-02-01"), "draft", "a draft never goes online by itself");
+});

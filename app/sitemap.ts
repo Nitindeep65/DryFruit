@@ -1,13 +1,17 @@
 import type { MetadataRoute } from "next";
-import { posts } from "@/lib/blog";
+import { getPosts } from "@/lib/blog";
 import { productPictures } from "@/lib/product-pictures";
 import { productsForKeptPage } from "@/lib/refresh-pages";
 import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
 import { absolute } from "@/lib/structured-data";
 
+/** Once an hour it looks for an article whose day has come. */
+export const revalidate = 3600;
+
 /** Dates are only given where they are real. Search engines ignore a sitemap that says "changed today" every day. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = await productsForKeptPage({ limit: 200 });
+  const posts = getPosts();
   const newest = posts.map(({ updated }) => updated).sort().at(-1);
   // Next.js writes picture addresses as they are, and "&" would break the file.
   const pictures = (addresses: string[]) => addresses.map((address) => absolute(address).replace(/&/g, "&amp;"));

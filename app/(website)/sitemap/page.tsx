@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container, PageHeader } from "@/components/site/section";
-import { posts, topics } from "@/lib/blog";
+import { getPosts, topics } from "@/lib/blog";
 import { productsForKeptPage } from "@/lib/refresh-pages";
 import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
 
@@ -31,7 +31,7 @@ export default async function SitemapPage() {
     {
       title: "Articles",
       groups: topics.flatMap((topic) => {
-        const links = posts.filter((post) => post.topic === topic).map(({ slug, title }) => ({ href: `/blog/${slug}`, label: title }));
+        const links = getPosts().filter((post) => post.topic === topic).map(({ slug, title }) => ({ href: `/blog/${slug}`, label: title }));
         return links.length > 0 ? [{ title: topic, links }] : [];
       }),
     },

@@ -838,6 +838,21 @@ export async function runBrowserChecks({ base, services }) {
     await leave.getByRole("button", { name: "Leave" }).click();
     await form.waitFor({ state: "detached" });
 
+    await page.getByRole("button", { name: "Add a product" }).click();
+    await form.getByRole("combobox", { name: "Begin with a ready text" }).click();
+    await page.getByRole("option", { name: "Raisins (Kishmish)" }).click();
+    const begun = [await form.getByLabel("Name", { exact: true }).inputValue(), await form.getByRole("combobox", { name: "Group" }).innerText(), await price.count(), await form.getByLabel("On the product's page").inputValue()];
+    check("a new product can begin with a ready text", begun[0] === "Raisins (Kishmish)" && /Dried fruits/.test(begun[1]) && begun[2] === 2 && /dried grapes/.test(begun[3]), begun);
+    await add.click();
+    check("but not without a price from the owner", await form.getByText("Write the price in rupees.").first().isVisible());
+    await price.first().fill("249");
+    await form.getByRole("combobox", { name: "Begin with a ready text" }).click();
+    await page.getByRole("option", { name: "Dried Figs (Anjeer)" }).click();
+    check("another ready text keeps the price that is written", (await price.first().inputValue()) === "249" && (await form.getByLabel("Name", { exact: true }).inputValue()) === "Dried Figs (Anjeer)");
+    await page.keyboard.press("Escape");
+    await leave.getByRole("button", { name: "Leave" }).click();
+    await form.waitFor({ state: "detached" });
+
     const askToDelete = async () => {
       if (!(await form.count())) await openRow.click();
       await form.getByRole("button", { name: "Delete this product" }).click();
@@ -1098,7 +1113,8 @@ export async function runBrowserChecks({ base, services }) {
   }, { reducedMotion: "reduce" });
 
   // A headless Chrome gets no real messages, so this one gives the answers that a browser gives.
-  const getsAlerts = visitor("messages about orders", PHONE, async (page, context) => {
+  // Every order of another shopper would ring this phone too, so it waits for them to finish.
+  const getsAlerts = () => visitor("messages about orders", PHONE, async (page, context) => {
     await context.request.post(`${base}/api/admin/login`, { data: ADMIN });
     const device = "https://fcm.googleapis.com/fcm/send/browser";
     await page.addInitScript((endpoint) => {
@@ -1153,7 +1169,8 @@ export async function runBrowserChecks({ base, services }) {
     check("two things put into the cart cannot be connected", sent.length === 2 && sent[0].sessionId !== sent[1].sessionId && (await page.evaluate(() => sessionStorage.length)) === 0, sent);
   });
 
-  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin, isCounted, getsAlerts, staysPrivate]);
+  await Promise.all([buys, losesConnection, closesWindow, twoTabs, changesMind, quick, soldOut, browses, usesControls, landing, wideLanding, nextPerson, calmLanding, admin, isCounted, staysPrivate]);
+  await getsAlerts();
 
   // After the others, because it changes the home page for everybody.
   await visitor("festivals", PHONE, async (page, context) => {
