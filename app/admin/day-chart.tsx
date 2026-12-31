@@ -43,7 +43,7 @@ export function DayChart({ rows, lines, title, className }: { rows: Row[]; lines
       ) : (
         <div role="img" aria-label={`${title}. The table below has every number.`} className={cn("h-60", className)}>
           {mounted && (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 320, height: 192 }}>
               <BarChart data={rows} margin={{ top: 8, right: 0, left: 0, bottom: 0 }} accessibilityLayer={false}>
                 <CartesianGrid stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="day" tickFormatter={shortDay} tick={{ fill: "var(--muted-foreground)", fontSize: 13 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={24} />

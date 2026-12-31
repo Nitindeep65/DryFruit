@@ -16,8 +16,9 @@ import { productPictures } from "@/lib/product-pictures";
 import { cn } from "@/lib/utils";
 import { askAdmin } from "../admin-fetch";
 import { send } from "../orders/use-orders";
-import { Choice, number, PageTitle, Problem } from "../parts";
+import { Choice, Loading, number, PageTitle, Problem } from "../parts";
 import { useFresh } from "../use-fresh";
+import { useKept } from "../use-kept";
 import { bySize, categoryName } from "./product";
 import { ProductForm } from "./product-form";
 
@@ -38,8 +39,9 @@ function toCheck({ name, shortDescription, description, certifications, variants
 }
 
 export function Products({ start }: { start: Show }) {
-  const [products, setProducts] = useState<DBProduct[] | null>(null);
-  const [meant, setMeant] = useState<Record<string, number>>({});
+  const [products, setProducts] = useKept<DBProduct[]>("products");
+  const [confirmed, setMeant] = useKept<Record<string, number>>("meant prices");
+  const meant = confirmed ?? {};
   const [problem, setProblem] = useState("");
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>(start);
@@ -59,7 +61,7 @@ export function Products({ start }: { start: Show }) {
     } catch (error) {
       setProblem((error as Error).message);
     }
-  }, []);
+  }, [setMeant, setProducts]);
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
@@ -114,7 +116,7 @@ export function Products({ start }: { start: Show }) {
       </div>
 
       {problem && !products ? <Problem text={problem} onRetry={load} /> : !shown ? (
-        <p role="status" className="py-12 text-center text-base text-muted-foreground">Loading the products…</p>
+        <Loading what="the products" />
       ) : shown.length === 0 ? (
         <p className="rounded-xl border border-border bg-card px-5 py-12 text-center text-base text-muted-foreground">
           {counts.all === 0 ? "There is no product yet. Add the first one." : words ? "No product has this name or origin." : show === "out" ? "Nothing is sold out." : "Nothing to check. The prices and texts look fine."}

@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error fetching products:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to fetch products' },
+      { success: false, error: 'The products could not be read. Please try again.' },
       { status: 500 }
     );
   }
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     if (problem) return NextResponse.json({ success: false, error: problem }, { status: 400 });
     if (!body.name || !body.category) {
       return NextResponse.json(
-        { success: false, error: 'Missing required fields: name, category' },
+        { success: false, error: 'Write a name and choose a group.' },
         { status: 400 }
       );
     }

@@ -12,6 +12,6 @@ export async function GET() {
     return NextResponse.json({ success: true, counts: await countOrders() });
   } catch (error) {
     console.error("Error counting orders:", safeError(error));
-    return NextResponse.json({ success: false, error: "Failed to count the orders" }, { status: 500 });
+    return NextResponse.json({ success: false, error: "The orders could not be counted." }, { status: 500 });
   }
 }

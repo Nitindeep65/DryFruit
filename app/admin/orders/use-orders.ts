@@ -10,6 +10,8 @@ export const send = (method: string, body?: object): RequestInit => ({ method, h
 
 /** The server gives 50 orders at a time, or up to 500 when asked. */
 const MOST = 500;
+/** The list of all orders as it was last seen, so that it shows at once when the page is opened again. */
+let kept: OrderList | null = null;
 type Wanted = { stage: Stage | null; search: string };
 const ask = (wanted: Wanted, page: { offset?: number; limit?: number }) => askAdmin<OrderList>("/api/admin/orders", send("POST", { ...wanted, ...page }));
 
@@ -31,7 +33,7 @@ export async function allOrders(wanted: Wanted) {
 
 /** The list for one stage and search, kept up to date. */
 export function useOrders({ stage, search }: Wanted) {
-  const [list, setList] = useState<OrderList | null>(null);
+  const [list, setList] = useState<OrderList | null>(() => (!stage && !search ? kept : null));
   const [problem, setProblem] = useState("");
   const [loading, setLoading] = useState(true);
   const turn = useRef(0);
@@ -47,6 +49,7 @@ export function useOrders({ stage, search }: Wanted) {
     try {
       const answer = await ask({ stage, search }, page);
       if (mine !== turn.current) return; // something else was asked meanwhile
+      if (!stage && !search && !page.offset) kept = answer;
       useToPack.getState().take(answer.counts);
       setList((now) => (page.offset && now ? { ...answer, orders: together(now.orders, answer.orders) } : answer));
       setProblem("");

@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { findCouponErrors, MOST_COUPONS, type Coupon } from "@/lib/coupons";
+import { findFrontErrors } from "@/lib/front-words";
 import { totalsOf } from "@/lib/persistence/counters";
-import { confirmPrices, getCoupons, getGoogleCode, getMeantPrices, getRules, saveCoupons, saveGoogleCode, saveRules } from "@/lib/persistence/settings";
+import { currentFestival } from "@/lib/persistence/festivals";
+import { confirmPrices, getCoupons, getFront, getGoogleCode, getMeantPrices, getRules, saveCoupons, saveFront, saveGoogleCode, saveRules } from "@/lib/persistence/settings";
 import { refreshAllPages } from "@/lib/refresh-pages";
 import { safeError } from "@/lib/safe-error";
 import { googleCodeFrom } from "@/lib/search-code";
@@ -12,8 +14,8 @@ export async function GET() {
   const denied = await requireAdmin();
   if (denied) return denied;
   try {
-    const [rules, coupons, used, meantPrices, googleCode] = await Promise.all([getRules(), getCoupons(), totalsOf("coupon"), getMeantPrices(), getGoogleCode()]);
-    return NextResponse.json({ success: true, rules, coupons, used, meantPrices, googleCode });
+    const [rules, coupons, used, meantPrices, googleCode, front, festival] = await Promise.all([getRules(), getCoupons(), totalsOf("coupon"), getMeantPrices(), getGoogleCode(), getFront(), currentFestival()]);
+    return NextResponse.json({ success: true, rules, coupons, used, meantPrices, googleCode, front, festivalNow: festival?.name ?? null });
   } catch (error) {
     console.error("Error reading the settings:", safeError(error));
     return NextResponse.json({ success: false, error: "The settings could not be read. Please try again." }, { status: 500 });
@@ -27,6 +29,7 @@ const refused = (error: string) => NextResponse.json({ success: false, error }, 
  *   `{ rules }`: only the rules that change
  *   `{ coupon: { code, change } }`: code null makes a new one, change null deletes it, otherwise only the parts that change
  *   `{ meantPrices: { [stock code]: rupees } }`
+ *   `{ front }`: only the words of the front page that change, or null for the first ones
  *   `{ googleCode }`: the code or the whole line from Google Search Console
  * and puts it together with what is saved now, so that a page that was opened long ago cannot bring old values back.
  * Refuses what is wrong instead of putting it right silently.
@@ -35,7 +38,7 @@ export async function PUT(request: NextRequest) {
   const denied = await requireAdmin();
   if (denied) return denied;
 
-  const { rules: changedRules, coupon, meantPrices, googleCode } = Object(await request.json().catch(() => null));
+  const { rules: changedRules, coupon, meantPrices, googleCode, front: changedFront } = Object(await request.json().catch(() => null));
   try {
     if (changedRules) {
       const rules = { ...(await getRules()), ...Object(changedRules) };
@@ -61,6 +64,14 @@ export async function PUT(request: NextRequest) {
         await saveCoupons(old ? coupons.map((each) => (each === old ? next : each)) : [next, ...coupons]);
       }
       return NextResponse.json({ success: true, coupons: await getCoupons() });
+    }
+    if (changedFront !== undefined) {
+      const front = changedFront === null ? null : { ...(await getFront()), ...Object(changedFront) };
+      const [error] = Object.values(front ? findFrontErrors(front) : {});
+      if (error) return refused(error);
+      await saveFront(front);
+      refreshAllPages();
+      return NextResponse.json({ success: true, front: await getFront() });
     }
     if (googleCode !== undefined) {
       const code = googleCodeFrom(googleCode);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { ExternalLink, Pencil } from "lucide-react";
@@ -13,7 +13,9 @@ import { festivals, festivalsWith, nextDates, pickFestival, todayInIndia, type F
 import { cn } from "@/lib/utils";
 import { askAdmin } from "../admin-fetch";
 import { send } from "../orders/use-orders";
-import { PageTitle, Problem } from "../parts";
+import { Loading, PageTitle, Problem } from "../parts";
+import { useFresh } from "../use-fresh";
+import { useKept } from "../use-kept";
 import { FestivalWindow } from "./festival-window";
 
 type Choice = "date" | "on" | "off";
@@ -28,24 +30,33 @@ const shortDate = (day: string) =>
 
 /** Turns festival banners on and off, and changes their dates and words. The drawings are in components/festival. */
 export default function FestivalsPage() {
-  const [switches, setSwitches] = useState<FestivalSwitches | null>(null);
+  const [switches, setSwitches] = useKept<FestivalSwitches>("festivals");
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const today = todayInIndia();
 
   const [open, setOpen] = useState<string | null>(null);
 
-  const load = useCallback(() => {
-    setProblem(null);
-    askAdmin<{ switches: FestivalSwitches }>("/api/admin/festivals").then(({ switches }) => setSwitches(switches), (error: Error) => setProblem(error.message));
-  }, []);
+  /** Goes up with each save, so that an answer from before it is not shown as the newest. */
+  const saves = useRef(0);
+  const load = useCallback((quiet = false) => {
+    const before = saves.current;
+    if (!quiet) setProblem(null);
+    askAdmin<{ switches: FestivalSwitches }>("/api/admin/festivals").then(
+      ({ switches }) => { if (before === saves.current) setSwitches(switches); },
+      (error: Error) => { if (!quiet) setProblem(error.message); }
+    );
+  }, [setSwitches]);
+  // Another device may have changed something.
+  useFresh(useCallback(() => load(true), [load]));
   useEffect(() => {
-    const timer = setTimeout(load, 0);
+    const timer = setTimeout(() => load(), 0);
     return () => clearTimeout(timer);
   }, [load]);
 
   const save = async (change: { allOff: boolean } | { id: string; choice: Choice } | { id: string; change: FestivalChange | null }, done: string) => {
     setSaving(true);
+    saves.current += 1;
     try {
       setSwitches((await askAdmin<{ switches: FestivalSwitches }>("/api/admin/festivals", send("PUT", change))).switches);
       toast.success(done);
@@ -54,12 +65,13 @@ export default function FestivalsPage() {
       toast.error((error as Error).message);
       return false;
     } finally {
+      saves.current += 1; // a look that began while this was saved is old too
       setSaving(false);
     }
   };
 
   if (!switches) {
-    return problem ? <Problem text={problem} onRetry={load} /> : <p role="status" className="py-10 text-center text-base text-muted-foreground">Loading the festivals…</p>;
+    return problem ? <Problem text={problem} onRetry={() => load()} /> : <Loading what="the festivals" />;
   }
 
   const showing = pickFestival(today, switches);

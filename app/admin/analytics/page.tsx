@@ -9,7 +9,7 @@ import { rupees } from "@/lib/format";
 import type { AdminReport } from "@/lib/sales-report";
 import { isFromSearch } from "@/lib/traffic";
 import { cn } from "@/lib/utils";
-import { Choice, number, PageTitle, Problem, Updated } from "../parts";
+import { Choice, Loading, number, PageTitle, Problem, Updated } from "../parts";
 import { useReport, type Days } from "../use-report";
 import { Sales } from "./sales";
 import { Visitors } from "./visitors";
@@ -45,7 +45,7 @@ export default function AnalyticsPage() {
         <Button variant="quiet" size="touch" className="bg-card" disabled={!report} onClick={() => report && save(report)}><Download /> Export</Button>
       </PageTitle>
       {problem ? <Problem text={problem} onRetry={reload} /> : !report ? (
-        <p role="status" className="py-10 text-center text-base text-muted-foreground">Loading the figures…</p>
+        <Loading what="the figures" />
       ) : (
         <div aria-busy={loading} className={cn("space-y-10 transition-opacity", loading && "opacity-50")}>
           <Visitors report={report} />

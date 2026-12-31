@@ -111,6 +111,16 @@ export function Choice<T extends string | number>({ label, value, options, onCha
   );
 }
 
+/** While the first answer is on its way: the shape of what comes. */
+export function Loading({ what }: { what: string }) {
+  return (
+    <div role="status" className="space-y-3">
+      <span className="sr-only">Loading {what}…</span>
+      {["h-24", "h-40", "h-40"].map((height, index) => <div key={index} aria-hidden="true" className={cn("rounded-xl border border-border bg-muted motion-safe:animate-pulse", height)} />)}
+    </div>
+  );
+}
+
 /** Instead of a page that could not be loaded. No invented numbers. */
 export function Problem({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (

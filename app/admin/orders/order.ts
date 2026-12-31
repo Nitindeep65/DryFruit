@@ -42,7 +42,8 @@ export const addressLines = ({ shippingAddress: address }: Order) =>
   address ? [address.line1, address.line2, [address.city, address.state].filter(Boolean).join(", "), address.pincode].filter((line): line is string => Boolean(line)) : [];
 
 export const placedOn = ({ createdAt }: Order, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) =>
-  createdAt ? new Date(createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...options }) : "";
+  createdAt ? new Date(createdAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", ...options, ...(options.month && !isThisYear(createdAt) && { year: "numeric" }) }) : "";
+const isThisYear = (day: string) => new Date(day).getFullYear() === new Date().getFullYear();
 
 /** What the owner changes on an order. */
 export type OrderChange = { status?: string; parcel?: Parcel };

@@ -47,8 +47,8 @@ export function customersFrom(accounts: Account[], placed: Order[]): Customer[] 
       // What they wrote with the latest order is the newest we know.
       name: latest?.guestName || account?.name || id.split("@")[0],
       phone: latest?.guestPhone ?? account?.phone ?? null,
-      city: latest?.shippingAddress?.city ?? account?.city ?? null,
-      state: latest?.shippingAddress?.state ?? account?.state ?? null,
+      city: latest?.shippingAddress?.city || account?.city || null,
+      state: latest?.shippingAddress?.state || account?.state || null,
       totalOrders: sales.length,
       totalSpent: sales.reduce((sum, { total }) => sum + total, 0) / 100,
       joinedDate: joined,

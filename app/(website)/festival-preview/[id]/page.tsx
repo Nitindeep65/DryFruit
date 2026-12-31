@@ -5,7 +5,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { festivalsWith, NO_SWITCHES } from "@/lib/festivals";
 import { getFestivalSwitches } from "@/lib/persistence/festivals";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
+import { productsForKeptPage, frontForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
 
 export const metadata: Metadata = { title: "Festival preview", robots: { index: false, follow: false } };
 
@@ -23,5 +23,5 @@ export default async function FestivalPreview({ params }: { params: Promise<{ id
   const festival = festivalsWith(switches).find((each) => each.id === id);
   if (!festival) notFound();
   const products = await productsForKeptPage({ limit: 100 });
-  return <HomePage products={products.map(convertDBProduct)} festival={festival} rules={await rulesForKeptPage()} />;
+  return <HomePage products={products.map(convertDBProduct)} festival={festival} rules={await rulesForKeptPage()} front={await frontForKeptPage()} />;
 }

@@ -10,8 +10,9 @@ import { todayInIndia } from "@/lib/festivals";
 import { rupees } from "@/lib/format";
 import type { Customer } from "@/lib/persistence/customers";
 import { askAdmin } from "../admin-fetch";
-import { number, PageTitle, Problem } from "../parts";
+import { Loading, number, PageTitle, Problem } from "../parts";
 import { useFresh } from "../use-fresh";
+import { useKept } from "../use-kept";
 
 const ORDERS = {
   recent: { label: "Newest order first", sort: (a: Customer, b: Customer) => b.lastOrder.localeCompare(a.lastOrder) },
@@ -25,7 +26,7 @@ const shortDate = (day: string) => new Date(`${day}T00:00Z`).toLocaleDateString(
 const link = "inline-flex min-h-11 min-w-0 items-center gap-2 text-base font-medium text-terracotta underline-offset-4 hover:underline";
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[] | null>(null);
+  const [customers, setCustomers] = useKept<Customer[]>("customers");
   const [problem, setProblem] = useState("");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("recent");
@@ -37,7 +38,7 @@ export default function CustomersPage() {
     } catch (error) {
       setProblem((error as Error).message);
     }
-  }, []);
+  }, [setCustomers]);
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
@@ -77,7 +78,7 @@ export default function CustomersPage() {
       </div>
 
       {problem && !customers ? <Problem text={problem} onRetry={load} /> : !shown ? (
-        <p role="status" className="py-12 text-center text-base text-muted-foreground">Loading the customers…</p>
+        <Loading what="the customers" />
       ) : shown.length === 0 ? (
         <p className="rounded-xl border border-border bg-card px-5 py-12 text-center text-base text-muted-foreground">{words ? "Nobody fits this search." : "Nobody has ordered yet."}</p>
       ) : (

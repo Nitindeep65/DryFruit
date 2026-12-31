@@ -8,7 +8,7 @@ import { paymentWords, stageOf } from "@/lib/order-stage";
 import type { AdminReport } from "@/lib/sales-report";
 import { cn } from "@/lib/utils";
 import { DayChart } from "./day-chart";
-import { number, PageTitle, Panel, Problem, Tile, Updated } from "./parts";
+import { Loading, number, PageTitle, Panel, Problem, Tile, Updated } from "./parts";
 import { StageTag } from "./stage-tag";
 import { useReport } from "./use-report";
 
@@ -21,7 +21,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <PageTitle title="Dashboard" text={new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })} />
       {problem ? <Problem text={problem} onRetry={reload} /> : !report ? (
-        <p role="status" className="py-10 text-center text-base text-muted-foreground">Loading…</p>
+        <Loading what="the figures" />
       ) : (
         <div aria-busy={loading} className="space-y-4">
           <ToDo {...report.todo} />

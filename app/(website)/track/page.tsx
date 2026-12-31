@@ -239,7 +239,7 @@ function OrderStatus({ order }: { order: TrackedOrder }) {
         <p className="text-sm text-muted-foreground">With delivery and any discount</p>
 
         <h2 className="mt-5 font-heading text-xl text-walnut">Going to</h2>
-        <p className="mt-1 text-base text-walnut">{order.shippingAddress.city}, {order.shippingAddress.state}</p>
+        <p className="mt-1 text-base text-walnut">{[order.shippingAddress.city, order.shippingAddress.state].filter(Boolean).join(", ") || "Not known yet"}</p>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">The full address is hidden here. Sign in to see it under your orders.</p>
       </section>
     </div>
