@@ -82,6 +82,7 @@ function Details({ order, usualCourier, onChange, onPrint, onDelete }: Omit<Prop
           {customerOf(order)}
           {addressLines(order).map((line, index) => <span key={index} className="block">{line}</span>)}
         </address>
+        {addressLines(order).length === 0 && <p className="mt-2 rounded-lg bg-muted px-3.5 py-3 text-walnut">The shop does not know the address. Ask the buyer before you send anything{order.razorpayPaymentId ? `, or look at Razorpay for payment ${order.razorpayPaymentId}` : ""}.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {phone && <a href={`tel:${phone}`} className={buttonVariants({ variant: "quiet", size: "touch" })}><Phone /> {order.guestPhone}</a>}
           {order.guestEmail && <a href={mailLink(order)} className={cn(buttonVariants({ variant: "quiet", size: "touch" }), "max-w-full")}><Mail /> <span className="truncate">{order.guestEmail}</span></a>}

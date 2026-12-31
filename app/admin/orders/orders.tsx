@@ -12,7 +12,7 @@ import { rupees } from "@/lib/format";
 import { isToPack, paymentWords, stageOf, STAGES, type Stage } from "@/lib/order-stage";
 import { cn } from "@/lib/utils";
 import { askAdmin } from "../admin-fetch";
-import { number, PageTitle, Problem } from "../parts";
+import { Loading, number, PageTitle, Problem } from "../parts";
 import { StageTag } from "../stage-tag";
 import { useToPack } from "../to-pack";
 import { addressLines, customerOf, fees, nextStep, placedOn, products, sizeOf, type Order, type OrderChange } from "./order";
@@ -140,7 +140,7 @@ export function Orders({ start }: { start: { stage: Stage | null; search: string
         </div>
 
         {problem ? <Problem text={problem} onRetry={again} /> : !list ? (
-          <p role="status" className="py-10 text-center text-base text-muted-foreground">Loading the orders…</p>
+          <Loading what="the orders" />
         ) : orders.length === 0 ? (
           <p className="rounded-xl border border-border bg-card p-6 text-base text-muted-foreground">
             {search.trim() || stage ? "No orders like this. Press “All” or empty the search field to see the rest." : "No orders yet. They appear here as soon as someone buys."}

@@ -45,7 +45,7 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-/** `greeting` is the line of a running festival, and its own dark colour if it has one. `groups` are those with something to buy. */
+/** `greeting` is the line of a running festival, with its own dark colour if it has one, or the line of the owner. `groups` are those with something to buy. */
 export function Header({ greeting, groups }: { greeting: { text: string; ground: string | null } | null; groups: ShopGroup[] }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);

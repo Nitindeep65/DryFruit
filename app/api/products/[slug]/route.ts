@@ -17,7 +17,7 @@ export async function GET(
     return NextResponse.json({ success: true, product: result.product, source: result.source });
   } catch (error) {
     console.error('Error fetching product:', error);
-    return NextResponse.json({ success: false, error: 'Failed to fetch product' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'The product could not be read. Please try again.' }, { status: 500 });
   }
 }
 
@@ -41,7 +41,7 @@ export async function PUT(
     return NextResponse.json({ success: true, product: result.product, source: result.source });
   } catch (error) {
     console.error('Error updating product:', error);
-    return NextResponse.json({ success: false, error: 'Failed to update product' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'The product could not be saved. It is as before.' }, { status: 500 });
   }
 }
 
@@ -62,6 +62,6 @@ export async function DELETE(
     return NextResponse.json({ success: true, message: 'Product deleted successfully' });
   } catch (error) {
     console.error('Error deleting product:', error);
-    return NextResponse.json({ success: false, error: 'Failed to delete product' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'The product could not be deleted. It is still there.' }, { status: 500 });
   }
 }

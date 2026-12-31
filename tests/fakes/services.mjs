@@ -145,6 +145,12 @@ export async function startServices(port, pool) {
     settle,
 
     /** As after a change from test to live keys. */
+    /** Somebody paid the shop by a link, so only Razorpay knows this order. `sameShop` is an order of the shop. */
+    paidByLink(sameShop, amount, notes, buyer) {
+      const id = `order_link${Object.keys(razorpayOrders).length}`;
+      razorpayOrders[id] = { key: razorpayOrders[sameShop].key, order: { id, amount, currency: "INR", status: "paid", notes } };
+      return Object.assign(this.pay(id, amount, "captured"), buyer);
+    },
     forget: (orderId) => delete razorpayOrders[orderId],
 
     /** Razorpay never answers about this order. */

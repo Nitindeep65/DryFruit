@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { HomePage } from "@/components/home/home-page";
 import { currentFestival } from "@/lib/persistence/festivals";
 import { convertDBProduct } from "@/lib/product-conversion";
-import { googleCodeForKeptPage, productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
+import { frontForKeptPage, googleCodeForKeptPage, productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
 import { foodsOnSale } from "@/lib/same-product";
 import { SHOP } from "@/lib/shop-facts";
 import { deliveryTexts } from "@/lib/shop-rules";
@@ -25,6 +25,6 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Home() {
-  const [products, festival, rules] = await Promise.all([productsForKeptPage({ limit: 100 }), currentFestival(), rulesForKeptPage()]);
-  return <HomePage products={products.map(convertDBProduct)} festival={festival} rules={rules} />;
+  const [products, festival, rules, front] = await Promise.all([productsForKeptPage({ limit: 100 }), currentFestival(), rulesForKeptPage(), frontForKeptPage()]);
+  return <HomePage products={products.map(convertDBProduct)} festival={festival} rules={rules} front={front} />;
 }

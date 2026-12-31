@@ -766,11 +766,19 @@ export async function runBrowserChecks({ base, services }) {
     await page.keyboard.press("Escape");
     await orderWindow.waitFor({ state: "detached" });
 
-    for (const [url, heading] of [["orders", /Orders/], ["products", /Products/], ["customers", /Customers/], ["settings", /Settings/], ["festivals", /Festivals/]]) {
+    for (const [url, heading] of [["orders", /Orders/], ["products", /Products/], ["customers", /Customers/], ["settings", /Settings/], ["festivals", /Festivals/], ["analytics", /Analytics/], ["front-page", /Front page/], ["", /Dashboard/]]) {
       await page.goto(`${base}/admin/${url}`);
       await page.getByRole("heading", { level: 1, name: heading }).waitFor();
     }
     check("the admin pages open", true);
+    const menu = page.getByRole("navigation", { name: "Admin" });
+    const names = await menu.getByRole("link").evaluateAll((links) => links.map((link) => link.firstElementChild.nextElementSibling.textContent));
+    for (const name of [...names, ...names]) {
+      await menu.getByRole("link", { name }).click();
+      await page.getByRole("heading", { level: 1, name, exact: true }).waitFor();
+      await page.getByRole("main").getByRole("status").filter({ hasText: /^Loading/ }).waitFor({ state: "detached" });
+    }
+    check("every page of the menu opens from the menu, twice, and shows its content", names.length === 8 && (await page.getByRole("alert").filter({ hasText: /./ }).count()) === 0, names);
 
     await page.goto(`${base}/admin/products`);
     const row = page.locator("main").getByRole("listitem").filter({ hasText: "Test Pistachios" });
@@ -887,8 +895,13 @@ export async function runBrowserChecks({ base, services }) {
     check("a failed load shows an error, not invented figures", !/₹[1-9]/.test(await page.locator("main").innerText()));
     await page.unroute("**/api/admin/analytics?*");
 
+    const secondTab = await context.newPage();
+    await secondTab.goto(`${base}/admin/customers`);
+    await secondTab.getByRole("heading", { level: 1, name: "Customers" }).waitFor();
     await page.getByRole("button", { name: "Sign out" }).click();
     await page.getByText("You are signed out.").waitFor();
+    check("signing out closes the admin area in the other tab too", await secondTab.waitForURL(/admin\/login/, { timeout: 5000 }).then(() => true, () => false), secondTab.url());
+    await secondTab.close();
     await page.goto(`${base}/admin`);
     await page.waitForURL(/admin\/login/);
     check("signing out closes the admin area", true);
@@ -1297,6 +1310,31 @@ export async function runBrowserChecks({ base, services }) {
     await page.goto(base);
     await page.reload();
     check("one switch takes every banner away", await page.getByRole("heading", { level: 1, name: "Walnuts and almonds from the Kashmir valley" }).isVisible());
+
+    await page.goto(`${base}/admin/front-page`);
+    const title = page.getByLabel("Large title");
+    await title.waitFor();
+    check("the page of the first words fits a phone", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await title.fill("");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    check("an empty title is not saved", await page.getByText("Write something here.").isVisible());
+    await title.fill("Best walnuts for the winter");
+    check("the owner is told which words need proof", await page.getByText("Take these words out, unless you have a paper that shows it: Best.").isVisible());
+    await title.fill("Walnuts for the winter");
+    await page.getByLabel("Your line (optional)").fill("No parcels on Friday");
+    await page.getByRole("combobox", { name: "It opens" }).first().click();
+    await page.getByRole("option", { name: "Blog" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Saved. The shop shows it now.").waitFor();
+    await page.goto(base);
+    await page.reload();
+    check("the owner's words are on the front page", (await page.getByRole("heading", { level: 1, name: "Walnuts for the winter" }).isVisible()) && (await page.getByText("No parcels on Friday").isVisible()));
+    await page.getByRole("link", { name: "Shop dry fruits" }).click();
+    await page.waitForURL(`${base}/blog`);
+    await page.goto(`${base}/admin/front-page`);
+    await page.getByRole("button", { name: "Back to the first words" }).click();
+    await page.getByText("The first words are back").waitFor();
+    check("and they can be taken back", (await page.getByLabel("Large title").inputValue()) === "Walnuts and almonds from the Kashmir valley");
 
     const saved = page.waitForEvent("download");
     await page.goto(`${base}/admin/orders`);

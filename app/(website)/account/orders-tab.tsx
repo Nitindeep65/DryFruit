@@ -131,11 +131,11 @@ function OrderRow({ order, open, onToggle }: { order: Order; open: boolean; onTo
             <Line name="Total" value={<span className="font-bold">{rupees(order.total)}</span>} />
             <Line name="Payment" value={paymentOf(order)} />
           </dl>
-          {address && (
+          {address?.line1 && (
             <div className="mt-4 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
               <h3 className="font-semibold text-walnut">Delivery address</h3>
               <p>{address.line1}{address.line2 ? `, ${address.line2}` : ""}</p>
-              <p>{address.city}, {address.state} {address.pincode}</p>
+              <p>{[address.city, address.state].filter(Boolean).join(", ")} {address.pincode}</p>
               {onItsWay && <p className="mt-1">Orders arrive in {time}.</p>}
             </div>
           )}

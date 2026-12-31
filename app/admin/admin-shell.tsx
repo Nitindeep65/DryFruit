@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, ExternalLink, LayoutDashboard, LogOut, Menu, Package, PartyPopper, Settings, ShoppingCart, Users } from "lucide-react";
+import { BarChart3, ExternalLink, LayoutDashboard, LogOut, Menu, Package, PanelTop, PartyPopper, Settings, ShoppingCart, Users } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { Stage } from "@/lib/order-stage";
@@ -19,6 +19,7 @@ const pages = [
   { href: "/admin/products", label: "Products", icon: Package },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/customers", label: "Customers", icon: Users },
+  { href: "/admin/front-page", label: "Front page", icon: PanelTop },
   { href: "/admin/festivals", label: "Festivals", icon: PartyPopper },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
@@ -67,6 +68,8 @@ function Wait({ children }: { children: string }) {
   return <p role="status" className="grid min-h-dvh place-items-center bg-background p-6 text-center text-muted-foreground">{children}</p>;
 }
 
+const SIGNED_OUT = "valleynuts-admin-signed-out";
+
 /** `signedIn` is what the server saw when the page was loaded. Every page change asks again. */
 export function AdminShell({ signedIn, children }: { signedIn: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -94,10 +97,23 @@ export function AdminShell({ signedIn, children }: { signedIn: boolean; children
     return () => clearTimeout(timer);
   }, [isSignInPage, signedIn, pathname, count]);
 
+  // Signing out in one tab closes the others too: they still hold names and addresses.
+  useEffect(() => {
+    if (isSignInPage) return;
+    const tabs = new BroadcastChannel(SIGNED_OUT);
+    tabs.onmessage = () => goToSignIn("out");
+    return () => tabs.close();
+  }, [isSignInPage]);
+
   const signOut = async () => {
     setLeaving(true);
     const response = await fetch("/api/admin/session", { method: "DELETE" }).catch(() => null);
-    if (response?.ok) return goToSignIn("out");
+    if (response?.ok) {
+      const tabs = new BroadcastChannel(SIGNED_OUT);
+      tabs.postMessage("out");
+      tabs.close();
+      return goToSignIn("out");
+    }
     setLeaving(false);
     toast.error("You are still signed in. Check the internet and try again.");
   };

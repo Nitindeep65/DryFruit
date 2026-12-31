@@ -2,6 +2,7 @@ import Link from "next/link";
 import { foodsForBowls } from "@/lib/bowl-foods";
 import type { Product } from "@/lib/data";
 import type { Festival } from "@/lib/festivals";
+import type { FrontWords } from "@/lib/front-words";
 import { findKind } from "@/lib/same-product";
 import { SHOP } from "@/lib/shop-facts";
 import { deliveryTexts, type ShopRules } from "@/lib/shop-rules";
@@ -41,8 +42,8 @@ const organizationSchema = ({ email, phone }: ShopRules) => ({
 
 const websiteSchema = { "@context": "https://schema.org", "@type": "WebSite", name: SHOP.name, url: SHOP.url };
 
-/** The landing page. While a festival runs, its banner takes the top and its products come first. */
-export function HomePage({ products, festival, rules }: { products: Product[]; festival: Festival | null; rules: ShopRules }) {
+/** The landing page. While a festival runs, its banner takes the top and its products come first. Without one, `front` has the words of the owner. */
+export function HomePage({ products, festival, rules, front }: { products: Product[]; festival: Festival | null; rules: ShopRules; front: FrontWords }) {
   const ofFestival = festival?.shelf.slugs.map((slug) => findKind(products, slug)) ?? [];
   const place = (product: Product) => {
     const inFestival = ofFestival.indexOf(product);
@@ -54,7 +55,7 @@ export function HomePage({ products, festival, rules }: { products: Product[]; f
     <>
       <JsonLd data={[organizationSchema(rules), websiteSchema]} />
 
-      {festival ? <FestivalHero festival={festival} products={products} time={deliveryTexts(rules).time} /> : <Hero products={products} />}
+      {festival ? <FestivalHero festival={festival} products={products} time={deliveryTexts(rules).time} /> : <Hero products={products} front={front} />}
       <Promises rules={rules} />
 
       {first.length > 0 && (
@@ -109,20 +110,20 @@ function HowMuchPart({ products }: { products: Product[] }) {
 /** The colour of the linen at the edge of the picture. */
 const GROUND = "#E5D7C3";
 
-function Hero({ products }: { products: Product[] }) {
+function Hero({ products, front }: { products: Product[]; front: FrontWords }) {
   return (
     <section className="relative isolate overflow-hidden" style={{ background: GROUND }}>
       <Container className="pointer-events-none relative z-20 pb-2 pt-8 *:pointer-events-auto sm:pt-12 lg:flex lg:h-[39vw] lg:max-h-[42.5rem] lg:items-center lg:py-0">
         <div className="max-w-[34rem] lg:max-w-[25rem] xl:max-w-[34rem]">
-          <h1 className="rise font-heading text-[2.625rem] leading-[1.06] text-walnut sm:text-6xl lg:text-[2.875rem] xl:text-[4.125rem]">
-            Walnuts and almonds from the Kashmir valley
+          <h1 className="rise font-heading text-[2.625rem] leading-[1.06] text-walnut [overflow-wrap:anywhere] sm:text-6xl lg:text-[2.875rem] xl:text-[4.125rem]">
+            {front.title}
           </h1>
           <p className="rise mt-4 max-w-md text-lg leading-relaxed text-earth-dark [animation-delay:0.08s]">
-            With the dried fruits that belong on the same table. Tap a bowl to see what is in it.
+            {front.text}
           </p>
           <div className="rise mt-6 flex flex-wrap gap-3 [animation-delay:0.16s]">
-            <Link href="/shop" className={buttonVariants({ variant: "cta", size: "xl" })}>Shop dry fruits</Link>
-            <Link href="/gifting" className={buttonVariants({ variant: "quiet", size: "xl" })}>Send a gift</Link>
+            <Link href={front.buttonTo} className={buttonVariants({ variant: "cta", size: "xl" })}>{front.button}</Link>
+            {front.second && <Link href={front.secondTo} className={buttonVariants({ variant: "quiet", size: "xl" })}>{front.second}</Link>}
           </div>
         </div>
       </Container>

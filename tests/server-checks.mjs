@@ -114,6 +114,17 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
     check(`the admin can read ${page}`, status === 200 && json.success, text);
   }
 
+  // Every admin route that only reads must answer the owner, not just refuse strangers.
+  const NEEDS_DATABASE = ["/api/debug/db-status", "/api/seed"];
+  for (const url of guarded.flatMap((handler) => (handler.startsWith("GET ") ? [handler.slice(4)] : []))) {
+    const { status, text } = await call(url === "/api/events/track" ? `${url}?sessionId=nobody` : url, admin);
+    check(`the owner gets an answer from ${url}`, status === 200 || (status === 503 && !pool && NEEDS_DATABASE.includes(url)), `${status} ${text.slice(0, 200)}`);
+  }
+  for (const [old, now] of [["cms", "front-page"], ["content", "front-page"], ["init-db", "settings"]]) {
+    const answer = await call(`/admin/${old}`, admin);
+    check(`the old page /admin/${old} leads to the one that works`, answer.headers.get("location")?.endsWith(`/admin/${now}`) || answer.text.includes(`url=/admin/${now}`), `${answer.status} ${answer.headers.get("location")}`);
+  }
+
   const change = (body) => call("/api/admin/settings", { method: "PUT", body, ...admin });
   const { rules } = (await call("/api/admin/settings", admin)).json;
   const extra = await change({ rules: { ...rules, adminPassword: "hacked-pass-1" } });
@@ -645,6 +656,21 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const cleared = await sync();
   check("until the money is back", !cleared.json.problemOrders.includes(replaced.orderNumber) && (await orderStatus(replaced.orderNumber)).paymentStatus === "refunded", cleared.text);
 
+  const link = services.paidByLink(forgotten.razorpayOrder, 45600, { city: "Pune" }, { email: "void@razorpay.com", contact: "+919812345678" });
+  const imported = await sync();
+  const [fromLink] = (await post("/api/admin/orders", { search: "Pune" }, admin)).json.orders.filter(({ total }) => total === 45600);
+  check("a payment by a link becomes an order with what is really known, and nothing made up", imported.json.syncedOrders.length === 1 && fromLink.guestPhone === "+919812345678" && fromLink.guestEmail === null && fromLink.guestName === null && fromLink.shippingAddress.line1 === "" && fromLink.razorpayPaymentId === link.id && fromLink.paymentStatus === "completed", JSON.stringify(fromLink));
+  check("only once, and no made-up person is a customer", (await sync()).json.syncedOrders.length === 0 && !/razorpay|0000000000|Unknown/i.test((await call("/api/admin/customers", admin)).text));
+  await call(`/api/admin/orders?orderId=${fromLink.id}`, { method: "DELETE", ...admin });
+  link.amount_refunded = link.amount;
+  check("money that went back makes no order", (await sync()).json.syncedOrders.length === 0);
+  link.amount_refunded = 0;
+  const both = await Promise.all([sync(), sync()]);
+  const twice = (await post("/api/admin/orders", { search: "Pune" }, admin)).json.orders.filter(({ total }) => total === 45600);
+  check("two looks at the same moment make one order", twice.length === 1, both.map(({ text }) => text));
+  await call(`/api/admin/orders?orderId=${twice[0].id}`, { method: "DELETE", ...admin });
+  services.forget(link.order_id);
+
   const tooLarge = await startPayment({ orderId: 9999999999, orderNumber: "VN-X" });
   check("an impossible id says nothing about the database", tooLarge.status === 404 && !/select|query|order_number/i.test(tooLarge.text), tooLarge.text);
 
@@ -789,6 +815,14 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const second = await setFestival({ id: "holi", choice: "on" });
   check("switching on another one takes its place", second.json.switches.choices.herath === undefined && (await homeShows("gujiya inside")) && (await homeShows("Walnuts for Herath", false)));
   check("all festivals can be switched off at once", (await setFestival({ allOff: true })).json.success && (await homeShows("Walnuts and almonds from the Kashmir valley")));
+  const front = await change({ front: { title: "Almonds for the <b>cold</b> days", second: "", buttonTo: "/dry-fruit-calculator", strip: "We send again from Monday", unknown: "x" } });
+  check("the owner writes the top of the front page", front.status === 200 && front.json.front.button === "Shop dry fruits" && !("unknown" in front.json.front) && (await homeShows("Almonds for the &lt;b&gt;cold&lt;/b&gt; days")), front.text);
+  const written = (await home()).split("</h1>")[1].slice(0, 1500);
+  check("with the buttons as they were chosen", written.includes('href="/dry-fruit-calculator"') && !written.includes("Send a gift"), written.slice(0, 600));
+  check("and the line above the menu of every page", (await call("/terms")).text.includes("We send again from Monday"));
+  const badFront = await Promise.all([{ title: " " }, { title: "x".repeat(61) }, { text: "a\nb" }, { buttonTo: "https://example.com" }, { buttonTo: "javascript:alert(1)" }, { strip: 5 }].map((bad) => change({ front: bad })));
+  check("words that do not fit and links that lead away are refused", badFront.every(({ status, json }) => status === 400 && json.error.length > 5) && (await call("/api/admin/settings", admin)).json.front.title.startsWith("Almonds for"), badFront.map(({ text }) => text));
+  check("the first words can come back", (await change({ front: null })).status === 200 && (await homeShows("Walnuts and almonds from the Kashmir valley")) && (await homeShows("We send again from Monday", false)));
   const kept = await call("/api/admin/festivals", admin);
   check("the switches are remembered", kept.json.switches.allOff === true && kept.json.switches.choices.holi === "on", kept.text);
   check("they are not listed as a text of the shop", !(await call("/api/cms?admin=true", admin)).text.includes("festival-switches"));
