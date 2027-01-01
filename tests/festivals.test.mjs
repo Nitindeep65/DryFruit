@@ -7,8 +7,8 @@ import { test } from "node:test";
 registerHooks({
   resolve: (name, context, next) => next(/^\.\.?\/(festivals|posts)$/.test(name) ? `${name}/index.ts` : /^\.\.?\/[^.]+$/.test(name) ? `${name}.ts` : name, context),
 });
-const { festivals, festivalDay, festivalsWith, findChangeErrors, nextDates, pickFestival, todayInIndia, NO_SWITCHES } = await import("../lib/festivals/index.ts");
-const { SCENES } = await import("../lib/scenes.ts");
+const { dressingOf, festivals, festivalDay, festivalsWith, findChangeErrors, nextDates, pickFestival, stripOf, todayInIndia, NO_SWITCHES } = await import("../lib/festivals/index.ts");
+const { sceneOf } = await import("../lib/scenes.ts");
 const { products } = await import("../lib/data.ts");
 
 const shown = (day, choices = {}, allOff = false) => pickFestival(day, { allOff, choices, changes: {} })?.id ?? null;
@@ -59,6 +59,19 @@ test("the owner's dates and words take the place of the calendar's for one year 
   assert.notEqual(on("2027-11-02"), "diwali");
 });
 
+test("New Year greets the right year, in its words and in its picture", () => {
+  const on = (day, changes = {}) => festivalsWith({ changes }, day).find(({ id }) => id === "new-year");
+  for (const [day, year] of [["2026-12-31", "2027"], ["2027-01-02", "2027"], ["2027-01-20", "2027"], ["2027-12-01", "2028"], ["2027-12-30", "2028"]]) {
+    const { strip, title, scene } = on(day);
+    assert.ok(strip.includes(year) && title.includes(year), `${day}: ${strip}, ${title}`);
+    assert.equal(sceneOf(scene.name).files, `/festivals/newyear-${year}`);
+  }
+  assert.ok(pickFestival("2027-01-05", { ...NO_SWITCHES, choices: { "new-year": "on" } }).strip.includes("2027"), "also when the owner leaves it on for longer");
+  assert.ok(on("2027-12-25", { "new-year": { dates: { from: "2027-12-24", until: "2027-12-30" } } }).title.includes("2028"), "also when the owner ends it in the old year");
+  assert.equal(on("2027-12-30", { "new-year": { title: "Hello {year}" } }).title, "Hello 2028");
+  assert.equal(sceneOf("newyear-2099").files, "/festivals/newyear", "a year that nobody has drawn has a picture too");
+});
+
 test("dates and words that make no sense are refused", () => {
   const wrong = (change) => Object.keys(findChangeErrors(change));
   assert.deepEqual(wrong({ dates: { from: "2027-10-20", until: "2027-10-31" }, title: "Fine" }), []);
@@ -81,19 +94,28 @@ function contrast(a, b) {
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const token = (name) => css.match(new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`))[1];
 
-for (const festival of festivals) {
+const isThere = (path) => readFileSync(new URL(`../public${path}`, import.meta.url));
+
+test("the pictures of fireworks and colour are there", () => {
+  for (const name of ["firework-gold", "firework-rose", "firework-blue", "powder-pink", "powder-yellow", "powder-green", "powder-violet"]) isThere(`/festivals/${name}.webp`);
+});
+
+for (const festival of festivalsWith(NO_SWITCHES)) {
   test(`the calendar entry of ${festival.name} is complete`, () => {
-    const { id, dates, title, strip, scene, colours, shelf } = festival;
+    const { id, dates, title, strip, text, scene, colours, shelf } = festival;
     assert.equal(festivals.filter((other) => other.id === id).length, 1, "each id only once");
     for (const { from, until, day } of dates) {
       for (const date of [from, until, day ?? from]) assert.equal(new Date(`${date}T00:00Z`).toISOString().slice(0, 10), date);
       assert.ok(from <= until && (!day || (from <= day && day <= until)), `${from} to ${until}`);
     }
-    assert.ok(title.length <= 40 && strip.length <= 60, "short enough for a phone");
+    assert.ok(title.length <= 40 && strip.length <= 60 && shelf.badge.length <= 18, "short enough for a phone");
+    assert.ok(![title, strip, text].some((words) => words.includes("{")), "every year is filled in");
     for (const slug of shelf.slugs) assert.ok(products.some((product) => product.slug === slug), slug);
     assert.ok(contrast(colours.ground, token(colours.words === "light" ? "cream" : "walnut")) >= 5.5, "the words can be read");
-    if (!scene) return;
-    for (const size of ["1600", "2400", "phone-800", "phone-1200"]) readFileSync(new URL(`../public${SCENES[scene.name].files}-${size}.webp`, import.meta.url));
+    assert.ok(contrast(stripOf(festival), token("cream")) >= 5.5, "the line at the top can be read");
+    const { style } = dressingOf(festival);
+    for (const part of ["mark", "trim"]) isThere(style[`--festival-${part}`].slice(4, -1));
+    if (scene) for (const size of ["1600", "2400", "phone-800", "phone-1200"]) isThere(`${sceneOf(scene.name).files}-${size}.webp`);
   });
 }
 

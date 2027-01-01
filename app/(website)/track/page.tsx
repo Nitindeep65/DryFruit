@@ -91,7 +91,7 @@ function TrackOrder({ initialNumber }: { initialNumber: string }) {
   return (
     <>
       <PageHeader title="Track your order" trail={[{ label: "Track an order" }]}>
-        <form onSubmit={submit} noValidate className="mt-6 max-w-xl">
+        <form onSubmit={submit} noValidate className="festive-card mt-6 max-w-xl">
           <label htmlFor="order-number" className="mb-1.5 block text-base font-semibold text-walnut">Order number</label>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Input

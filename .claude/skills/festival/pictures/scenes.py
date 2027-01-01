@@ -122,7 +122,7 @@ def diya(at, s=1, watts=260, rot=0):
 def marigold(at, s=1, color=("#D9680A","#FFB01E"), seed=1, tilt=(0,0,0)):
     R=random.Random(seed); vs=[];fs=[]
     for ring in range(11):
-        t=ring/10; n=int(26-17*t); 
+        t=ring/10; n=int(26-17*t);
         for i in range(n):
             a=6.283*i/n+ring*.4+R.random()*.18; el=.12+1.38*t; L=1.45-.62*t+R.random()*.14; w=.36-.10*t
             c=Vector((math.cos(a)*math.cos(el),math.sin(a)*math.cos(el),math.sin(el))); sd=Vector((-math.sin(a),math.cos(a),0)); up=c.cross(sd)*-1; o0=Vector((0,0,.28+.25*t)); b=len(vs); q=R.random()*.10
@@ -200,7 +200,9 @@ def table(spots, colors, z=.55, loose=8, near=-14, k=1.0):
     for (it,x,y,s) in spots: bowl(6.2*s,3.1*s,(x,y),glaze(colors.get(it,"#2C4024"))).location[2]=z
     pour([(it,int(ITEMS[it][2]*k*s**2.2),x,y,3.2*s,1) for it,x,y,s in spots],loose=loose,near=near,bowls=tuple((x,y,6.2*s) for it,x,y,s in spots),frames=120)
 
-if WIDE=="winter":
+for part in ("props.py","festive.py","ornaments.py"): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),part)).read())
+if WIDE in FESTIVE: FESTIVE[WIDE]()
+elif WIDE=="winter":
     # fresh snow at dusk, warm lantern light
     lights("#D3E0F5","#B4C8EA","#FFC98A","#9DB2D8",k=(8600,1700,2600),wk=.52)
     ground("#F4F7FC",150,110,2.0,1.5,.6,.25,bump=1.0,hollow=[(x,y,6.2*s) for _,x,y,s in SPOTS]+[(-14.4,-1.9,3.4)] ,back=26,n=420)
@@ -281,7 +283,7 @@ elif WIDE=="breakfast":
     bowl(3.6,1.9,(11.0,7.4),glaze("#E8DDC8")).location[2]=.5
     pour([("kernel",9,-2.6,.2,1.9,.86),("apricot",3,2.6,1.4,1.3,.78),("cherry",9,1.7,-3.4,1.6,.86),("almond",6,-1.2,-3.8,1.4,.8),("cherry",34,11.0,7.4,1.6,.95)],loose=4,near=-10,bowls=((0,-1,7.2),(11.0,7.4,3.6)),frames=110)
     hon=clear("#E08A12",.03,1.49); hon.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value=.35
-    pts=[]; 
+    pts=[];
     for i in range(27): t=i/26; pts.append((-4.6+9.2*t,-1.2+1.9*math.sin(i*1.35)*(1-abs(t-.5)*.7),4.12+.16*math.sin(i*.9)))
     jar((-9.6,9.0),.74,R=3.1,H=6.6,fill=((1,.92,.05,1),.80)); dipper((-5.2,-11.4,1.35),(math.pi/2,0,-1.25))
     camera((2,-38,36),(.7,.2,2),lens=74,f=4.5,focus=(0,-3,4))
@@ -397,3 +399,4 @@ elif WIDE=="spring":
     for i in range(16): blossom((rnd()*44-22,rnd()*30-14,.08),.75,i+90,(rnd()*.3,rnd()*.3,rnd()*6)) if i%2 else None
     view(); spots_out(SPOTS[:1]+[("almond",12.4,4.0,.86),("apricot",-11.4,5.2,.76),("cashew",7.4,-8.0,.62),("cherry",-7.2,-7.6,.62)])
 shoot()
+if WIDE=="lohri": shoot_fire()

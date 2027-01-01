@@ -1,35 +1,31 @@
-import type { CSSProperties } from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import css from "../festival.module.css";
+import { Falling, spread } from "./parts";
 
-/** left, top, width in rem, start in seconds, rays, and if it is only for wide screens. On phones all are small and at the top. */
+/** On phones they stand in the sky of the picture, on computers between the words and the picture. */
 const shows = [
-  { left: "3%", top: "-6%", size: 9, wait: 1.6, rays: 20, colour: "#E7BE7E", wide: true },
-  { left: "36%", top: "2%", size: 13, wait: 0, rays: 28, colour: "#F6E3BC", wide: false },
-  { left: "54%", top: "-10%", size: 9, wait: 2.9, rays: 22, colour: "#E2894E", wide: true },
-  { left: "76%", top: "-4%", size: 12, wait: 3.8, rays: 26, colour: "#E7BE7E", wide: false },
+  { kind: "gold", at: "max-lg:-left-6 max-lg:bottom-[42vw] w-48 lg:left-[37%] lg:top-[4%] lg:w-[21rem]", wait: 0 },
+  { kind: "rose", at: "max-lg:right-[-5%] max-lg:bottom-[50vw] w-36 lg:left-[54%] lg:-top-[4%] lg:w-[13rem]", wait: 2.3 },
+  { kind: "blue", at: "max-lg:hidden left-[1%] -top-[6%] w-[14rem]", wait: 4.1 },
 ];
+const paper = ["#F0BE58", "#FFE9B8", "#8FB0EC", "#F0BE58", "#E8917C"];
 
-/** New Year: slow bursts of gold in the upper part of the night. */
+/** New Year: slow fireworks in the night, and gold paper that comes down over the table. */
 export function Fireworks() {
-  return shows.map(({ left, top, size, wait, rays, colour, wide }) => (
-    <svg
-      key={left}
-      viewBox="-50 -50 100 100"
-      className={cn("absolute top-1 size-22 lg:top-(--top) lg:size-(--size)", css.burst, wide && "max-lg:hidden")}
-      style={{ left, "--top": top, "--size": `${size}rem`, animationDelay: `${-wait}s` } as CSSProperties}
-      fill="none" stroke={colour} strokeLinecap="round"
-    >
-      {Array.from({ length: rays }, (_, i) => {
-        const long = i % 2 === 0 ? 46 : 33;
-        return (
-          <g key={i} transform={`rotate(${(360 / rays) * i})`}>
-            <path d={`M0-12V-${long - 6}`} strokeWidth=".9" opacity=".75" />
-            <circle cy={-long} r={i % 2 === 0 ? 1.4 : 1} fill={colour} stroke="none" />
-            {i % 2 === 0 && <circle cy={-long + 21} cx="3.2" r=".7" fill="#fff" stroke="none" opacity=".8" />}
-          </g>
-        );
-      })}
-    </svg>
-  ));
+  return (
+    <>
+      {shows.map(({ kind, at, wait }) => (
+        <Image key={kind} src={`/festivals/firework-${kind}.webp`} alt="" width={480} height={480} unoptimized className={cn("absolute", css.burst, at)} style={{ animationDelay: `${-wait}s` }} />
+      ))}
+      <Falling count={26} slow={1.2}>
+        {(index) => (
+          <span
+            className={cn("block", css.tumble, index % 3 === 0 && "rounded-full")}
+            style={{ width: 5 + spread(index, 2.3, 4), height: index % 3 === 0 ? 5 + spread(index, 2.3, 4) : 8 + spread(index, 3.1, 6), background: paper[index % paper.length], rotate: `${spread(index, 47, 180)}deg`, animationDuration: `${2.6 + spread(index, 0.7, 2.4)}s`, animationDelay: `${-index * 0.4}s` }}
+          />
+        )}
+      </Falling>
+    </>
+  );
 }

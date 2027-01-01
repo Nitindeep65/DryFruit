@@ -10,7 +10,7 @@ function Crystal({ size }: { size: number }) {
   );
 }
 
-/** Snow festival: falling snow, and a drift along the foot of the banner. */
+/** Winter and Christmas: falling snow, and a drift along the foot of the banner. */
 export function Snow() {
   return (
     <>

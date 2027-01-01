@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { unprovenWords } from "@/lib/claim-check";
-import { findChangeErrors, nextDates, WORDS_AT_MOST, type Festival, type FestivalChange, type FestivalDates } from "@/lib/festivals";
+import { festivalsWith, findChangeErrors, nextDates, WORDS_AT_MOST, type Festival, type FestivalChange, type FestivalDates } from "@/lib/festivals";
 import { fieldStyle, Hint, TextField } from "../products/form-parts";
 
 type Props = {
@@ -48,9 +48,11 @@ export function FestivalWindow({ festival, original, isChanged, ownDates, today,
     const isSame = (other: FestivalDates | null | undefined) => dates?.from === other?.from && dates?.until === other?.until && dates?.day === other?.day;
     // Own dates stay when nobody touched them. Without them the calendar's dates would count again, and an ended banner come back.
     const newDates = isSame(next) ? ownDates : isSame(original && nextDates(original, today)) ? undefined : dates;
+    // The calendar's words as the owner sees them here, with the year in its place.
+    const calendar = festivalsWith({ changes: ownDates && festival ? { [festival.id]: { dates: ownDates } } : {} }, today).find(({ id }) => id === festival?.id);
     const change: FestivalChange = {
       ...(newDates && { dates: newDates }),
-      ...Object.fromEntries(Object.entries(words).filter(([name, word]) => word !== original?.[name as keyof typeof words])),
+      ...Object.fromEntries(Object.entries(words).filter(([name, word]) => word !== calendar?.[name as keyof typeof words])),
     };
     if (await onSave(Object.keys(change).length > 0 ? change : null)) onClose();
   };

@@ -11,6 +11,7 @@ import { useCart } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
 import { useDeliveryTexts } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
+import { useDress, useFestival } from "@/components/festival/use-festival";
 import { groupIcons } from "@/components/site/icons";
 import { ShopMenu } from "@/components/shop-menu";
 import { SearchPanel } from "@/components/site/search-panel";
@@ -45,14 +46,16 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-/** `greeting` is the line of a running festival, with its own dark colour if it has one, or the line of the owner. `groups` are those with something to buy. */
-export function Header({ greeting, groups }: { greeting: { text: string; ground: string | null } | null; groups: ShopGroup[] }) {
+/** `greeting` is the line of a running festival, or the line of the owner. `groups` are those with something to buy. */
+export function Header({ greeting, groups }: { greeting: string | null; groups: ShopGroup[] }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const { items, setIsOpen } = useCart();
   const { free, cod } = useDeliveryTexts();
   const { user, openAuth, logout } = useAuth();
+  const festival = useFestival();
+  const dress = useDress();
   // The saved cart is only known in the browser, so the first drawing must not show it.
   const mounted = useMounted();
   const pieces = mounted ? items.reduce((sum, item) => sum + item.quantity, 0) : 0;
@@ -71,10 +74,12 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
 
   return (
     <>
-      <p className="bg-deodar px-4 py-2 text-center text-xs text-cream sm:text-sm print:hidden" style={greeting?.ground ? { background: greeting.ground } : undefined}>
+      <p className={cn("bg-deodar px-4 py-2 text-center text-xs text-cream festival:bg-(--festival-strip) sm:text-sm print:hidden", festival && "font-medium max-sm:text-sm")}>
         {greeting ? (
           <>
-            <span aria-hidden="true" className="mr-2 text-gold">✦</span>{greeting.text}<span aria-hidden="true" className="mx-2 text-gold max-sm:hidden">✦</span>
+            {festival ? <span aria-hidden="true" className="festival-mark -my-1 mr-2 size-6 align-middle sm:size-7" /> : <span aria-hidden="true" className="mr-2 text-gold">✦</span>}
+            {greeting}
+            {festival ? <span aria-hidden="true" className="festival-mark -my-1 mx-2 size-6 align-middle max-[22rem]:hidden sm:size-7" /> : <span aria-hidden="true" className="mx-2 text-gold max-sm:hidden">✦</span>}
             <span className="hidden sm:inline">{free}</span>
           </>
         ) : (
@@ -84,7 +89,10 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
 
       <header className="sticky top-0 z-40 border-b border-border bg-background print:hidden">
         <Container className="flex h-16 items-center gap-2 lg:h-[4.5rem]">
-          <Link href="/" prefetch={pathname === "/" ? false : null} aria-label="ValleyNuts home" className="shrink-0 rounded-lg"><Logo /></Link>
+          <Link href="/" prefetch={pathname === "/" ? false : null} aria-label="ValleyNuts home" className="relative shrink-0 rounded-lg">
+            <Logo />
+            <span aria-hidden="true" className="festival-mark absolute -left-2 -top-1.5 size-6 -rotate-12" />
+          </Link>
 
           <nav aria-label="Shop" className="ml-5 hidden min-w-0 flex-1 items-center xl:ml-10 lg:flex">
             <ShopMenu groups={groups} className={navLink} />
@@ -128,8 +136,11 @@ export function Header({ greeting, groups }: { greeting: { text: string; ground:
               <SheetTrigger render={<button type="button" className={cn(iconButton, "-mr-2 lg:hidden")} aria-label="Menu" />}>
                 <Menu className="size-6" />
               </SheetTrigger>
-              <SheetContent side="right" className="gap-0 overflow-y-auto overscroll-contain bg-background data-[side=right]:w-full data-[side=right]:sm:max-w-sm">
-                <div className="flex h-16 shrink-0 items-center px-4"><SheetTitle className="sr-only">Menu</SheetTitle><Logo /></div>
+              <SheetContent {...dress} side="right" className="gap-0 overflow-y-auto overscroll-contain bg-background data-[side=right]:w-full data-[side=right]:sm:max-w-sm [&>[data-slot=sheet-close]:not(:hover)]:text-(--festival-ink)">
+                <div className="festive shrink-0 festival:bg-sand">
+                  <div className="flex h-16 items-center px-4"><SheetTitle className="sr-only">Menu</SheetTitle><Logo /></div>
+                  <div aria-hidden="true" className="garland" />
+                </div>
                 <MenuLinks title="Shop" links={[{ href: "/shop", label: "Everything", picture: undefined }, ...groups.map(({ category, label, picture }) => ({ href: `/shop?category=${category}`, label, picture })), { ...gifts, picture: "/products/gift-box.jpg" }]} withPictures />
                 <MenuLinks title="About" links={moreLinks} />
                 <MenuLinks title="Help" links={helpLinks} />

@@ -9,7 +9,7 @@ import { Arch } from "@/components/site/arch";
 import { ProductImage } from "@/components/site/product-image";
 import { Container } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
-import { LOOKS, MOVING } from "./looks";
+import { LOOKS } from "./looks";
 import { Decoration } from "./decoration";
 
 /** The top of the home page while a festival runs. It takes the place of the usual one. */
@@ -21,9 +21,9 @@ export function FestivalHero({ festival, products, time }: { festival: Festival;
   const shown = [...new Set(shelf.slugs.flatMap((slug) => findKind(products, slug) ?? []))].slice(0, 3);
 
   return (
-    <section className={cn("relative isolate overflow-hidden", light ? "text-cream" : "text-walnut")} style={{ background: colours.ground }}>
+    <section data-banner className={cn("under-garland relative isolate overflow-hidden", light ? "text-cream" : "text-walnut")} style={{ background: colours.ground }}>
       {/* It lies over the picture, so only its own parts take the mouse. */}
-      <Container className={cn("pointer-events-none relative z-20 pb-4 pt-24 sm:pt-28 sm:max-lg:[@media(max-height:500px)]:pt-22 lg:flex lg:items-center lg:py-0 *:pointer-events-auto", scene ? "lg:h-[39vw] lg:max-h-[42.5rem]" : "lg:min-h-[36rem] lg:gap-12")}>
+      <Container className={cn("pointer-events-none relative z-20 pb-4 pt-24 sm:pt-28 sm:max-lg:[@media(max-height:500px)]:pt-22 lg:flex lg:items-center lg:py-0 *:pointer-events-auto", scene ? "lg:h-[calc(39vw+3rem)] lg:max-h-[45.5rem] lg:pt-12" : "lg:min-h-[36rem] lg:gap-12")}>
         <div className={cn("max-w-[34rem]", scene ? "lg:max-w-[25rem] xl:max-w-[33rem]" : "lg:flex-1")}>
           <h1 className="rise font-heading text-[2.625rem] leading-[1.06] sm:text-6xl lg:text-[3rem] xl:text-[4.5rem]">{title}</h1>
           <p className={cn("rise mt-4 max-w-md text-lg leading-relaxed [animation-delay:0.08s]", light ? "text-cream/90" : "text-walnut/90")}>{text}</p>
@@ -41,8 +41,8 @@ export function FestivalHero({ festival, products, time }: { festival: Festival;
         </div>
         {!scene && <Arches products={shown} accent={colours.accent} />}
       </Container>
-      {scene && <HeroPicture scene={scene.name} alt={scene.alt} products={products} ground={colours.ground} />}
-      <Decoration moves={MOVING.has(festival.look)}><Look /></Decoration>
+      {scene && <HeroPicture garland scene={scene.name} alt={scene.alt} products={products} ground={colours.ground} />}
+      <Decoration className={festival.look === "kites" ? "max-lg:hidden" : undefined}><Look /></Decoration>
     </section>
   );
 }

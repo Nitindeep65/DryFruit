@@ -3,6 +3,7 @@ import type { Festival, FestivalChange, FestivalDates, FestivalSwitches } from "
 
 export { festivals };
 export { NO_SWITCHES } from "./types";
+export { dressingOf, stripOf, type Dressing } from "./dressing";
 export type { Festival, FestivalChange, FestivalDates, FestivalSwitches } from "./types";
 
 /** Today in India as "2027-01-12". A server may stand in another time zone. */
@@ -11,13 +12,31 @@ export const todayInIndia = (now = new Date()) => now.toLocaleDateString("sv-SE"
 const DAY_MS = 24 * 60 * 60 * 1000;
 const daysBetween = (first: string, last: string) => (Date.parse(last) - Date.parse(first)) / DAY_MS;
 
-/** The calendar with the dates and words that the owner has changed. Every page uses this, not the bare calendar. */
-export const festivalsWith = ({ changes }: Pick<FestivalSwitches, "changes">): Festival[] =>
+/**
+ * The year a festival greets: that of its nearest dates, so it stays right when the owner leaves a banner on for longer.
+ * A New Year banner that ends in the last days of December greets the next year.
+ */
+function yearOf({ dates }: Festival, day: string) {
+  const away = ({ from, until }: FestivalDates) => Math.max(daysBetween(day, from), daysBetween(until, day), 0);
+  const nearest = [...dates].sort((a, b) => away(a) - away(b))[0];
+  return nearest?.day?.slice(0, 4) ?? String(new Date(Date.parse(nearest?.until ?? day) + 7 * DAY_MS).getUTCFullYear());
+}
+
+/**
+ * The calendar with the dates and words that the owner has changed, and with the year in its place.
+ * Every page uses this, not the bare calendar.
+ */
+export const festivalsWith = ({ changes }: Pick<FestivalSwitches, "changes">, day = todayInIndia()): Festival[] =>
   festivals.map((festival) => {
     const { dates, ...words } = changes[festival.id] ?? {};
     // The same festival comes about a year later again, and those dates still count.
     const others = festival.dates.filter((each) => !dates || Math.abs(daysBetween(each.from, dates.from)) > 180);
-    return { ...festival, ...words, dates: dates ? [...others, dates] : festival.dates };
+    const mine: Festival = { ...festival, ...words, dates: dates ? [...others, dates] : festival.dates };
+    const dated = (text: string) => text.replaceAll("{year}", yearOf(mine, day));
+    return {
+      ...mine, strip: dated(mine.strip), title: dated(mine.title), text: dated(mine.text),
+      ...(mine.scene && { scene: { ...mine.scene, name: dated(mine.scene.name) } }),
+    };
   });
 
 export const WORDS_AT_MOST = { strip: 60, title: 40, text: 200 } as const;
@@ -55,7 +74,7 @@ export const nextDates = (festival: Festival, day: string): FestivalDates | null
  * The one festival to show. What the owner switched on goes first. Otherwise it is
  * the one that began last, so a short festival shows in the middle of a long one.
  */
-export function pickFestival(day: string, { allOff, choices, changes }: FestivalSwitches, from: Festival[] = festivalsWith({ changes })): Festival | null {
+export function pickFestival(day: string, { allOff, choices, changes }: FestivalSwitches, from: Festival[] = festivalsWith({ changes }, day)): Festival | null {
   if (allOff) return null;
   const start = (festival: Festival) => (datesOn(festival, day) ?? nextDates(festival, day))?.from ?? "";
   const latest = (list: Festival[]) => list.reduce<Festival | null>((best, next) => (!best || start(next) > start(best) ? next : best), null);

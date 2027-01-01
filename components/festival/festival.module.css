@@ -5,35 +5,52 @@
 /* What falls in front moves more with the mouse than the picture behind it (components/home/depth.tsx). */
 .fall { animation: fall linear infinite; translate: calc(var(--look-x, 0) * 3.5rem) calc(var(--look-y, 0) * 2rem); transition: translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .sway { transform-origin: 50% 0; animation: sway 6s ease-in-out infinite alternate; }
+.flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 1.7s ease-in-out infinite alternate; }
 .float { animation: float 7s ease-in-out infinite alternate; }
 .twinkle { animation: twinkle 2.6s ease-in-out infinite alternate; }
-.flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: flicker 1.7s ease-in-out infinite alternate; }
 .rise { animation: rise linear infinite; }
-.burst { transform-box: fill-box; transform-origin: center; animation: burst 4.8s ease-out infinite; }
+.burst { animation: burst 7s cubic-bezier(0.1, 0.8, 0.3, 1) infinite; }
+.tumble { animation: tumble linear infinite; }
+/* A handful of colour is thrown once, when the page opens. */
+.puff { animation: puff 1.6s cubic-bezier(0.1, 0.8, 0.2, 1) both; }
 
 @keyframes fall {
   from { transform: translate3d(0, -12vh, 0) rotate(0); }
   to { transform: translate3d(var(--drift, 2rem), 105vh, 0) rotate(var(--turn, 180deg)); }
 }
 @keyframes sway { from { rotate: -2.2deg; } to { rotate: 2.2deg; } }
+@keyframes flicker { from { transform: scale(1, 0.94) skewX(-1.5deg); } to { transform: scale(0.96, 1.06) skewX(2deg); } }
 @keyframes float { from { translate: 0 0.4rem; rotate: -2deg; } to { translate: 0.4rem -0.7rem; rotate: 3deg; } }
 @keyframes twinkle { from { opacity: 0.45; } to { opacity: 1; } }
-@keyframes flicker { from { transform: scale(1, 0.94) skewX(-1.5deg); } to { transform: scale(0.96, 1.06) skewX(2deg); } }
 @keyframes rise {
   0% { transform: translate3d(0, 0, 0); opacity: 0; }
   12% { opacity: 1; }
   100% { transform: translate3d(var(--drift, 1rem), -24rem, 0); opacity: 0; }
 }
 @keyframes burst {
-  0% { transform: scale(0.12); opacity: 0; }
-  12% { opacity: 1; }
-  45% { transform: scale(1); opacity: 1; }
-  80%, 100% { transform: scale(1.06); opacity: 0; }
+  0% { transform: scale(0.1); opacity: 0; }
+  6% { opacity: 1; }
+  38% { transform: scale(1); opacity: 1; }
+  72%, 100% { transform: translateY(5%) scale(1.04); opacity: 0; }
 }
+@keyframes tumble { to { transform: rotate3d(1, 0.7, 0.3, 360deg); } }
+@keyframes puff { from { transform: scale(0.25); opacity: 0; } }
+
+/* At the foot of the page things follow the scrolling and stay: fireworks open, the moon climbs, snow sinks. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .opens, .climbs, .sinks { animation: opens linear both; animation-timeline: view(); animation-range: entry 15% entry 90%; }
+    .climbs { animation-name: climbs; }
+    .sinks { animation-name: sinks; }
+  }
+}
+@keyframes opens { from { transform: scale(0.15); opacity: 0; } }
+@keyframes climbs { from { translate: 0 45%; } }
+@keyframes sinks { from { translate: 0 -30%; } }
 
 /* Without movement, the still picture has to look finished. */
 @media (prefers-reduced-motion: reduce) {
   .fall { animation: none; top: var(--rest); }
   .rise { animation: none; translate: 0 calc(var(--rest) * -0.22rem); }
-  .burst, .twinkle, .sway, .float, .flicker { animation: none; }
+  .burst, .twinkle, .sway, .float, .flicker, .tumble, .puff { animation: none; }
 }

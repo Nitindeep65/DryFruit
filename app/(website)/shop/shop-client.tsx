@@ -6,6 +6,7 @@ import type { Product } from "@/lib/data";
 import { SHOP_GROUPS } from "@/lib/shop-facts";
 import { useShopProducts } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { FestivalPicture } from "@/components/festival/festival-picture";
 import { ProductCard } from "@/components/product-card";
 import { Container } from "@/components/site/section";
 import { Button } from "@/components/ui/button";
@@ -36,46 +37,52 @@ export function ShopList({ products: sent, filters }: { products: Product[]; fil
   ];
 
   return (
-    <Container className="pb-14 pt-5 sm:pt-8 lg:pb-20 lg:pt-10">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h1 className="min-w-0 font-heading text-[1.75rem] leading-tight text-walnut [overflow-wrap:anywhere] sm:text-4xl">
-          {filters.search ? `Results for “${filters.search}”` : onlyGroup ? onlyGroup.label : "Nuts and dried fruits"}
-        </h1>
-        <p role="status" className="text-sm tabular-nums text-muted-foreground sm:text-base">
-          {found.length} {found.length === 1 ? "product" : "products"}
-        </p>
+    <>
+      <div className="festive under-garland relative isolate overflow-hidden pt-(--trim) festival:mb-5 festival:bg-sand lg:festival:mb-8">
+        <FestivalPicture className="max-md:hidden" />
+        <Container className="relative pt-5 sm:pt-8 lg:pt-10 festival:pb-5 lg:festival:pb-10">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h1 className="min-w-0 font-heading text-[1.75rem] leading-tight text-walnut [overflow-wrap:anywhere] sm:text-4xl">
+              {filters.search ? `Results for “${filters.search}”` : onlyGroup ? onlyGroup.label : "Nuts and dried fruits"}
+            </h1>
+            <p role="status" className="text-sm tabular-nums text-muted-foreground sm:text-base">
+              {found.length} {found.length === 1 ? "product" : "products"}
+            </p>
+          </div>
+        </Container>
       </div>
+      <Container className="pb-14 lg:pb-20">
+        <div className="mt-3 flex flex-col gap-x-6 gap-y-1 sm:mt-5 lg:flex-row lg:items-center lg:justify-between">
+          <div role="group" aria-label="Type of product" className={cn(chipRow, "lg:-mx-1 lg:px-1")}>
+            <GroupChip label="All" picture="/moments/guests.jpg" on={filters.category.length === 0} onClick={() => changeFilters(() => ({ category: [] }))} />
+            {groups.map(({ id, label }) => (
+              <GroupChip key={id} label={label} picture={SHOP_GROUPS.find(({ category }) => category === id)?.picture} on={filters.category.includes(id)} onClick={() => changeFilters(() => ({ category: [id] }))} />
+            ))}
+          </div>
+          <FilterMenus products={products} filters={filters} className="hidden shrink-0 lg:flex" />
+          <div className={cn(chipRow, "lg:hidden")}>
+            <FilterSheet products={products} filters={filters} found={found.length} />
+            <AppliedFilters applied={applied} />
+          </div>
+        </div>
+        {applied.length > 0 && <div className="mt-3 hidden flex-wrap gap-2 lg:flex"><AppliedFilters applied={applied} /></div>}
 
-      <div className="mt-3 flex flex-col gap-x-6 gap-y-1 sm:mt-5 lg:flex-row lg:items-center lg:justify-between">
-        <div role="group" aria-label="Type of product" className={cn(chipRow, "lg:-mx-1 lg:px-1")}>
-          <GroupChip label="All" picture="/moments/guests.jpg" on={filters.category.length === 0} onClick={() => changeFilters(() => ({ category: [] }))} />
-          {groups.map(({ id, label }) => (
-            <GroupChip key={id} label={label} picture={SHOP_GROUPS.find(({ category }) => category === id)?.picture} on={filters.category.includes(id)} onClick={() => changeFilters(() => ({ category: [id] }))} />
-          ))}
-        </div>
-        <FilterMenus products={products} filters={filters} className="hidden shrink-0 lg:flex" />
-        <div className={cn(chipRow, "lg:hidden")}>
-          <FilterSheet products={products} filters={filters} found={found.length} />
-          <AppliedFilters applied={applied} />
-        </div>
-      </div>
-      {applied.length > 0 && <div className="mt-3 hidden flex-wrap gap-2 lg:flex"><AppliedFilters applied={applied} /></div>}
-
-      <h2 id="found" className="sr-only">Products</h2>
-      {found.length > 0 ? (
-        <ul aria-labelledby="found" className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:mt-8 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
-          {found.map((product, index) => <li key={product.id}><ProductCard product={product} preload={index === 0} morph /></li>)}
-        </ul>
-      ) : (
-        <div className="mt-6 rounded-xl border border-border bg-card px-6 py-12 text-center lg:mt-8 lg:py-16">
-          <p className="font-heading text-2xl text-walnut">{products.length > 0 ? "Nothing found" : "The shelves are empty"}</p>
-          <p className="mx-auto mt-2 max-w-sm text-base leading-relaxed text-muted-foreground">
-            {products.length > 0 ? "No product fits all of this. Take a filter away or try another word." : "There is nothing to buy right now. Please look again soon."}
-          </p>
-          {products.length > 0 && <Button variant="cta" size="xl" className="mt-6" onClick={clearFilters}>Clear all</Button>}
-        </div>
-      )}
-    </Container>
+        <h2 id="found" className="sr-only">Products</h2>
+        {found.length > 0 ? (
+          <ul aria-labelledby="found" className="mt-5 grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-3 lg:mt-8 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
+            {found.map((product, index) => <li key={product.id}><ProductCard product={product} preload={index === 0} morph /></li>)}
+          </ul>
+        ) : (
+          <div className="mt-6 rounded-xl border border-border bg-card px-6 py-12 text-center lg:mt-8 lg:py-16">
+            <p className="font-heading text-2xl text-walnut">{products.length > 0 ? "Nothing found" : "The shelves are empty"}</p>
+            <p className="mx-auto mt-2 max-w-sm text-base leading-relaxed text-muted-foreground">
+              {products.length > 0 ? "No product fits all of this. Take a filter away or try another word." : "There is nothing to buy right now. Please look again soon."}
+            </p>
+            {products.length > 0 && <Button variant="cta" size="xl" className="mt-6" onClick={clearFilters}>Clear all</Button>}
+          </div>
+        )}
+      </Container>
+    </>
   );
 }
 

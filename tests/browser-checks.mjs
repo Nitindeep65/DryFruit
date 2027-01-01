@@ -1260,6 +1260,13 @@ export async function runBrowserChecks({ base, services }) {
     check("the festival is on the home page", await page.getByRole("heading", { level: 1, name: "Light the lamps, pass the bowl" }).isVisible());
     check("and its greeting at the top", await page.getByText("Happy Diwali").first().isVisible());
 
+    const garland = () => page.locator(".garland").first().evaluate((el) => el.offsetHeight >= 40 && getComputedStyle(el).backgroundImage.includes("diwali-trim"));
+    check("its garland hangs under the header", await garland());
+    await page.goto(`${base}/shop`);
+    check("the whole shop wears it, and the products it is about say so", (await garland()) && (await page.getByText("For Diwali").count()) >= 2);
+    check("and it still fits a phone", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.goto(base);
+
     await page.getByRole("button", { name: "Kashmiri Mamra Almonds", exact: true }).click();
     const bowl = page.getByRole("dialog", { name: "Kashmiri Mamra Almonds" });
     await bowl.getByRole("button", { name: /^Add Kashmiri Mamra Almonds/ }).click();
@@ -1310,6 +1317,7 @@ export async function runBrowserChecks({ base, services }) {
     await page.goto(base);
     await page.reload();
     check("one switch takes every banner away", await page.getByRole("heading", { level: 1, name: "Walnuts and almonds from the Kashmir valley" }).isVisible());
+    check("and every garland", (await page.locator("[data-festival]").count()) === 0 && !(await page.locator(".garland, .festival-mark").evaluateAll((all) => all.some((el) => el.offsetHeight > 0))));
 
     await page.goto(`${base}/admin/front-page`);
     const title = page.getByLabel("Large title");

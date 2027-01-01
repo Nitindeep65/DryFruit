@@ -3,11 +3,13 @@ import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import type { ShopGroup } from "@/lib/groups-on-sale";
 import { SHOP } from "@/lib/shop-facts";
 import { callLink, deliveryTexts, whatsappLink, type ShopRules } from "@/lib/shop-rules";
+import { FestivalHorizon } from "@/components/festival/horizon";
 import { Logo } from "@/components/header";
 import { cn } from "@/lib/utils";
 import { Container } from "@/components/site/section";
 import { SignedInLine } from "@/components/site/signed-in-line";
-import css from "./footer.module.css";
+import { Valley } from "@/components/site/valley";
+import type { Festival } from "@/lib/festivals";
 
 const about = [
   { label: "Our story", href: "/why-us" },
@@ -42,8 +44,8 @@ export function CheckoutFooter() {
   );
 }
 
-/** `groups` are those with something to buy, so no link leads to an empty shelf. */
-export function Footer({ groups, rules }: { groups: ShopGroup[]; rules: ShopRules }) {
+/** `groups` are those with something to buy, so no link leads to an empty shelf. While a `festival` runs, the page ends under its sky. */
+export function Footer({ groups, rules, festival }: { groups: ShopGroup[]; rules: ShopRules; festival: Festival | null }) {
   const { email, phone, whatsapp } = rules;
   const columns = [
     { title: "Shop", links: [{ label: "All products", href: "/shop" }, ...groups.map(({ label, page }) => ({ label, href: page })), { label: "Gifts", href: "/gifting" }] },
@@ -104,21 +106,7 @@ export function Footer({ groups, rules }: { groups: ShopGroup[]; rules: ShopRule
           <p>{deliveryTexts(rules).free}. Pictures of products are illustrations.</p>
         </div>
       </Container>
-      <Horizon />
+      {festival ? <FestivalHorizon festival={festival} /> : <Valley />}
     </footer>
-  );
-}
-
-/** The end of every page: the name comes up behind the paper hills of the valley. */
-function Horizon() {
-  return (
-    <div aria-hidden="true" className="relative h-[27vw] max-h-[24rem] select-none overflow-clip">
-      <p className={`${css.sunrise} absolute inset-x-0 top-0 text-center font-heading text-[min(19.5vw,17.5rem)] leading-none text-[#D9BD97]`}>ValleyNuts</p>
-      <svg viewBox="0 0 1440 240" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-[47%] w-full">
-        <path d="M0 240V128L96 78l64 34 92-70 88 62 60-28 110 74 84-46 70 34 104-86 92 72 58-30 116 66 98-58 76 40 92-68 86 54 54-26V240Z" fill="#7C8A6B" />
-        <path d="M0 240V170c120-52 230-58 350-18s220 46 340 6 210-52 330-16 280 52 420 0V240Z" fill="#56704A" />
-        <path d="M0 240V206c160-34 300-26 440-6s260 24 400-2 270-34 380-10 160 16 220 6V240Z" fill="var(--deodar)" />
-      </svg>
-    </div>
   );
 }

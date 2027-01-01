@@ -24,7 +24,7 @@ The tokens are in `app/globals.css`. Use them instead of new hex values. Measure
 | `destructive` | 5.2 | errors |
 | `gold` | 2.2 | thin lines, and text on `deodar` or `walnut` (6.0) |
 
-`background` is the page, `sand` a tinted band, `card` (white) a form or panel. No purple, blue, pink, emerald or amber, no gradients, glows, glass or blur. Colour never carries meaning alone. Festival banners may use other colours, inside the banner only (`components/festival`).
+`background` is the page, `sand` a tinted band, `card` (white) a form or panel. No purple, blue, pink, emerald or amber, no gradients, glows, glass or blur. Colour never carries meaning alone. A running festival brings its own colours, only in the places it dresses (see below).
 
 ## Type
 
@@ -46,7 +46,7 @@ The tokens are in `app/globals.css`. Use them instead of new hex values. Measure
 
 ## Parts to reuse
 
-`components/site/`: `Container`, `Section`, `SectionHeading`, `PageHeader`, `Breadcrumbs`, `TextLink`, `ProductImage`, `ProductLine` (a product in one row, for a chosen `pack` too), `SignedInLine`, `ExceptOn` (hides the shop's frame on some pages), `QuantityStepper`, `Morph`. `components/product-card.tsx`. `lib/format.ts`: `rupees`, `packSize`, `pricePer100g`, `percentOff`. `lib/shop-facts.ts`: `SHOP`, `DELIVERY`, `SHOP_GROUPS`, `enquiryLink`. `lib/moments.ts`: what a product goes with. `lib/questions.tsx`: questions and answers for the home and help pages.
+`components/site/`: `SiteFrame` (all that stands around a page), `Container`, `Section`, `SectionHeading`, `PageHeader`, `Breadcrumbs`, `TextLink`, `ProductImage`, `ProductLine` (a product in one row, for a chosen `pack` too), `SignedInLine`, `ExceptOn` (hides the shop's frame on some pages), `QuantityStepper`, `Morph`. `components/product-card.tsx`. `lib/format.ts`: `rupees`, `packSize`, `pricePer100g`, `percentOff`. `lib/shop-facts.ts`: `SHOP`, `DELIVERY`, `SHOP_GROUPS`, `enquiryLink`. `lib/moments.ts`: what a product goes with. `lib/questions.tsx`: questions and answers for the home and help pages.
 
 Nothing is drawn by the browser itself. Use `SelectField`, `DateField`, `Checkbox`, `NumberField` and `ConfirmDialog` from `components/ui/` instead of `<select>`, `<input type="date">`, `<input type="checkbox">`, number arrows, `alert()` and `confirm()`.
 
@@ -56,12 +56,23 @@ Buttons are `Button` or, for links, `buttonVariants`: `variant="cta"` for the on
 
 It is the one page that may show off: an evening at a Kashmiri table, from the window arch at the top to the lanterns at the end. The owner asked for the best effects here, so these go beyond the rules for other pages. Its own movement is in `components/home/home.module.css` and `journey.module.css`; do not copy it to pages where people buy.
 
-- **One idea per part**: the wall with the arch opens (`HeroPicture`), line icons draw themselves (`Promises`), the next picture is drawn over the last (`Moments`), prices roll (`Handful`), bowls gather on a tray, one for each person (`HowMuch`), the lid slides off (`BoxBuilder`), the landscape travels (`Journey`), the lanterns are lit (`Evening`), the name comes up behind the hills (`Footer`). Take one away before adding another.
+- **One idea per part**: the wall with the arch opens (`HeroPicture`), line icons draw themselves (`Promises`), the next picture is drawn over the last (`Moments`), prices roll (`Handful`), bowls gather on a tray, one for each person (`HowMuch`), the lid slides off (`BoxBuilder`), the landscape travels (`Journey`), the lanterns are lit (`Evening`), the name comes up behind the hills (`Valley` in the footer). Take one away before adding another.
 - **Words first.** The headline and its buttons are readable and work from the first moment. The wall lies behind them and is gone after 1.4 s. After that the picture turns a little towards the mouse (`Depth`), and what falls in front of it turns more.
 - **The scroll belongs to the visitor.** Effects follow the page's own scrolling. Nothing changes its speed, and only the journey stays in place for a while: about two screens with three places, three with eight.
 - **Only `transform`, `translate`, `scale`, `opacity` and `clip-path` move**, so it stays smooth on cheap phones. No library for it: `animation-timeline: view()`, and a small script for the journey. An ancestor with `overflow-hidden` breaks `view()`; use `overflow-clip`.
 - **Without it everything is finished**: under "reduce motion", in browsers without `animation-timeline`, and on low screens, where the journey moves by tapping a sign.
 - **It shows what is sold.** Groups, bowls, heaps, places and answers come from the products, so the page is whole with four products or with twenty. Look at it with both.
+
+## While a festival runs
+
+The owner wants it to be felt on the whole site. So it dresses the line at the top, the logo, the garland under the header, the heads of pages, the cart, the phone menu, the badge on its two products and the sky at the foot of the page. The `festival` skill says how one is made. For everything you build:
+
+- **Without a festival nothing shows.** The classes `garland`, `festival-mark`, `festive` and `festive-card`, and all that begins with `festival:`, do nothing then. Compare the page with festivals off before and after your change: it has to be the same.
+- **The top of a page goes up behind the garland** with `under-garland` and keeps `--trim` free, as `PageHeader` does. A page without a coloured head needs nothing.
+- **What opens outside the page**, such as the cart, spreads `useDress()` on its outer element. `useFestival()` has the words, the badge and the picture.
+- **The shop's own colours stay** on prices, main buttons and forms. On a dark head of a page the main button turns light, because orange sinks into red (`HeadButton`), and a form stands on a white card (`festive-card`). No orange words there.
+- **Movement:** only the banner loops. The garland comes down once, the sky at the foot follows the scrolling, and where a product lands in the cart five small signs fly up for 0.4 s.
+- **Checkout stays as it is.** Only after the order is placed there is a greeting, and it does not print.
 
 ## Decisions on a page
 

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
+import { FestivalPicture } from "@/components/festival/festival-picture";
 import { SHOP } from "@/lib/shop-facts";
 import { cn } from "@/lib/utils";
 import { Arch } from "./arch";
@@ -24,7 +25,7 @@ export function Section({ className, children, ...props }: React.ComponentProps<
 export const bigTitle = "font-heading text-[1.875rem] leading-[1.12] sm:text-5xl lg:text-[3.25rem]";
 
 export function SectionHeading({
-  title, text, link, id, className, big,
+  title, text, link, id, className, big, mark,
 }: {
   title: string;
   text?: React.ReactNode;
@@ -33,11 +34,15 @@ export function SectionHeading({
   className?: string;
   /** The larger titles of the landing page. */
   big?: boolean;
+  /** With the sign of the running festival beside it. */
+  mark?: boolean;
 }) {
   return (
     <div className={cn("mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-8", className)}>
       <div className="max-w-2xl">
-        <h2 id={id} className={cn("text-walnut", big ? bigTitle : "font-heading text-[1.75rem] leading-tight sm:text-4xl")}>{title}</h2>
+        <h2 id={id} className={cn("text-walnut", big ? bigTitle : "font-heading text-[1.75rem] leading-tight sm:text-4xl")}>
+          {title}{mark && <span aria-hidden="true" className="festival-mark -my-2 ml-3 size-[1.35em] align-middle" />}
+        </h2>
         {text && <p className="mt-2 text-base leading-relaxed text-muted-foreground">{text}</p>}
       </div>
       {link && <TextLink href={link.href}>{link.label}</TextLink>}
@@ -72,7 +77,8 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="border-b border-border bg-sand">
+    <div className="festive under-garland relative isolate border-b border-border bg-sand pt-(--trim)">
+      {!pictures && <FestivalPicture className="max-lg:hidden" />}
       <Container className={cn("relative py-6 sm:py-10", pictures && "md:flex md:min-h-72 md:flex-col md:items-start md:justify-center md:pr-80 lg:min-h-80 lg:pr-96")}>
         {pictures && (
           <div aria-hidden="true" className="absolute bottom-0 right-6 hidden items-end md:flex lg:right-8">
@@ -84,8 +90,8 @@ export function PageHeader({
           </div>
         )}
         <Breadcrumbs trail={trail} />
-        <h1 className="mt-3 max-w-3xl font-heading text-[2rem] leading-[1.15] text-walnut sm:text-5xl">{title}</h1>
-        {text && <p className="mt-3 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">{text}</p>}
+        <h1 className={cn("mt-3 max-w-3xl font-heading text-[2rem] leading-[1.15] text-walnut sm:text-5xl", !pictures && "lg:festival:max-w-[52%]")}>{title}</h1>
+        {text && <p className={cn("mt-3 max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg", !pictures && "lg:festival:max-w-[50%]")}>{text}</p>}
         {children}
       </Container>
     </div>
