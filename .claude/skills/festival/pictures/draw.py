@@ -4,7 +4,7 @@ python draw.py <scene>[-tall] <size> <samples> <out.png>
 """
 import bpy, sys, math, random
 import numpy as np
-from mathutils import noise, Vector, Matrix, Euler
+from mathutils import noise, Vector, Matrix, Euler, Quaternion
 what, size, samples, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 random.seed(7); rnd = random.random
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -60,7 +60,7 @@ def material(name, dark, light, rough=.5, sss=0, sss_color=None, coat=0, bump=.1
     m=bpy.data.materials.new(name); m.use_nodes=True; n=m.node_tree.nodes; l=m.node_tree.links; b=n["Principled BSDF"]
     tc=n.new("ShaderNodeTexCoord"); mp=n.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value=stretch; l.new(tc.outputs["Object"],mp.inputs[0])
     info=n.new("ShaderNodeObjectInfo"); no=n.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value=patches; no.inputs["Detail"].default_value=6; l.new(mp.outputs[0],no.inputs["Vector"])
-    mix=n.new("ShaderNodeMath"); mix.operation="MULTIPLY_ADD"; mix.inputs[1].default_value=.45; l.new(info.outputs["Random"],mix.inputs[0]); 
+    mix=n.new("ShaderNodeMath"); mix.operation="MULTIPLY_ADD"; mix.inputs[1].default_value=.45; l.new(info.outputs["Random"],mix.inputs[0]);
     sc=n.new("ShaderNodeMath"); sc.operation="MULTIPLY"; sc.inputs[1].default_value=.75; l.new(no.outputs[0],sc.inputs[0]); l.new(sc.outputs[0],mix.inputs[2])
     ramp=n.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].position=.22; ramp.color_ramp.elements[1].position=.82; ramp.color_ramp.elements[0].color=rgb(dark); ramp.color_ramp.elements[1].color=rgb(light)
     l.new(mix.outputs[0],ramp.inputs[0])
@@ -118,7 +118,7 @@ def body(o, kind, shape, mass=1):
     for x in bpy.context.selected_objects: x.select_set(False)
     o.select_set(True); bpy.ops.rigidbody.object_add(type=kind); b=o.rigid_body; b.collision_shape=shape; b.friction=.65; b.restitution=.02; b.mass=mass; b.use_margin=True; b.collision_margin=.01
     if kind=="ACTIVE": b.linear_damping=.12; b.angular_damping=.3
-def pour(groups, frames=110, loose=9, near=-11, bowls=((0,0,6.2),)):
+def pour(groups, frames=110, loose=9, near=-11, bowls=((0,0,6.2),), left=-60, back=60):
     """groups: (item, count, centre x, centre y, spread, scale). Drops light bodies, then swaps in the detailed ones."""
     if not scene.rigidbody_world: bpy.ops.rigidbody.world_add()
     scene.rigidbody_world.substeps_per_frame=8; scene.rigidbody_world.solver_iterations=20; scene.gravity=(0,0,-98); scene.rigidbody_world.point_cache.frame_end=frames
@@ -143,7 +143,7 @@ def pour(groups, frames=110, loose=9, near=-11, bowls=((0,0,6.2),)):
         if p.z<-1 or p.length>60: continue
         if all(math.hypot(p.x-x,p.y-y)>r*1.02 for x,y,r in bowls):
             # a few pieces beside the bowl look natural, a ring of them does not
-            if len(out_of_bowl)>=loose or p.y<near or any((p-q).length<3.2 for q in out_of_bowl): continue
+            if len(out_of_bowl)>=loose or p.y<near or p.x<left or p.y>back or any((p-q).length<3.2 for q in out_of_bowl): continue
             out_of_bowl.append(p.copy())
         n=bpy.data.objects.new("fruit",me); scene.collection.objects.link(n); n.matrix_world=mw; kept+=1
     print("kept",kept,"of",len(res))
@@ -170,7 +170,8 @@ def shoot():
     pr=bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type="METAL"; pr.get_devices()
     for d in pr.devices: d.use=d.type=="METAL"
     scene.render.engine="CYCLES"; c=scene.cycles; c.device="GPU"; c.samples=samples; c.use_adaptive_sampling=True; c.adaptive_threshold=.02; c.use_denoising=True; c.denoiser="OPENIMAGEDENOISE"; c.max_bounces=10; c.transmission_bounces=12; c.sample_clamp_indirect=4
-    scene.view_settings.view_transform="AgX"; scene.view_settings.look="AgX - Medium High Contrast"; scene.view_settings.exposure=.72
+    if scene.render.film_transparent: scene.view_settings.view_transform="Standard"; scene.view_settings.exposure=-.1   # ornaments: the plain colours
+    else: scene.view_settings.view_transform="AgX"; scene.view_settings.look="AgX - Medium High Contrast"; scene.view_settings.exposure=.72
     scene.render.image_settings.file_format="PNG"; scene.render.filepath=out; bpy.ops.render.render(write_still=True)
 
 import os; exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"scenes.py")).read())

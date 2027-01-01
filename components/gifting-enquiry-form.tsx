@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Copy, Mail, MessageCircle } from "lucide-react";
+import { useFestival } from "@/components/festival/use-festival";
 import { Button } from "@/components/ui/button";
 import { DateField, today } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
@@ -13,9 +14,11 @@ import { enquiryLink, whatsappLink } from "@/lib/shop-rules";
 import { useShopRules } from "@/lib/use-shop-rules";
 import { cn } from "@/lib/utils";
 
-const occasions = [
+const OCCASIONS = ["A wedding", "Diwali", "Eid or Ramadan", "A birthday", "A thank you", "Gifts from work", "Something else"];
+/** The running festival comes first. */
+const occasionsOf = (festival: string | null | undefined) => [
   { value: "", label: "Not decided yet" },
-  ...["A wedding", "Diwali", "Eid or Ramadan", "A birthday", "A thank you", "Gifts from work", "Something else"].map((name) => ({ value: name, label: name })),
+  ...[...new Set([...(festival ? [festival] : []), ...OCCASIONS])].map((name) => ({ value: name, label: name })),
 ];
 
 const INSIDE_LENGTH = 500;
@@ -94,6 +97,7 @@ function FillFromLink() {
  */
 export function GiftingEnquiryForm() {
   const { email, whatsapp } = useShopRules();
+  const festival = useFestival();
   const [errors, setErrors] = useState<Errors>({});
   const [result, setResult] = useState<Result>(null);
 
@@ -162,7 +166,7 @@ export function GiftingEnquiryForm() {
           <Input {...field("Boxes")} inputMode="numeric" autoComplete="off" maxLength={7} className={fieldStyle} />
         </Field>
         <Field label="What is it for?" name="Occasion" optional>
-          <SelectField {...field("Occasion")} title="What is it for?" options={occasions} onValueChange={() => changed("Occasion")} className={fieldStyle} />
+          <SelectField {...field("Occasion")} title="What is it for?" options={occasionsOf(festival?.occasion)} onValueChange={() => changed("Occasion")} className={fieldStyle} />
         </Field>
         <Field label="Needed by" name="Date" optional error={errors.Date}>
           <DateField {...field("Date")} title="Needed by" onValueChange={() => changed("Date")} className={fieldStyle} />

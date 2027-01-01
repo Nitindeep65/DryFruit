@@ -9,6 +9,7 @@ import { flyToCart } from "@/lib/fly-to-cart";
 import { useCart } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
 import { cn } from "@/lib/utils";
+import { FestivalBadge } from "@/components/festival/festival-badge";
 import { Morph } from "@/components/site/morph";
 import { ProductImage } from "@/components/site/product-image";
 import { QuantityStepper } from "@/components/site/quantity-stepper";
@@ -53,6 +54,7 @@ export function ProductCard({ product, sizes = "(max-width: 767px) 50vw, (max-wi
       ) : off > 0 ? (
         <span className="absolute left-2 top-2 rounded-md bg-card px-2 py-1 text-xs font-semibold text-terracotta">{off}% off</span>
       ) : null}
+      <FestivalBadge product={product} className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)]" />
     </Link>
   );
 

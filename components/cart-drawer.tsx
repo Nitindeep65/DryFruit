@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { Check, X } from "lucide-react";
 import { CouponField } from "@/app/(website)/checkout/coupon-field";
 import { PriceLines } from "@/app/(website)/checkout/order-sidebar";
+import { useDress, useFestival } from "@/components/festival/use-festival";
 import { ProductImage } from "@/components/site/product-image";
 import { ProductLine } from "@/components/site/product-line";
 import { QuantityStepper } from "@/components/site/quantity-stepper";
@@ -27,6 +28,8 @@ export function CartDrawer() {
   const { items, isOpen, setIsOpen, getTotalPrice, coupon: entered, setCoupon } = useCart();
   const rules = useShopRules();
   const { cod } = useDeliveryTexts();
+  const festival = useFestival();
+  const dress = useDress();
   const title = useRef<HTMLHeadingElement>(null);
   const subtotal = getTotalPrice();
   const { coupon, shippingFee, discount, total } = orderTotals({ subtotal, coupon: entered }, rules);
@@ -37,19 +40,23 @@ export function CartDrawer() {
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetContent
+        {...dress}
         side="right"
         showCloseButton={false}
         className="gap-0 bg-background data-[side=right]:w-full data-[side=right]:sm:max-w-md"
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border pl-4 pr-2 sm:pl-5">
+        <div className="festive flex h-16 shrink-0 items-center gap-3 border-b border-border pl-4 pr-2 festival:bg-sand sm:pl-5">
+          <span aria-hidden="true" className="festival-mark -mr-1 size-9 shrink-0" />
           <SheetTitle ref={title} tabIndex={-1} className="text-2xl text-walnut outline-none">Your cart</SheetTitle>
           {pieces > 0 && <span className="text-sm text-muted-foreground" role="status">{pieces} {pieces === 1 ? "item" : "items"}</span>}
-          <SheetClose render={<Button variant="ghost" size="icon-touch" className="ml-auto" />} aria-label="Close the cart"><X /></SheetClose>
+          <SheetClose render={<Button variant="ghost" size="icon-touch" className="ml-auto festival:text-walnut festival:hover:bg-walnut/10 festival:hover:text-walnut" />} aria-label="Close the cart"><X /></SheetClose>
         </div>
 
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-5">
-            <div className="relative -mx-4 aspect-[2/1] shrink-0 overflow-hidden bg-[#5E3A27] sm:-mx-5" aria-hidden="true"><Image src="/moments/guests.jpg" alt="" fill sizes="448px" className="object-cover object-[50%_45%]" /></div>
+            <div className="relative -mx-4 aspect-[2/1] shrink-0 overflow-hidden bg-[#5E3A27] festival:bg-(--festival-ground) sm:-mx-5" aria-hidden="true">
+              <Image src={festival?.picture ? `${festival.picture}-phone-800.webp` : "/moments/guests.jpg"} alt="" fill sizes="448px" className="object-cover object-[50%_45%] festival:object-[50%_58%]" />
+            </div>
             <p className="mt-6 font-heading text-[1.75rem] leading-tight text-walnut">Your cart is empty</p>
             <p className="mt-2 text-base text-muted-foreground">Nuts, dried fruits and honey are waiting in the shop.</p>
             <Link href="/shop" onClick={close} className={cn(buttonVariants({ variant: "cta", size: "xl" }), "mt-6 w-full")}>Go to the shop</Link>

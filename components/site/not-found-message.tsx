@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 export function NotFoundMessage() {
   return (
     <Container className="py-16 text-center sm:py-24">
+      <span aria-hidden="true" className="festival-mark mb-5 size-24" />
       <h1 className="font-heading text-[2rem] leading-tight text-walnut sm:text-5xl">This page is not here</h1>
       <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
         The address may have changed, or the product is no longer sold.

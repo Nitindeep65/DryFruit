@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CircleCheck, Printer } from "lucide-react";
+import { useFestival } from "@/components/festival/use-festival";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { packSize, rupees } from "@/lib/format";
 import { unitPrice } from "@/lib/pricing";
@@ -22,11 +23,18 @@ export function SuccessScreen({
 }: CompletedOrder) {
   const [placedAt] = useState(() => new Date().toLocaleString("en-IN", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" }));
   const { time } = useDeliveryTexts();
+  const festival = useFestival();
   const cash = payment.method === "cod";
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-10 sm:px-6 sm:py-14 print:max-w-none print:p-0">
       <div className="print-hidden">
+        {festival && (
+          <div className="festive mb-7 overflow-hidden rounded-xl bg-sand pb-4 text-center">
+            <div aria-hidden="true" className="garland" />
+            <p className="mt-2 flex items-center justify-center gap-2 px-4 font-semibold text-walnut sm:text-lg"><span aria-hidden="true" className="festival-mark size-9 shrink-0" /> {festival.greeting}</p>
+          </div>
+        )}
         <CircleCheck className="mb-4 size-9 text-sage" strokeWidth={1.5} aria-hidden="true" />
         <ScreenTitle>Thank you, your order is placed</ScreenTitle>
         <p className="mt-3 text-base leading-relaxed text-muted-foreground">

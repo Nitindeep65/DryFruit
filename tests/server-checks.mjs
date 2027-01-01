@@ -811,7 +811,9 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   check("an unknown festival is refused", (await setFestival({ id: "nope", choice: "on" })).status === 400);
   check("so is an unknown choice", (await setFestival({ id: "holi", choice: "maybe" })).status === 400);
   check("a festival can be switched on outside its dates", (await setFestival({ id: "herath", choice: "on" })).json.success && (await homeShows("Walnuts for Herath")));
-  check("its greeting stands on other pages too", (await call("/terms")).text.includes("Herath Mubarak"));
+  const terms = (await call("/terms")).text;
+  check("its greeting stands on other pages too", terms.includes("Herath Mubarak"));
+  check("and its garland hangs there", terms.includes('data-festival="herath"') && terms.includes("herath-trim.webp"));
   const second = await setFestival({ id: "holi", choice: "on" });
   check("switching on another one takes its place", second.json.switches.choices.herath === undefined && (await homeShows("gujiya inside")) && (await homeShows("Walnuts for Herath", false)));
   check("all festivals can be switched off at once", (await setFestival({ allOff: true })).json.success && (await homeShows("Walnuts and almonds from the Kashmir valley")));
@@ -829,7 +831,10 @@ export async function runServerChecks({ name, base, services, pool, apiDir }) {
   const words = { title: "Colours and kahwa", dates: { from: "2027-03-15", until: "2027-03-24", day: "2027-03-23" } };
   check("the owner can change the dates and words of a festival", (await setFestival({ id: "holi", change: words })).json.success);
   await setFestival({ allOff: false });
-  check("and the shop uses them", (await homeShows("Colours and kahwa")) && (await call("/festival-preview/holi", admin)).text.includes("Colours and kahwa"));
+  const preview = (await call("/festival-preview/holi", admin)).text;
+  check("and the shop uses them", (await homeShows("Colours and kahwa")) && preview.includes("Colours and kahwa"));
+  const other = (await call("/festival-preview/onam", admin)).text;
+  check("a preview wears the dress of its own festival", preview.includes('data-festival="holi"') && other.includes('data-festival="onam"') && !other.includes('data-festival="holi"'));
   check("nobody else can look at a festival before it is shown", (await call("/festival-preview/holi")).status === 404);
   const badChanges = await Promise.all([{ title: "x".repeat(41) }, { dates: { from: "2027-03-20", until: "2027-03-01" } }, { dates: { from: "x", until: "y" } }, "text", []].map((change) => setFestival({ id: "holi", change })));
   check("wrong dates and words are refused", badChanges.every(({ status }) => status === 400), badChanges.map(({ text }) => text));

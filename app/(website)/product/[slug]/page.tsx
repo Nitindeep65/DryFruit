@@ -13,6 +13,7 @@ import { SHOP, SHOP_GROUPS } from "@/lib/shop-facts";
 import { productData } from "@/lib/structured-data";
 import { PostCard } from "@/components/blog/post-card";
 import { postsAbout } from "@/lib/blog";
+import { FestivalBadge } from "@/components/festival/festival-badge";
 import { FrequentlyBoughtTogether } from "@/components/frequently-bought-together";
 import { JsonLd } from "@/components/site/json-ld";
 import { Morph } from "@/components/site/morph";
@@ -133,6 +134,8 @@ export default async function ProductPage({ params }: Props) {
                 <span><span className="sr-only">Origin: </span>{product.origin}</span>
               </p>
             )}
+
+            <FestivalBadge product={product} className="mt-3 border border-border text-sm" />
 
             <BuyBox product={product} />
 

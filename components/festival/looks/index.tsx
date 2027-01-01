@@ -1,43 +1,19 @@
 import type { ComponentType } from "react";
 import type { FestivalLook } from "@/lib/festivals/types";
 import { Blossom } from "./blossom";
-import { Bonfire } from "./bonfire";
-import { Colours } from "./colours";
 import { Fireworks } from "./fireworks";
 import { Kites } from "./kites";
-import { Lanterns } from "./lanterns";
-import { Marigolds } from "./marigolds";
-import { Crescent, Moon } from "./moon";
-import { Peacock } from "./peacock";
-import { Pennants } from "./pennants";
 import { Petals } from "./petals";
-import { Rakhi } from "./rakhi";
+import { Powder } from "./powder";
 import { Snow } from "./snow";
-import { StringLights } from "./string-lights";
+import { Sparks } from "./sparks";
+import { Stars } from "./stars";
 
 /**
- * The decoration of each festival. It fills the banner behind the words, so on
- * phones it stays in the top 5.5rem, and on computers out of the left middle.
+ * What moves in the banner of each festival, over the picture and behind the words. The things that say
+ * which festival it is stand in the picture and in the garland, so this stays light: a few small parts.
+ * The other drawings in this folder are of the first version, from before the pictures. Nothing uses them.
  */
 export const LOOKS: Record<FestivalLook, ComponentType> = {
-  snow: Snow,
-  "string-lights": StringLights,
-  fireworks: Fireworks,
-  bonfire: Bonfire,
-  kites: Kites,
-  pennants: Pennants,
-  lanterns: Lanterns,
-  moon: Moon,
-  crescent: Crescent,
-  colours: Colours,
-  blossom: Blossom,
-  rakhi: Rakhi,
-  peacock: Peacock,
-  marigolds: Marigolds,
-  petals: Petals,
+  snow: Snow, fireworks: Fireworks, sparks: Sparks, kites: Kites, petals: Petals, stars: Stars, powder: Powder, blossom: Blossom,
 };
-
-/** The ones with something that moves. They get a button to stop it. */
-export const MOVING: ReadonlySet<FestivalLook> = new Set<FestivalLook>([
-  "snow", "string-lights", "fireworks", "bonfire", "kites", "lanterns", "blossom", "peacock", "petals",
-]);

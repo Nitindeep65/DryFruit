@@ -4,10 +4,13 @@
 
 /* Parts of an older landing page that no page shows. Their classes would only make the file larger. */
 @source not "../components/home/{categories-section,certifications-section,comparison-section,difference-section,final-cta,lab-report,sourcing-section,stats-section,testimonials-section}.tsx";
+@source not "../components/festival/looks/{bonfire,colours,lanterns,marigolds,moon,peacock,pennants,rakhi,string-lights}.tsx";
 
 /* Screens where a bar is fixed to the bottom: phones and tablets, but not a phone on its side. */
 @custom-variant footbar (@media (max-width: 63.99rem) and (min-height: 30.01rem));
 @custom-variant dark (&:is(.dark *));
+/* While a festival runs. */
+@custom-variant festival (&:where([data-festival] *));
 
 @theme inline {
   --color-background: var(--background);
@@ -228,6 +231,78 @@
 }
 @keyframes enter-up {
   from { opacity: 0; transform: translateY(0.5rem); }
+}
+
+/* ── A running festival dresses the whole shop ──
+   SiteFrame sets data-festival and these values from lib/festivals: --festival-ground and --festival-ink (the words on it),
+   --festival-accent (lines), --festival-strip (dark, for cream words), --festival-mark (the sign) and --festival-trim (the
+   garland). Without a festival none of the classes below do anything. */
+:root {
+  /* How far the garland hangs into the page. */
+  --trim: 0px;
+}
+[data-festival] {
+  --trim: 3rem;
+  --plain-walnut: var(--walnut);
+  --plain-muted: var(--muted-foreground);
+  --plain-border: var(--border);
+}
+/* It is larger over the banner of the home page. */
+[data-festival]:has([data-banner]) { --trim: 4.25rem; }
+@media (min-width: 64rem) {
+  [data-festival] { --trim: 4.5rem; }
+}
+@media (min-width: 80rem) {
+  [data-festival]:has([data-banner]) { --trim: 5.5rem; }
+}
+/* The page begins below the garland, which only the header hangs up. */
+[data-hangs] + main { padding-top: var(--trim); }
+/* It comes down once, from behind the header, when the shop is opened. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-hangs] .garland { animation: hang-up 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+}
+@keyframes hang-up { from { transform: translateY(-100%); } 55% { transform: translateY(5%); } }
+/* A banner or the head of a page goes up behind it. */
+@utility under-garland {
+  margin-top: calc(-1 * var(--trim));
+}
+/* One tile is eight times as wide as it is high. */
+@utility garland {
+  display: none;
+  :where([data-festival]) & {
+    display: block;
+    height: var(--trim);
+    background: var(--festival-trim) 50% 0 / auto 100% repeat-x;
+    pointer-events: none;
+  }
+}
+@utility festival-mark {
+  display: none;
+  :where([data-festival]) & {
+    display: inline-block;
+    background: var(--festival-mark) 50% / contain no-repeat;
+  }
+}
+/* A band in the colours of the festival. Words, lines and quiet buttons on it follow. */
+@utility festive {
+  :where([data-festival]) & {
+    --sand: var(--festival-ground);
+    --walnut: var(--festival-ink);
+    --muted-foreground: color-mix(in srgb, var(--festival-ink) 88%, var(--festival-ground));
+    --border: color-mix(in srgb, var(--festival-ink) 20%, var(--festival-ground));
+    --gold: var(--festival-accent);
+  }
+}
+/* A form on such a band stands on a white card, with the usual colours. */
+@utility festive-card {
+  :where([data-festival]) & {
+    --walnut: var(--plain-walnut);
+    --muted-foreground: var(--plain-muted);
+    --border: var(--plain-border);
+    padding: 1rem;
+    border-radius: var(--radius-xl);
+    background: var(--card);
+  }
 }
 
 /* From a product in a list to its page: the picture grows into its new place. */

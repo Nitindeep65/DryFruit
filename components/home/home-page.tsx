@@ -60,7 +60,7 @@ export function HomePage({ products, festival, rules, front }: { products: Produ
 
       {first.length > 0 && (
         <Section className="lg:pt-16">
-          <SectionHeading big title={festival?.shelf.title ?? "Start with these"} link={{ href: "/shop", label: "See all products" }} />
+          <SectionHeading big mark title={festival?.shelf.title ?? "Start with these"} link={{ href: "/shop", label: "See all products" }} />
           <ul className={cn("grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10", first.length === 4 ? "md:grid-cols-4" : "md:grid-cols-3")}>
             {first.map((product) => <li key={product.id} className="reveal max-lg:nth-[n+7]:hidden"><ProductCard product={product} morph /></li>)}
           </ul>

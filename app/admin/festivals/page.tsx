@@ -1,15 +1,14 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { ExternalLink, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { LOOKS } from "@/components/festival/looks";
-import css from "@/components/festival/festival.module.css";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { festivals, festivalsWith, nextDates, pickFestival, todayInIndia, type Festival, type FestivalChange, type FestivalSwitches } from "@/lib/festivals";
+import { dressingOf, festivals, festivalsWith, nextDates, pickFestival, todayInIndia, type Festival, type FestivalChange, type FestivalSwitches } from "@/lib/festivals";
 import { cn } from "@/lib/utils";
 import { askAdmin } from "../admin-fetch";
 import { send } from "../orders/use-orders";
@@ -28,7 +27,7 @@ const CHOICES: { value: Choice; label: string }[] = [
 const shortDate = (day: string) =>
   new Date(`${day}T00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** Turns festival banners on and off, and changes their dates and words. The drawings are in components/festival. */
+/** Turns festivals on and off, and changes their dates and words. The pictures are in public/festivals. */
 export default function FestivalsPage() {
   const [switches, setSwitches] = useKept<FestivalSwitches>("festivals");
   const [problem, setProblem] = useState<string | null>(null);
@@ -81,7 +80,7 @@ export default function FestivalsPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageTitle title="Festivals" text="Each banner starts and ends by its dates. “On” shows it now, and “Off” hides it. You can change the dates and the words. A new drawing needs a developer." />
+      <PageTitle title="Festivals" text="A festival dresses the whole shop from its first day to its last. “On” shows it now, and “Off” hides it. You can change the dates and the words. A new picture needs a developer." />
 
       <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
         <div>
@@ -131,13 +130,18 @@ function FestivalCard({ festival, today, showing, choice, disabled, onOpen, onCh
   festival: Festival; today: string; showing: boolean; choice: Choice; disabled: boolean; onOpen: () => void; onChoice: (choice: Choice) => void;
 }) {
   const { colours, id, name, title } = festival;
-  const Look = LOOKS[festival.look];
+  const { picture, style } = dressingOf(festival);
   const next = nextDates(festival, today);
   return (
     <li className={cn("overflow-hidden rounded-xl border bg-card", showing ? "border-sage ring-1 ring-sage" : "border-border")}>
-      <div className={cn("relative isolate flex h-44 items-end overflow-hidden p-4", colours.words === "light" ? "text-cream" : "text-walnut")} style={{ background: colours.ground }}>
-        <div aria-hidden="true" data-still="" className={`${css.moves} absolute inset-0 -z-10`}><Look /></div>
-        <p className="font-heading text-2xl leading-tight">{title}</p>
+      <div data-festival={id} className={cn("relative isolate flex h-44 items-end overflow-hidden p-4", colours.words === "light" ? "text-cream" : "text-walnut")} style={{ ...style, background: colours.ground } as React.CSSProperties}>
+        {picture && (
+          <div aria-hidden="true" className="absolute inset-y-0 right-0 -z-10 w-[76%] [mask-image:linear-gradient(to_right,transparent,black_45%)]">
+            <Image src={`${picture}-1600.webp`} alt="" fill sizes="(min-width: 48rem) 20rem, 76vw" className="object-cover object-[60%_60%]" />
+          </div>
+        )}
+        <div aria-hidden="true" className="garland absolute inset-x-0 top-0" />
+        <p className="max-w-[46%] font-heading text-2xl leading-tight">{title}</p>
       </div>
       <div className="p-4">
         <div className="flex items-start justify-between gap-3">

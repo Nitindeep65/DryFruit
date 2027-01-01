@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { GiftingEnquiryForm } from "@/components/gifting-enquiry-form";
 import { ProductCard } from "@/components/product-card";
+import { HeadButton } from "@/components/site/head-button";
 import { Container, PageHeader, Section, TextLink } from "@/components/site/section";
-import { buttonVariants } from "@/components/ui/button";
 import { rupees } from "@/lib/format";
 import { convertDBProduct } from "@/lib/product-conversion";
 import { productsForKeptPage, rulesForKeptPage } from "@/lib/refresh-pages";
@@ -52,7 +52,7 @@ export default async function GiftingPage() {
         trail={[{ label: "Gifts" }]}
         pictures={["/products/cherries.jpg", "/products/cashews.jpg"]}
       >
-        <a href="#enquiry" className={buttonVariants({ variant: "cta", size: "xl", className: "mt-5" })}>Ask for a price</a>
+        <HeadButton href="#enquiry" className="mt-5">Ask for a price</HeadButton>
       </PageHeader>
 
       <Section className="py-8 sm:py-12 lg:py-16">

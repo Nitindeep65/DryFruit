@@ -41,7 +41,7 @@ Small fixes are done directly. For a feature, or anything with money, sign-in or
 | `blog-writer` | writes one sourced article per question | in `lib/blog/posts` |
 | `marketing-planner` | plans and drafts free marketing; never sends | in `marketing/` |
 
-The `festival` skill makes or changes a festival banner, the `blog` skill takes an article from question to draft, the `marketing` skill prepares the day's or week's free marketing. What may be said to customers is in `.claude/rules/claims.md`.
+The `festival` skill makes or changes a festival on the site, the `blog` skill takes an article from question to draft, the `marketing` skill prepares the day's or week's free marketing. What may be said to customers is in `.claude/rules/claims.md`.
 
 ## Where things are
 
@@ -53,7 +53,7 @@ The `festival` skill makes or changes a festival banner, the `blog` skill takes 
 - **Articles go online by themselves.** One with `status: "published"` and a later `published` day waits for that day, in Indian time (`stageOfPost()` in `lib/blog/index.ts`). Until then it is on no page, in no list and has no address. Ask `getPosts()` each time you need the articles, never keep the list, because the day changes. A link to an article that is not online yet is shown as plain text, so its sentence must read well without the link. The owner sees what is coming at `/admin/settings`.
 - **The code from Google Search Console** is pasted by the owner at `/admin/settings` and stands in the head of the front page only (`lib/search-code.ts`, `getGoogleCode()`). It must stay there.
 - **Texts to begin a new product with** are in `app/admin/products/ready-texts.ts`. They name no place, no price and nothing that needs a paper: those are for the owner to add.
-- Festival banners: dates and words in `lib/festivals/calendar.ts`, changed by the owner at `/admin/festivals` (read them with `festivalsWith(switches)`), one decoration per festival in `components/festival/looks/`, on and off there too. `/festival-preview/<id>` shows one early; on the live site only to the signed-in owner. The `festival` skill has the steps.
+- **Festivals.** Dates, words, colours and the names of the pictures are in `lib/festivals/calendar.ts`. The owner changes dates and words at `/admin/festivals` and switches them on and off there, so read them with `festivalsWith(switches)`. A running one dresses the whole shop: `components/site/site-frame.tsx` sets what `lib/festivals/dressing.ts` takes from it, and the parts are in `components/festival/`. `/festival-preview/<id>` shows one early, on the live site only to the signed-in owner; it has a frame of its own, so it stands outside `app/(website)`. The `festival` skill has the steps.
 - Give a section its own file when a page passes about 400 lines. Add `"use client"` only to files that need the browser.
 
 ## Things that are easy to get wrong
@@ -64,7 +64,7 @@ The `festival` skill makes or changes a festival banner, the `blog` skill takes 
 - **Pages are built once and kept.** The home, shop, product, gift, nutrition, story, blog and sitemap pages do not read the shop on each visit. Code that changes products calls `refreshProductPages()` from `lib/refresh-pages.ts`, or the old price stays until the next deploy. A kept page reads products with `productsForKeptPage()`, so a short database fault is not saved as an empty page.
 - **What loads when.** Google's sign-in code is a third of all the code, so `lib/auth-context.tsx` loads it only for someone who was signed in, on `/account` and `/checkout`, or when "Sign in" is pressed. Never import `firebase/*` or `lib/firebase` directly (`tests/weight.test.mjs`). Parts that nobody sees before a press, such as the cart, wait for `useQuiet()`: the page has loaded, or someone touched it. The browser tests use a stand-in for the sign-in, so try the real file by hand after changing it.
 - **Festivals** start and end by date. The shop's pages look once an hour (`revalidate` in `app/(website)/layout.tsx`); the admin's switch refreshes them at once. With a database the switches are one hidden row in `hero_content`, so no new table is needed.
-- **Checkout has its own frame**: logo, way back, sign-out and a short footer, no menu or search. `components/header.tsx`, `components/footer.tsx` and `ExceptOn` in the layout decide by the page address.
+- **Checkout has its own frame**: logo, way back, sign-out and a short footer, no menu or search. `components/header.tsx`, `components/footer.tsx` and `ExceptOn` in `components/site/site-frame.tsx` decide by the page address.
 - **Checkout is one page**: address, payment, order and one button (`pay-bar.tsx`, fixed to the foot of phones). "Buy now" on a product goes straight there. An address is kept in the browser only when the shopper ticks the box (`lib/saved-address.ts`), and signing out removes it.
 - **Bars at the foot of the screen** (buy, pay, cart) carry `data-bar` and call `useBarHeight()`, so notices and the footer keep clear of them. Only one may show on a page.
 - **PIN code, state and city.** `lib/pin-state.ts` names a state or city only where the first digits belong to one; what the shopper chose by hand always stays.

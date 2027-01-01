@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Mail, MessageCircle, Phone } from "lucide-react";
+import { HeadButton } from "@/components/site/head-button";
 import { PageHeader, Section } from "@/components/site/section";
 import { buttonVariants } from "@/components/ui/button";
 import { listProducts } from "@/lib/persistence/products";
@@ -35,7 +36,7 @@ export default async function SupportPage() {
       <PageHeader title="Help and contact" text="Answers to what people ask most. If yours is not here, write to us." trail={[{ label: "Help and contact" }]}>
         <div className="mt-5 flex flex-wrap gap-3">
           {/* On wide screens the panel beside the answers has this button already. */}
-          <a href="#contact" className={buttonVariants({ variant: "cta", size: "xl", className: "lg:hidden" })}>Write to us</a>
+          <HeadButton href="#contact" className="lg:hidden">Write to us</HeadButton>
           <Link href="/track" className={buttonVariants({ variant: "quiet", size: "xl" })}>Track an order</Link>
         </div>
       </PageHeader>

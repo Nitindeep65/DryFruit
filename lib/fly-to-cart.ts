@@ -7,10 +7,11 @@ export function flyToCart(button: Element | null) {
   if (!button || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const picture = button.closest("[data-flies]")?.querySelector("img");
   // Only a sign that nothing covers. While the cart is open it lies over them.
-  const sign = [...document.querySelectorAll("[data-cart]")].flatMap((element) => {
+  const target = [...document.querySelectorAll("[data-cart]")].filter((element) => {
     const box = element.getBoundingClientRect();
-    return box.width > 0 && element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)) ? [box] : [];
+    return box.width > 0 && element.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
   }).at(-1);
+  const sign = target?.getBoundingClientRect();
   const from = picture?.getBoundingClientRect();
   if (!picture || !sign || !from?.width) return;
 
@@ -31,5 +32,25 @@ export function flyToCart(button: Element | null) {
       { transform: `translate(${x}px, ${y}px) scale(0.12)`, borderRadius: "50%", opacity: 0.6 },
     ],
     { duration: 480, easing: "cubic-bezier(0.45, 0, 0.3, 1)" }
-  ).finished.finally(() => copy.remove()).catch(() => {});
+  ).finished.then(() => celebrate(target!, sign)).finally(() => copy.remove()).catch(() => {});
+}
+
+/** While a festival runs, a few of its signs fly up where the product landed: stars at New Year, lamps at Diwali. */
+function celebrate(target: Element, { left, top, width, height }: DOMRect) {
+  const shop = target.closest("[data-festival]");
+  for (const turn of shop ? [-76, -38, 0, 38, 76] : []) {
+    const piece = document.createElement("span");
+    piece.className = "festival-mark";
+    piece.setAttribute("aria-hidden", "true");
+    Object.assign(piece.style, { position: "fixed", left: `${left + width / 2 - 10}px`, top: `${top + height / 2 - 10}px`, width: "20px", height: "20px", zIndex: "60", pointerEvents: "none" });
+    shop!.append(piece);
+    // Away from the nearer edge of the screen: down from the header, up from the bar at the foot.
+    const way = top < innerHeight / 2 ? 1 : -1, angle = (turn * Math.PI) / 180;
+    piece.animate(
+      [{ transform: "scale(0.3)" }, { transform: `translate(${Math.sin(angle) * 52}px, ${Math.cos(angle) * 52 * way}px) rotate(${turn * 2}deg) scale(1.1)` }],
+      { duration: 420, easing: "cubic-bezier(0.1, 0.7, 0.3, 1)" }
+    );
+    // On its own, or the quick start of the movement would fade them before anyone sees them.
+    piece.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], 420).finished.finally(() => piece.remove()).catch(() => {});
+  }
 }
